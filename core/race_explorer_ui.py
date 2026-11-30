@@ -194,6 +194,9 @@ def comparison_widths():
 
 
 def lineup_html(view):
+    # Final presentation boundary: preserve the last full-field overlay.
+    from .race_condition_index_display import restore_display_indices
+    view = restore_display_indices(view)
     schema, cells = columns(view), records(view)
     shown_schema = [spec for spec in schema if not spec.get('table_hidden')]
     widths, mobile_widths = comparison_widths()
@@ -222,6 +225,8 @@ def lineup_html(view):
                              + ('発走前観測' if row.get(key+'_prestart') else '発走前未確認・検証除外'))
                              if key in ('nar_body_weight', 'jra_body_weight') and row.get(key) is not None
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else (row.get('research_sabcd_reason') or '研究格付けは未判定') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
+            if key == 'maximum':
+                tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「クラス・重賞注目」は前走の「前走」の文字だけ省略した表示です。過去3走の根拠は列の説明・馬別詳細で確認できます。加点・純能力順位・正式印は変更しません。</p>'
@@ -275,6 +280,8 @@ def _accordion(panel_id, title, description, body):
 def document(view, race_key='', paper_decision=None, portable=None, postrace=None):
     from .postrace_review_ui import review_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, nar_watch_html, paper_html, odds_status
+    from .race_condition_index_display import restore_display_indices
+    view = restore_display_indices(view)
     context = view[0].get('race_context', {}) if view else {}
     schema, cells = columns(view), records(view)
     horses = []

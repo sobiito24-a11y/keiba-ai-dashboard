@@ -6,9 +6,12 @@ saved indices, formal ranks, or independent SABCD.
 from collections.abc import Mapping
 from datetime import date
 from math import isfinite
+import re
+import unicodedata
 
 from .condition_fit import _distance_int, _venue_key, _turn_key
 from .recent_condition_facts import surface
+from .course_header_turn import corrected_display_context
 
 def _map(value):
     return value if isinstance(value, Mapping) else {}
@@ -38,15 +41,32 @@ def _first(mapping, *keys):
 def _valid_venue(value):
     return _venue_key(value) if value and str(value) not in ("未取得", "不明", "-", "—") else ""
 
+def _ground(value):
+    raw = unicodedata.normalize("NFKC", str(value or "")).strip()
+    known = surface(raw)
+    if known:
+        return known
+    matched = re.fullmatch(r"(芝|ダート|ダ)\s*\d{3,4}\s*m?(?:[左右直内外・\s]*)", raw)
+    return surface(matched[1]) if matched else None
+
 def _matches(horse):
     info = _map(horse.get("race_context"))
+    facts = _map(horse.get("explorer_facts"))
+    saved = _map(facts.get("current_condition"))
     current = _date(_first(info, "race_date", "date", "開催日"))
-    venue = _valid_venue(_first(info, "racecourse", "venue", "track", "競馬場"))
-    distance = _distance_int(_first(info, "distance", "distance_label", "距離"))
-    ground = surface(_first(info, "surface", "芝ダート", "芝ダ", "track_type"))
-    turn = _turn_key(_first(info, "direction", "turn"))
-    if not all((current, venue, distance, ground)):
-        return [], []
+    venue = _valid_venue(_first(info, "racecourse", "venue", "track", "競馬場", "開催場", "place")
+                         or saved.get("venue"))
+    distance = _distance_int(_first(info, "distance", "distance_label", "距離")
+                             or saved.get("distance"))
+    ground = _ground(_first(info, "surface", "芝ダート", "芝ダ", "track_type")
+                     or saved.get("surface"))
+    if not ground:
+        ground = _ground(_first(info, "distance_label", "label"))
+    turn = _turn_key(_first(info, "direction", "turn", "回り") or saved.get("turn"))
+    missing = [label for label, value in (("開催日", current), ("開催場", venue),
+                                         ("距離", distance), ("芝ダート", ground)) if not value]
+    if missing:
+        return [], [], "今回条件未取得：" + "・".join(missing)
     same, away = [], []
     for run in _map(horse.get("explorer_facts")).get("runs", []) or []:
         if not isinstance(run, Mapping) or run.get("label") not in ("前走", "2走前", "3走前"):
@@ -56,7 +76,7 @@ def _matches(horse):
         past_venue = _valid_venue(run.get("venue"))
         if not day or day >= current or index is None or not past_venue:
             continue
-        if _distance_int(run.get("distance")) != distance or surface(run.get("surface")) != ground:
+        if _distance_int(run.get("distance")) != distance or _ground(run.get("surface")) != ground:
             continue
         past_turn = _turn_key(run.get("turn"))
         if past_venue == venue:
@@ -65,7 +85,7 @@ def _matches(horse):
             same.append((index, run["label"]))
         else:
             away.append((index, run["label"]))
-    return same, away
+    return same, away, ('条件一致あり' if same else '近3走に確認できる同条件指数なし')
 
 def restore_display_indices(view):
     """Keep existing known metrics; fill missing values from explicit evidence."""
@@ -73,10 +93,11 @@ def restore_display_indices(view):
     result = []
     for horse in view:
         h = dict(horse)
+        h["race_context"] = corrected_display_context(h.get("race_context"))
         facts = _map(h.get("explorer_facts"))
         metrics = _map(facts.get("metrics")) or _map(h.get("final_metrics"))
-        same, away = _matches(h)
-        overlay = {}
+        same, away, status = _matches(h)
+        overlay = {"status": status}
         for key, matches in (("star", same), ("away", away)):
             cell = dict(_map(h.get(key)))
             old = _num(cell.get("value"))
@@ -87,8 +108,11 @@ def restore_display_indices(view):
         maximum = _num(metrics.get("maximum"))
         if maximum is None and same:
             maximum = max(v for v, _ in same)
+            overlay["status"] = "復元済み"
             overlay["maximum_source"] = "dated_saved_same_course_runs"
             overlay["maximum_labels"] = [label for v, label in same if v == maximum]
+        if maximum is not None and overlay.get("maximum_source") != "dated_saved_same_course_runs":
+            overlay["status"] = "保存済み最高指数"
         overlay["maximum"] = maximum
         h["condition_index_display"] = overlay
         result.append(h)
