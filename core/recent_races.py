@@ -10,6 +10,7 @@ from typing import Any
 import pandas as pd
 
 from .purchase_conditions import clean_text, to_float
+from .class_display import local_class_display
 
 
 RUN_LABEL_ORDER = {
@@ -77,6 +78,7 @@ def recent_races_summary_text(row: Mapping[str, Any]) -> str:
             clean_text(run.get("venue")),
             clean_text(run.get("surface")),
             clean_text(run.get("distance")),
+            clean_text(run.get("class_label")),
             clean_text(run.get("finish")),
             _index_text(run),
         ]
@@ -143,6 +145,7 @@ def _normalize_nested_run(run: Mapping[str, Any]) -> dict[str, Any]:
         "distance": _format_distance(_pick(run, "distance", "距離")),
         "turn": _pick(run, "direction", "turn", "回り"),
         "race_name": _pick(run, "race_name", "previous_race", "レース"),
+        "class_label": local_class_display(run),
         "finish": _format_finish(_pick(run, "position", "finish", "previous_finish", "着順")),
         "popularity": _format_popularity(_pick(run, "popularity", "ninki", "人気")),
         "time_index": _format_index(_pick(run, "value", "time_index", "index", "指数")),
@@ -192,6 +195,7 @@ def _flattened_run(
         ),
         "turn": _pick_prefixed(row, prefixes, ["turn", "direction"], [f"{japanese_prefix}回り"]),
         "race_name": _pick_prefixed(row, prefixes, ["race", "race_name"], [f"{japanese_prefix}レース"]),
+        "class_label": local_class_display({"race_name": _pick_prefixed(row, prefixes, ["race", "race_name"], [f"{japanese_prefix}レース"]), "class_label": _pick_prefixed(row, prefixes, ["class_label", "class"], [f"{japanese_prefix}クラス"])}),
         "finish": _format_finish(
             _pick_prefixed(row, prefixes, ["finish", "position"], [f"{japanese_prefix}着順"])
         ),
@@ -339,6 +343,9 @@ def _detail_condition_text(run: Mapping[str, Any]) -> str:
         clean_text(run.get("turn")),
         clean_text(run.get("race_name")),
     ]
+    class_label = clean_text(run.get("class_label"))
+    if class_label and class_label not in clean_text(run.get("race_name")):
+        pieces.append(class_label)
     return " / ".join(piece for piece in pieces if piece)
 
 

@@ -232,15 +232,15 @@ CLASS_RULES = [
     (r"\bA\s*1\b|A1|Ａ１", 70, "A1"),
     (r"\bA\s*2\b|A2|Ａ２", 65, "A2"),
     (r"\bA\s*3\b|A3|Ａ３", 60, "A3"),
-    (r"A\s*級|Ａ級|\bA\b", 64, "A級"),
+    (r"A\s*級|Ａ級", 64, "A級"),
     (r"\bB\s*1\b|B1|Ｂ１", 55, "B1"),
     (r"\bB\s*2\b|B2|Ｂ２", 50, "B2"),
     (r"\bB\s*3\b|B3|Ｂ３", 45, "B3"),
-    (r"B\s*級|Ｂ級|\bB\b", 50, "B級"),
+    (r"B\s*級|Ｂ級", 50, "B級"),
     (r"\bC\s*1\b|C1|Ｃ１", 40, "C1"),
     (r"\bC\s*2\b|C2|Ｃ２", 30, "C2"),
     (r"\bC\s*3\b|C3|Ｃ３", 20, "C3"),
-    (r"C\s*級|Ｃ級|\bC\b", 30, "C級"),
+    (r"C\s*級|Ｃ級", 30, "C級"),
     (r"条件戦|一般戦|一般", 25, "条件戦"),
 ]
 
@@ -310,8 +310,7 @@ def extract_class_text_candidates(soup):
         "h1",
     ]
     for selector in selectors:
-        for node in soup.select(selector):
-            add_node(node)
+        add_node(soup.select_one(selector))
 
     header = soup.select_one(".RaceName, .RaceHead, .RaceHeader, .data_intro")
     if header is not None:
@@ -1327,10 +1326,11 @@ def _jra_newspaper_past_runs(horse_row, current_race_date):
         if grade_text.upper() == "L":
             grade_text = "(L)"
         grade_classes = " ".join(grade.get("class", [])) if grade is not None else ""
+        grade_attrs = " ".join(str(grade.get(key) or "") for key in ("title", "alt", "aria-label")) if grade is not None else ""
         class_rank, class_label = race_class_info(
             " ".join(
                 part
-                for part in (grade_classes, grade_text, text_of(past.select_one(".Data03")))
+                for part in (grade_classes, grade_text, grade_attrs, text_of(past.select_one(".Data03")))
                 if part
             )
         )
