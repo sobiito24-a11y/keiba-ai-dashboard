@@ -539,3 +539,30 @@ def test_condition_index_display_does_not_invent_missing_surface_or_current_date
     saved = deepcopy(horse)
     saved["explorer_facts"]["metrics"]["maximum"] = 80
     assert restore_display_indices([saved])[0]["condition_index_display"]["maximum"] == 80
+
+
+def test_final_display_recovers_star_from_saved_current_condition_aliases():
+    from core.race_condition_index_display import restore_display_indices
+    from core.race_explorer_columns import records
+    horse = dict(no="2", mode="jra", name="test",
+                 race_context=dict(race_date="2026-11-29", distance_label="ダ1600m"),
+                 explorer_facts=dict(current_condition=dict(venue="東京競馬場", distance=1600, surface="ダ"),
+                     metrics=dict(maximum=None), runs=[
+                         dict(label="前走", date="2026-11-01", venue="東京", surface="ダ", distance="1600m", time_index=103)]))
+    view = restore_display_indices([horse])
+    row = records(view)["2"]
+    assert row["maximum"] == row["star"] == 103
+    assert row["run_latest_is_maximum"] is True
+    assert view[0]["condition_index_display"]["status"] == "復元済み"
+    assert horse["explorer_facts"]["metrics"]["maximum"] is None
+
+
+def test_final_display_identifies_missing_current_metadata_without_guessing():
+    from core.race_condition_index_display import restore_display_indices
+    horse = dict(no="1", race_context=dict(race_date="2026-11-29", distance=1600),
+                 explorer_facts=dict(metrics=dict(maximum=None), runs=[
+                     dict(label="前走", date="2026-11-01", venue="東京", surface="ダ", distance=1600, time_index=103)]))
+    overlay = restore_display_indices([horse])[0]["condition_index_display"]
+    assert overlay["maximum"] is None
+    assert "開催場" in overlay["status"]
+    assert "芝ダート" in overlay["status"]
