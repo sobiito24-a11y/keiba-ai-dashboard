@@ -11,6 +11,7 @@ import unicodedata
 
 from .condition_fit import _distance_int, _venue_key, _turn_key
 from .recent_condition_facts import surface
+from .course_header_turn import corrected_display_context
 
 def _map(value):
     return value if isinstance(value, Mapping) else {}
@@ -92,6 +93,7 @@ def restore_display_indices(view):
     result = []
     for horse in view:
         h = dict(horse)
+        h["race_context"] = corrected_display_context(h.get("race_context"))
         facts = _map(h.get("explorer_facts"))
         metrics = _map(facts.get("metrics")) or _map(h.get("final_metrics"))
         same, away, status = _matches(h)

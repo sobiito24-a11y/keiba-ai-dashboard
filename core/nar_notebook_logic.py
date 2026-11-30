@@ -124,14 +124,8 @@ def parse_course_text(text):
     distance_match = re.search(r"(\d{3,4})\s*m", text)
     distance = int(distance_match.group(1)) if distance_match else None
 
-    if "直" in text:
-        direction = "直"
-    elif "左" in text:
-        direction = "左"
-    elif "右" in text:
-        direction = "右"
-    else:
-        direction = ""
+    from .course_header_turn import course_turn_from_header
+    direction = course_turn_from_header(text)
 
     side = "外" if "外" in text else ("内" if "内" in text else "")
     distance_label = f"{surface}{distance}m" if surface and distance else ""

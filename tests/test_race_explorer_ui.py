@@ -566,3 +566,39 @@ def test_final_display_identifies_missing_current_metadata_without_guessing():
     assert overlay["maximum"] is None
     assert "開催場" in overlay["status"]
     assert "芝ダート" in overlay["status"]
+
+
+def test_wind_straight_label_is_not_course_rotation():
+    from core.jra_notebook_logic import parse_course_text as jra
+    from core.nar_notebook_logic import parse_course_text as nar
+    for parse in (jra, nar):
+        assert parse("14:50発走 / ダ1600m 左 / 予報 良 / 直線：弱横風")["direction"] == "左"
+        assert parse("芝1800m 右 外 / 直線：左からの風")["direction"] == "右"
+        assert parse("芝1000m 直線 / 直線：弱横風")["direction"] == "直"
+        assert parse("障3000m 芝 ダート / 予報 良 / 直線：無風")["direction"] == ""
+
+
+def test_actual_archive_wind_regression_restores_latest_star():
+    from copy import deepcopy
+    from core.race_condition_index_display import restore_display_indices
+    from core.race_explorer_columns import records
+    from core.race_explorer_ui import lineup_html
+    from bs4 import BeautifulSoup
+    horse = dict(no="2", name="サマーマッドネス", mode="jra",
+                 race_context=dict(race_date="2026-11-30", racecourse="東京",
+                    surface="ダ", distance=1600, direction="直", distance_label="ダ1600m",
+                    raw="14:50発走 / ダ1600m 左 / 予報 良 / 直線：弱横風"),
+                 explorer_facts=dict(metrics=dict(maximum=None), runs=[
+                    dict(label="3走前", date="2026-04-25", venue="東京", surface="ダ", distance="1600m", turn="左", time_index=89),
+                    dict(label="2走前", date="2026-10-11", venue="東京", surface="ダ", distance="1600m", turn="左", time_index=88),
+                    dict(label="前走", date="2026-11-01", venue="東京", surface="ダ", distance="1600m", turn="左", time_index=103)]))
+    before = deepcopy(horse)
+    view = restore_display_indices([horse])
+    assert view[0]["race_context"]["direction"] == "左"
+    row = records(view)["2"]
+    assert row["maximum"] == row["star"] == 103
+    assert row["run_latest_is_maximum"]
+    html = BeautifulSoup(lineup_html(view), "html.parser")
+    assert "103" in html.select_one(".col-maximum[data-label]").text
+    assert "★" in html.select_one(".col-run_latest[data-label]").text
+    assert horse == before
