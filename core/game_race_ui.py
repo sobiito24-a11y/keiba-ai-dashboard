@@ -188,7 +188,8 @@ def build_view(rows, records, source_rows=(), mode='jra', race_info=None, materi
     if mode == 'nar':
         from .nar_race_day_check import annotate as annotate_nar_day
         final_view = annotate_nar_day(final_view, race_info)
-    return jra_second_look(final_view)
+    from .race_condition_index_display import restore_display_indices
+    return restore_display_indices(jra_second_look(final_view))
 
 
 def mark_html(mark):

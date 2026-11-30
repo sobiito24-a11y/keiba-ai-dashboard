@@ -490,3 +490,52 @@ def test_missing_finish_or_class_is_visible_without_invention():
         assert line is not None
         assert "着順 未取得" in line.text
         assert "クラス 未取得" in line.text
+
+
+def test_saved_dated_same_course_index_restores_star_without_changing_prediction():
+    from copy import deepcopy
+    from core.race_condition_index_display import restore_display_indices, display_facts
+    from core.race_explorer_columns import records
+    horse = dict(no="2", mode="jra", name="test", star=dict(value=None, rank=None),
+                 away=dict(value=None, rank=None), research_sabcd="B",
+                 race_context=dict(race_date="2026-11-29", racecourse="東京", surface="ダ",
+                                   distance="1600m", direction="左"),
+                 explorer_facts=dict(metrics=dict(maximum=None), runs=[
+                     dict(label="3走前", date="2026-04-25", venue="東京", surface="ダート", distance="1600m", turn="左", time_index=89),
+                     dict(label="2走前", date="2026-10-11", venue="東京", surface="ダ", distance="1600m", turn="左", time_index=88),
+                     dict(label="前走", date="2026-11-01", venue="東京", surface="ダ", distance="1600m", turn="左", time_index=103),
+                 ]))
+    other = deepcopy(horse)
+    other["no"] = "3"
+    other["explorer_facts"]["runs"][2].update(venue="中山", turn="右", time_index=110)
+    original = deepcopy([horse, other])
+    view = restore_display_indices([horse, other])
+    cells = records(view)
+    assert cells["2"]["maximum"] == cells["2"]["star"] == 103
+    assert cells["2"]["star_rank"] == 1
+    assert cells["2"]["run_latest_is_maximum"] is True
+    assert cells["2"]["run_old_is_maximum"] is False
+    assert cells["3"]["maximum"] == 89
+    assert cells["3"]["away"] == 110
+    assert cells["3"]["star_rank"] == 2
+    assert display_facts(view[0])["runs"][2]["is_maximum"] is True
+    assert [horse, other] == original
+    assert view[0]["research_sabcd"] == "B"
+
+
+def test_condition_index_display_does_not_invent_missing_surface_or_current_date():
+    from copy import deepcopy
+    from core.race_condition_index_display import restore_display_indices
+    horse = dict(no="1", star=dict(value=None), away=dict(value=None),
+                 race_context=dict(race_date="2026-11-29", racecourse="東京", surface="芝", distance=1600),
+                 explorer_facts=dict(metrics=dict(maximum=None), runs=[
+                     dict(label="前走", date="2026-11-01", venue="東京", surface="ダ", distance=1600, time_index=100),
+                     dict(label="2走前", date="2026-11-29", venue="東京", surface="芝", distance=1600, time_index=99),
+                     dict(label="3走前", date="2026-10-01", venue="東京", surface="未取得", distance=1600, time_index=98)]))
+    result = restore_display_indices([horse])[0]["condition_index_display"]
+    assert result["maximum"] is None
+    assert result["star"]["value"] is None
+    assert result["away"]["value"] is None
+    saved = deepcopy(horse)
+    saved["explorer_facts"]["metrics"]["maximum"] = 80
+    assert restore_display_indices([saved])[0]["condition_index_display"]["maximum"] == 80
