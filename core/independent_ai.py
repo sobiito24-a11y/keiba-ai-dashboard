@@ -116,6 +116,13 @@ def predict(packet, bundle=None):
         calibration=bundle.get('validation',{}).get(mode,{}))
     return base
 
+def training_grade_from_saved_text(value):
+    """Read only an explicit A-D grade token, including pipe-delimited grades."""
+    import unicodedata
+    match = re.match(r'^\s*([ABCD])(?=\s|[|:：]|$)', unicodedata.normalize('NFKC', str(value or '')))
+    return match[1] if match else ''
+
+
 def from_result(result):
     """Allowlist adapter; no result, payout, odds, formal rank or mark inputs."""
     from .prediction_table_ui import horse_key
@@ -136,7 +143,7 @@ def from_result(result):
             recent3_mean=number(val(h,'平均指数','recent3_mean')),corner4=number(corner4_rank(h)),
             jockey_place_rate=number(val(h,'_jockey_course_place_rate','jockey_course_top3_rate','current_jockey_place_rate')),
             jockey_sample_size=number(val(h,'_jockey_course_starts','jockey_course_runs','current_jockey_sample_size')),
-            training=(re.match(r'^\s*([ABCD])(?:\s|$)',str(val(h,'training_market','調教評価','training_grade') or '')) or [None,''])[1] if result.race_mode=='jra' else '',
+            training=training_grade_from_saved_text(val(h,'training_market','調教評価','training_grade')) if result.race_mode=='jra' else '',
             rest_days=number(val(h,'_days_since_last','rest_days')),load_change=number(val(h,'_load_weight_change','weight_change_market','load_change')),
             known_withdrawn=str(val(h,'出走状態','status','取消区分') or '') in ('取消','除外')))
     info=result.race_info or {}
