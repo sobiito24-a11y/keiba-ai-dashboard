@@ -437,7 +437,7 @@ def records(view):
             # do not leak the retro flag from an unrelated legacy model.
             research_sabcd_retro=(unified.get("retro") is True if horse.get("independent_ai_sabcd")
                                   else sabcd_trial.get("retro") is True),
-            research_sabcd_sort=_integer(unified.get("rank")),
+            research_sabcd_sort={"S": 1, "A": 2, "B": 3, "C": 4, "D": 5}.get(merged_tier),
             nar_hybrid_score=_number(horse.get("nar_hybrid_score")) if horse.get("mode") == "nar" else None,
             nar_hybrid_rank=_integer(horse.get("nar_hybrid_rank")) if horse.get("mode") == "nar" else None,
             nar_hybrid_reason=_text(horse.get("nar_hybrid_reason")) if horse.get("mode") == "nar" else None,
