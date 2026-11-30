@@ -121,3 +121,26 @@ def test_adapter_and_attach_do_not_modify_formal_values():
     pd.testing.assert_frame_equal(r.overall_table,old.overall_table);pd.testing.assert_frame_equal(r.horse_evaluation,old.horse_evaluation)
     assert r.debug_info['existing_shadow']==old.debug_info['existing_shadow'] and r.race_info==old.race_info
     assert from_result(r)['post_time']=='2026-10-13T15:00:00+09:00'
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("D｜84.7(17.6)", "D"), ("Ｃ：普通", "C"),
+    ("A|良好", "A"), ("B まずまず", "B"), ("D", "D"),
+    ("DREAM HORSE", ""), ("AB", ""), ("馬名｜コース実績", ""),
+    (None, ""), ("未取得", ""),
+])
+def test_explicit_training_grade_delimiters(value, expected):
+    from core.independent_ai import training_grade_from_saved_text
+    assert training_grade_from_saved_text(value) == expected
+
+
+def test_adapter_recovers_pipe_training_without_rewriting_saved_inputs():
+    rows = [{"馬番": i, "馬名": str(i), "ver3_ability_core": 100-i,
+             "training_market": "D｜84.7(17.6)" if i == 1 else "B まずまず"}
+            for i in range(1, 4)]
+    r = PredictionResult("jra", overall_table=pd.DataFrame(rows),
+                         horse_evaluation=pd.DataFrame(rows),
+                         race_info={"race_id":"202601010101"})
+    before = r.overall_table.copy(deep=True)
+    assert [h["training"] for h in from_result(r)["horses"]] == ["D","B","B"]
+    pd.testing.assert_frame_equal(r.overall_table, before)
