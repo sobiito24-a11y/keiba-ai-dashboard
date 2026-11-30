@@ -207,15 +207,15 @@ CLASS_RULES = [
     (r"\bA\s*1\b|A1|Ａ１", 70, "A1"),
     (r"\bA\s*2\b|A2|Ａ２", 65, "A2"),
     (r"\bA\s*3\b|A3|Ａ３", 60, "A3"),
-    (r"A\s*級|Ａ級|\bA\b", 64, "A級"),
+    (r"A\s*級|Ａ級", 64, "A級"),
     (r"\bB\s*1\b|B1|Ｂ１", 55, "B1"),
     (r"\bB\s*2\b|B2|Ｂ２", 50, "B2"),
     (r"\bB\s*3\b|B3|Ｂ３", 45, "B3"),
-    (r"B\s*級|Ｂ級|\bB\b", 50, "B級"),
+    (r"B\s*級|Ｂ級", 50, "B級"),
     (r"\bC\s*1\b|C1|Ｃ１", 40, "C1"),
     (r"\bC\s*2\b|C2|Ｃ２", 30, "C2"),
     (r"\bC\s*3\b|C3|Ｃ３", 20, "C3"),
-    (r"C\s*級|Ｃ級|\bC\b", 30, "C級"),
+    (r"C\s*級|Ｃ級", 30, "C級"),
     (r"条件戦|一般戦|一般", 25, "条件戦"),
 ]
 
@@ -276,63 +276,52 @@ def extract_class_text_candidates(soup):
     if soup is None:
         return []
     candidates = []
-    selectors = [
-        ".RaceName",
-        ".RaceData01",
-        ".RaceData02",
-        ".RaceList_NameBox",
-        ".RaceList_Item02",
-        ".RaceList_ItemLong",
-        ".data_intro h1",
-        ".data_intro .racedata",
-        ".data_intro .smalltxt",
-        "[class*='Grade']",
-        "[class*='grade']",
-        "[class*='Class']",
-        "[class*='class']",
-    ]
-    for selector in selectors:
-        for node in soup.select(selector):
-            text = text_of(node)
-            if text:
-                candidates.append(text)
+    for selector in (".RaceName", ".RaceData02", ".data_intro h1", ".data_intro .smalltxt", ".RaceData01", ".data_intro .racedata"):
+        node = soup.select_one(selector)
+        if node is None:
+            continue
+        raw = text_of(node)
+        if raw:
+            candidates.append(raw)
+        for badge in [node] + list(node.select("[class*='Grade'], [class*='grade'], img[alt], [title], [aria-label]")):
             attrs = []
-            for attr_name in ("class", "id", "title", "alt", "aria-label", "src"):
-                value = node.get(attr_name)
+            for key in ("class", "id", "title", "alt", "aria-label"):
+                value = badge.get(key)
                 if isinstance(value, list):
                     value = " ".join(str(x) for x in value)
                 if value:
                     attrs.append(str(value))
-            attr_text = " ".join(attrs)
-            if attr_text and GRADE_CLASS_HINT_RE.search(attr_text):
-                candidates.append(attr_text)
-    for node in soup.find_all(True):
-        attrs = []
-        for attr_name in ("class", "id", "title", "alt", "aria-label", "src"):
-            value = node.get(attr_name)
-            if isinstance(value, list):
-                value = " ".join(str(x) for x in value)
-            if value:
-                attrs.append(str(value))
-        attr_text = " ".join(attrs)
-        if attr_text and GRADE_CLASS_HINT_RE.search(attr_text):
-            node_text = text_of(node)
-            candidates.append(" ".join([attr_text, node_text]).strip())
-    unique = []
-    for text in candidates:
-        text = norm_text(text)
-        if text and text not in unique:
-            unique.append(text)
-    return unique
+            value = " ".join(attrs)
+            if value and GRADE_CLASS_HINT_RE.search(value):
+                candidates.append(value)
+    return list(dict.fromkeys(candidates))
 
 
 def race_class_info_from_soup(soup, *fallback_texts):
-    for text in extract_class_text_candidates(soup):
-        rank, label = race_class_info(text)
+    candidates = extract_class_text_candidates(soup)
+    fallback = " ".join(norm_text(str(value)) for value in fallback_texts if value)
+    values = candidates + ([fallback] if fallback else [])
+    for value in values:
+        rank, label = race_class_info(value)
+        if label in {"G1", "G2", "G3", "Jpn1", "Jpn2", "Jpn3", "重賞", "準重賞", "L", "OP", "新馬", "未勝利", "1勝", "2勝", "3勝"}:
+            return rank, label
+    # Age-limited races have no general A/B/C class rank.
+    conditions = []
+    if soup is not None:
+        for selector in (".RaceData02", ".data_intro .smalltxt", ".RaceName"):
+            node = soup.select_one(selector)
+            if node is not None:
+                conditions.append(text_of(node))
+    if not conditions:
+        conditions = [fallback]
+    age = re.search(r"([23２３])歳(?!以上|上)", " ".join(norm_text(value) for value in conditions))
+    if age:
+        return None, age[1].translate(str.maketrans("２３", "23")) + "歳"
+    for value in values:
+        rank, label = race_class_info(value)
         if rank is not None:
             return rank, label
-    compact_fallback = " ".join(norm_text(str(text)) for text in fallback_texts if text)
-    return race_class_info(compact_fallback)
+    return None, ""
 
 
 def class_shift_label(current_rank, past_rank):
@@ -4748,7 +4737,8 @@ def final_mark_class_basis(row):
     missing_detail = False
     for run in sorted(past_runs, key=lambda item: order.get(item.get("label"), 99)):
         run_label = str(run.get("label") or "").strip()
-        class_label = str(run.get("class_label") or "").strip()
+        from .class_display import local_class_display
+        class_label = local_class_display(run)
         if run_label and class_label:
             past_class_parts.append(f"{run_label}{class_label}")
         elif run_label and run.get("url"):

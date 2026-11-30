@@ -503,7 +503,7 @@ def _extract_previous_class_text(segment: str, visible_text: str) -> str:
     token_source = " ".join(parts + [_extract_previous_race(segment)])
     for match in re.finditer(
         r"(?<![A-Za-z0-9])(?:Jpn[123]|G(?:I{1,3}|[123])|L|OP|OPEN|重賞|準重賞|"
-        r"[ABCＡＢＣ]\s*(?:級\s*)?\d{1,2}|[ABCＡＢＣ]\s*級|\d勝クラス)(?!\d)",
+        r"[ABCＡＢＣ]\s*(?:級\s*)?\d{1,2}(?:\s*[-‐‑–—ー－]\s*\d{1,3})?|[ABCＡＢＣ]\s*級|\d勝クラス)(?!\d)",
         token_source,
         flags=re.I,
     ):
