@@ -19,7 +19,8 @@ def _mapping(item):
 
 
 def _facts(horse):
-    return _mapping(horse.get("explorer_facts"))
+    from .race_condition_index_display import display_facts
+    return display_facts(horse)
 
 
 def _metrics(horse, facts):
