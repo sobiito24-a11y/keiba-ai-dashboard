@@ -20,19 +20,21 @@
     return (direction === 'desc' ? -1 : 1) * order;
   }
 
-  // Sort the research tier first (S→A→B→C→D), then use the existing
-  // SAVED pure-ability rank (1 = strongest) within the same tier.
-  // Never use race outcome, betting odds or the grade's model score as
-  // a hidden tie-breaker. Missing ability stays behind known ability.
+
+  // Sort displayed tiers, not the model's unique per-horse ranking.
+  // Within each tier the saved pure-ability rank is always ascending.
+  const tierOrder = grade => ({S: 0, A: 1, B: 2, C: 3, D: 4})[grade] ?? null;
+  const validRank = rank => Number.isInteger(rank) && rank > 0 ? rank : null;
   function compareHorses(a, b, key, type = 'text', direction = 'asc') {
     const av = a.values || {}, bv = b.values || {};
+    const no = horse => validRank(Number(horse.values?.no ?? horse.no));
     if (key === 'research_sabcd') {
-      return compareValues(av.research_sabcd_sort, bv.research_sabcd_sort, 'number', direction)
-        || compareValues(av.ability_rank, bv.ability_rank, 'rank', 'asc')
-        || compareValues(a.no, b.no, 'number', 'asc');
+      return compareValues(tierOrder(av.research_sabcd), tierOrder(bv.research_sabcd), 'number', direction)
+        || compareValues(validRank(av.ability_rank), validRank(bv.ability_rank), 'rank', 'asc')
+        || compareValues(no(a), no(b), 'number', 'asc');
     }
     return compareValues(av[key], bv[key], type, direction)
-      || compareValues(a.no, b.no, 'number', 'asc');
+      || compareValues(no(a), no(b), 'number', 'asc');
   }
 
   function cleanFilter(raw, spec) {
