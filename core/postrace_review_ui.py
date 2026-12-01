@@ -50,7 +50,7 @@ def review_html(view, review):
     # Keep ALL original fields; bring pure ability beside horse name in the
     # review ONLY so the three important columns can remain sticky together.
     # The live prediction table keeps its original column order and controls.
-    original_schema = [spec for spec in columns(view) if not spec.get("table_hidden")]
+    original_schema = [spec for spec in columns(view, review=True) if not spec.get("table_hidden")]
     if any(spec["key"] == "ability" for spec in original_schema):
         schema = [spec for spec in original_schema if spec["key"] != "ability"]
         name_at = next(i for i, spec in enumerate(schema) if spec["key"] == "name")
