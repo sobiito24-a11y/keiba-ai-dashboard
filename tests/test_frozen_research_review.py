@@ -121,3 +121,18 @@ def test_spurious_nar_h_does_not_display_as_measured_pace():
     assert _pace([jra], {"pace": "M"}) == "M"
     nar["nar_form_ref_pace"] = "H"
     assert _pace([nar], {"pace": "H"}) == "H"
+
+
+def test_missing_nar_pace_provenance_cannot_reuse_default_h():
+    nar = horse(mode="nar", no="1", rank=1)
+    nar["pace"] = "H"
+    for absent in (None, ""):
+        nar["nar_form_ref_pace"] = absent
+        assert _pace([nar], {"pace": "H"}) == ""
+        assert "未取得・不一致" in development_html([nar], {"pace": "H"})
+    nar.pop("nar_form_ref_pace", None)
+    assert _pace([nar], {"pace": "H"}) == ""
+    nar["nar_form_ref_pace"] = "M"
+    assert _pace([nar], {"pace": "H"}) == ""
+    nar["nar_form_ref_pace"] = "H"
+    assert _pace([nar], {"pace": "H"}) == "H"
