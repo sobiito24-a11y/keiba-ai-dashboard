@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from bs4 import BeautifulSoup
 from .class_context import text, header_evidence, class_history
 from .newspaper_v2_inputs import horse_no, recent_runs, number
+from .past_race_date import history_date
 from .newspaper_v2_class_inputs import classify_previous, comparison_blockers, finish_quality
 from .newspaper_v2_class_revision import evaluate_class_revision, rank_payload
 
@@ -85,14 +86,14 @@ def saved_runs(row):
             found=next((r[k] for k in keys if present(r.get(k))),None)
             if found is not None:value[key]=found
         value['race_id']=valid_id(value.get('race_id'))
-        value['date']=full_date(value.get('date'))
+        value['date']=full_date(history_date(r) if r else value.get('date'))
         if value['race_id']:value['race_number']=int(value['race_id'][-2:])
         from .newspaper_v2_engine import run_number
         value['finish']=run_number(value.get('finish'))
         value['label']=label
         # Do not trust legacy inferred class_label/class_rank as explicit evidence.
         value['source']='snapshot_past_run'
-        value['raw']=copy.deepcopy({k:r[k] for k in r if k in set(FIELDS)|{'race_date','racecourse','value','position','class_label','class_rank','url'}})
+        value['raw']=copy.deepcopy({k:r[k] for k in r if k in set(FIELDS)|{'race_date','racecourse','value','position','class_label','class_rank','url','previous_date','前走日付'}})
         output.append(json_value(value))
     return output
 
