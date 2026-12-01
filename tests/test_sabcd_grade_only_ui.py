@@ -31,6 +31,8 @@ def test_single_grade_without_betting_labels_for_both_modes():
         h = horse(mode)
         cells = {
             "research_sabcd": "B",
+            "independent_ai_sabcd_score": .431,
+            "independent_ai_rank": 2,
             "research_sabcd_score": .431,
             "research_sabcd_reason": "クラス補正の検証値",
             "research_sabcd_retro": True,
@@ -41,7 +43,7 @@ def test_single_grade_without_betting_labels_for_both_modes():
         }
         html = _cell(h, cells, "research_sabcd")
         parsed = BeautifulSoup(html, "html.parser")
-        assert parsed.get_text(" ", strip=True) == "B"
+        assert parsed.get_text(" ", strip=True) == "B 43.1 2位"
         assert len(parsed.select(".research-sabcd-B")) == 1
         assert not parsed.select(".research-role-inline")
         for label in ("軸候補", "軸比較", "押さえ", "V3一致", "N再確認", "適性注目", "後日算出"):
@@ -54,7 +56,7 @@ def test_missing_grade_is_only_unknown_not_research_suggestion():
     h = horse("jra")
     html = _cell(h, {"research_sabcd": None, "research_positioning_label": "軸候補"},
                  "research_sabcd")
-    assert BeautifulSoup(html, "html.parser").get_text(strip=True) == "判定不可"
+    assert BeautifulSoup(html, "html.parser").get_text(strip=True) == "未取得"
     assert "軸候補" not in html
 
 
