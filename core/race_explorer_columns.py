@@ -47,6 +47,10 @@ def _past_class(run, mode=None):
     if not venue or not (raw or race_name):
         return None
     if mode == "nar":
+        from .nar_past_class_display import display_class
+        label, _ = display_class(run)
+        if label:
+            return label
         # Explicit A/B/C classes with numeric or kanji subdivisions.
         # Preserve the matched token verbatim, including a trailing 組.
         # E.g. C29, C2九, C2九組, C2-9組, C2 9組, B1, 2歳三組.
@@ -514,6 +518,8 @@ def records(view, *, detail=False):
             item[key + "_date"] = _text(run.get("date"))
             item[key + "_finish"] = _past_finish(run.get("finish"))
             item[key + "_class"] = _past_class(run, mode=horse.get("mode"))
+            from .nar_past_class_display import official_class
+            item[key + "_class_source"] = official_class(run)[1] if horse.get("mode") == "nar" else None
             item[key + "_is_maximum"] = run.get("is_maximum") is True and item[key] is not None
         result[no] = item
     return result
