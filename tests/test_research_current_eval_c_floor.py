@@ -150,7 +150,8 @@ def test_shadow_visible_only_as_hidden_audit_field():
     result = records([h])["9"]
     assert result["research_current_eval_c_candidate"] is True
     assert result["research_current_eval_c_conflict"] is False
-    assert result["research_sabcd"] == "C"
+    assert result["research_sabcd"] is None  # legacy grade is not independent AI
+    assert h["unified_sabcd"]["grade"] == "C"
     assert h == before
 
 

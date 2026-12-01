@@ -84,7 +84,7 @@ def test_nar_research_flags_are_not_under_sabcd_cell():
     from core.race_explorer_ui import _cell
     view = _view()
     annotate(view, {"race_name": "C1－10組"})
-    html = _cell(view[0], {"research_sabcd": "C"}, "research_sabcd")
+    html = _cell(view[0], {"research_sabcd": "C", "independent_ai_sabcd_score": .23, "independent_ai_rank": 3}, "research_sabcd")
     assert "research-sabcd-C" in html
     assert "N再確認" not in html and "純能力6位" not in html
     assert "N位置?" not in _cell(view[1], {"research_sabcd": "A"}, "research_sabcd")

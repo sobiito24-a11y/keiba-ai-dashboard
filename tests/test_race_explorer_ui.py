@@ -93,7 +93,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
-    assert headers.index('純能力指数') == headers.index('統合SABCD') + 1
+    assert headers.index('純能力指数') == headers.index('独立AI評価') + 1
     assert not lineup.select('.col-rank')
     assert 'rank' in keys
     assert 'age' not in table_keys and 'age' in keys
@@ -242,7 +242,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
         item=cells[str(horse["no"])]
         assert item["research_sabcd"] in ("S", "A", "B", "C", "D", None)
         assert item["research_sabcd_weight_class"] in ("S", "A", "B", "C", "D", None)
-        assert item["research_sabcd"] == horse["unified_sabcd"].get("grade")
+        assert item["research_sabcd"] is None  # legacy grades are detail-only
         assert item["unified_sabcd_rank"] == horse["unified_sabcd"].get("rank")
         assert item["research_sabcd_old"] == horse["research_sabcd"].get("grade")
         if item["research_sabcd"]:
@@ -251,7 +251,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     html=BeautifulSoup(document(view, info["race_id"]), "html.parser")
     # The research letter is display-only and not part of the official
     # prediction table or stored records.
-    assert html.select_one("th.col-research_sabcd .column-label").text=="統合SABCD"
+    assert html.select_one("th.col-research_sabcd .column-label").text=="独立AI評価"
     assert html.select("#lineup-workspace td.col-research_sabcd")
     assert not html.select("#lineup-workspace td.col-research_sabcd_weight_class")
     assert html.select_one(".detail-basic") or html.select_one("#detail-analysis")
@@ -264,12 +264,15 @@ def test_research_grade_tints_only_its_cell_in_normal_and_postrace_tables(mode):
     rows, saved, info, view = field(mode, 12)
     original = deepcopy((rows, saved))
     tiers = ("S", "A", "B", "C", "D", None)
-    for horse, tier in zip(view, tiers):
+    for i, (horse, tier) in enumerate(zip(view, tiers), 1):
         # Test the *visual layer*, not the model allocation or official marks.
         horse["unified_sabcd"] = {
             "grade": tier, "reason": "統合研究表示のみ", "retro": False,
-            "strength": .45,
+            "strength": .45, "rank": i,
         }
+        if tier:
+            horse["independent_ai_sabcd"] = dict(grade=tier, rank=i, score={"S":.72,"A":.54,"B":.35,"C":.21,"D":.11}[tier],
+                version="independent-ai-sabcd-shadow-20261120-v1", source_model_id="independent_ai_v3_20261012_beta1")
     normal = BeautifulSoup(lineup_html(view), "html.parser")
     review = BeautifulSoup(
         review_html(view, {"race_id": info["race_id"], "runners": [],
@@ -292,7 +295,7 @@ def test_research_grade_tints_only_its_cell_in_normal_and_postrace_tables(mode):
                 assert "騎手適性" not in cell.text and "中位×4角前" not in cell.text
             else:
                 assert not any("research-tier-" in cls for cls in cell.get("class", []))
-                assert "判定不可" in cell.text
+                assert "未取得" in cell.text
             assert all(
                 not any(cls.startswith("research-tier-") for cls in other.get("class", []))
                 for other in trs[index].select("td:not(.col-research_sabcd)")
@@ -333,10 +336,8 @@ def test_retrospective_grade_label_is_explicit_and_explained(mode):
     # never as repeated bait-like text beneath every S/A/B/C/D badge.
     assert html.select_one("#lineup-workspace td.col-research_sabcd .research-sabcd-retro") is None
     cell = html.select_one("#lineup-workspace td.col-research_sabcd")
-    grade = cell.select_one(".research-sabcd")
-    assert grade.text == "A"
-    assert "後日算出" in grade.get("title")
-    assert "発走前の当時予想ではありません" in grade.get("title")
+    assert cell.select_one(".research-sabcd") is None
+    assert "未取得" in cell.text
     assert "後付け" not in cell.text
     assert "後日算出が含まれます" in html.get_text()
 
@@ -607,3 +608,19 @@ def test_actual_archive_wind_regression_restores_latest_star():
     assert "103" in html.select_one(".col-maximum[data-label]").text
     assert "★" in html.select_one(".col-run_latest[data-label]").text
     assert horse == before
+
+
+def test_verified_independent_ai_points_and_rank_use_same_cell():
+    _, _, info, view = field("jra", 3)
+    for i, horse in enumerate(view, 1):
+        score = (.486, .423, .312)[i-1]
+        horse["unified_sabcd"] = dict(grade="B", rank=i, retro=False)
+        horse["independent_ai_sabcd"] = dict(grade="B", rank=i, score=score,
+            source_model_id="independent_ai_v3_20261012_beta1",
+            version="independent-ai-sabcd-shadow-20261120-v1")
+    before = deepcopy(view)
+    doc = BeautifulSoup(lineup_html(view), "html.parser")
+    assert [x.text for x in doc.select(".independent-ai-points")] == ["48.6", "42.3", "31.2"]
+    assert [x.text for x in doc.select(".independent-ai-position")] == ["1位", "2位", "3位"]
+    assert doc.select_one('#lineup-sort option[value="research_sabcd"]').text == "SABCD順"
+    assert view == before

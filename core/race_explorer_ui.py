@@ -130,22 +130,15 @@ def _cell(horse, cells, key):
     if key == 'weight_delta':
         return value(cells.get('weight_delta_label'))
     if key == 'research_sabcd':
-        # The main lineup must not suggest bets through inline labels such as
-        # 軸候補 / 押さえ / V3一致 / N再確認. Those research annotations
-        # remain available on explicit horse-detail inspection only.
-        # Only one integrated research grade is shown. Formal predictions
-        # and marks are never overwritten; no betting-role caption is shown.
-        if item not in ('S', 'A', 'B', 'C', 'D'):
-            return '<span class="missing-cell">判定不可</span>'
-        reason = cells.get('research_sabcd_reason') or ''
-        score = cells.get('research_sabcd_score')
-        score_label = (f'／統合順位強度 {score:.3f}（確率ではありません）'
-                       if score is not None else '')
-        retrospective = ('／後日算出（発走前の当時予想ではありません）'
-                         if cells.get('research_sabcd_retro') else '')
-        return ('<span class="research-sabcd research-sabcd-'+plain(item)+'"'
-                ' title="'+plain(str(reason)+score_label+retrospective)+'"'
-                ' aria-label="統合研究SABCD '+plain(item)+'">'+value(item)+'</span>')
+        score = cells.get('independent_ai_sabcd_score')
+        rank = cells.get('independent_ai_rank')
+        if item not in ('S', 'A', 'B', 'C', 'D') or score is None or rank is None:
+            return '<span class="missing-cell">未取得</span>'
+        return ('<span class="comparison-metric independent-ai-evaluation"'
+                ' title="今回の3着以内参考モデル値×100（未校正、確率ではありません）">'
+                '<span class="independent-ai-grade-points"><span class="research-sabcd research-sabcd-'+plain(item)+'">'+value(item)+'</span> '
+                '<b class="metric-number independent-ai-points">'+f'{score*100:.1f}'+'</b></span>'
+                '<small class="metric-rank independent-ai-position">'+str(rank)+'位</small></span>')
     if key == 'class_attention':
         return ('<span class="comparison-snippet">'+value(item)+'</span>'
                 if item is not None else '<span class="missing-cell">未取得</span>')
@@ -178,16 +171,16 @@ def _options(schema, first=None):
     # remain sortable through their headers, and filters remain unchanged.
     priority = (first, 'independent_ai_rank', 'ability_rank', 'research_sabcd') if first else ()
     ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
-    return ''.join('<option value="'+plain(spec['key'])+'">'+plain(spec['label'])+'</option>' for spec in ordered)
+    return ''.join('<option value="'+plain(spec['key'])+'">'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
 
 
 def comparison_widths():
     """One width map shared by the normal and mirrored post-race table."""
     widths = dict(user=42, frame=36, no=44, name=190, jockey=85, odds=104, place_odds=98, score=120, nar_hybrid_score=108, frozen_review=128, class_attention=178, ai_memo=218, career_course=142,
-                  research_sabcd=70, rank=70, popularity=70, nar_body_weight=104, jra_body_weight=104, style=102, corner=82, training=60,
+                  research_sabcd=108, rank=70, popularity=70, nar_body_weight=104, jra_body_weight=104, style=102, corner=82, training=60,
                   run_old=134, run_middle=134, run_latest=134, jockey_change=160,
                   record_venue=190, record_distance=190, record_venue_distance=190, materials=220)
-    mobile_widths = dict(user=34, frame=28, no=34, name=118, research_sabcd=62, jockey=68, odds=94, place_odds=83, nar_body_weight=91, jra_body_weight=91,
+    mobile_widths = dict(user=34, frame=28, no=34, name=118, research_sabcd=92, jockey=68, odds=94, place_odds=83, nar_body_weight=91, jra_body_weight=91,
                          score=100, reference_score=110, nar_hybrid_score=93, frozen_review=104, class_attention=148, ai_memo=184, career_course=112, popularity=56, style=94,
                          corner=77, training=48, run_old=108, run_middle=108,
                          run_latest=108, jockey_change=128, record_venue=156,
@@ -227,20 +220,16 @@ def lineup_html(view):
                                 if row.get(key+'_min') is not None and row.get(key+'_max') is not None else '-') + '｜'
                              + ('発走前観測' if row.get(key+'_prestart') else '発走前未確認・検証除外'))
                              if key in ('nar_body_weight', 'jra_body_weight') and row.get(key) is not None
-                             else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else (row.get('research_sabcd_reason') or '研究格付けは未判定') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
+                             else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「クラス・重賞注目」は前走の「前走」の文字だけ省略した表示です。過去3走の根拠は列の説明・馬別詳細で確認できます。加点・純能力順位・正式印は変更しません。</p>'
-    independent_grade_active = any(bool(h.get('independent_ai_sabcd')) for h in view)
     sabcd_help = (
-        '<p class="help">統合SABCDは研究用です。保存済み発走前の独立AI参考値をS:0.70以上、A:0.50以上、B:0.30以上、C:0.15以上、それ以外をDに分類します。'
-        'この数値は実測で校正済みの馬券内確率ではなく、購入推奨ではありません。正式順位・純能力・印・買い目は変更しません。'
-        '以前の統合SABCDは馬名の研究評価詳細で比較できます。</p>'
-        if independent_grade_active else
-        '<p class="help">統合SABCDは研究用です。従来の研究評価を中心に、保存済み正式Top5を少量だけ加味して一つのランクにしています。'
-        '未校正で購入指示ではありません。旧正式順位・元SABCDは馬名の「研究評価の詳細」で確認できます。</p>'
+        '<p class="help">独立AI評価は今回の出走メンバー・条件での3着以内参考モデル値を100倍して点数表示。'
+        'S:70以上、A:50以上、B:30以上、C:15以上、その他D。順位・ランクは保存値のまま、点数のみ小数第1位に丸めます。'
+        '未校正で実測確率ではありません。未取得は旧評価で代用せず、旧統合SABCDは馬別詳細で確認できます。正式順位・純能力・印・買い目は不変。</p>'
     )
     retro_note = ('<p class="help">※この開催の研究SABCDには後日算出が含まれます。当時の発走前予想ではありません。</p>'
                   if any(
