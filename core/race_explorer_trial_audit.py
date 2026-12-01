@@ -157,17 +157,18 @@ def race_html(view, context):
     modes = {h.get('mode') for h in horses}
     if len(modes) != 1 or not modes <= {'jra','nar'}:
         return '<p>競走区分を確認できないため判定保留。</p>'
-    from .race_explorer_visuals import _pace
-    pace = _pace(horses, context)
+    from .race_explorer_visuals import _pace, pace_display_html
     mode = next(iter(modes))
+    pace = _pace(horses, context) if mode == "jra" else ""
     messages = {
         'H':'速い流れを想定。前方の消耗もあり得ます。4角想定だけでは判断できません。',
         'M':'平均的な流れの想定。位置取りの予測には誤差があります。',
         'S':'遅い流れを想定。後方馬の仕掛けや進路は未確定です。'
     }
     values = sorted((v for h in horses if (v := _num(h.get('ability'))) is not None), reverse=True)
-    body = ['<section data-experimental="race-audit"><h3>ペース別の展開注意</h3><p>'+escape(pace or '未取得・不一致')+'：'+escape(messages.get(pace,'展開の判断は保留します。'))+'</p>']
+    body = ['<section data-experimental="race-audit"><h3>ペース別の展開注意</h3><p>'+escape(pace or ('信頼性未検証' if mode == 'nar' else '未取得・不一致'))+'：'+escape(messages.get(pace,'展開の判断は保留します。'))+'</p>']
     if mode == 'nar':
+        body.append(pace_display_html(horses, context))
         body.append('<p>地方：競馬場・距離・同場実績が異なるため、JRAと同じ位置評価を当てはめません。</p>')
     else:
         body.append('<p>JRA：ペースそのものは独立AIの直接入力ではありません。年齢・馬場・距離による違いも未確定です。</p>')
