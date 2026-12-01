@@ -42,9 +42,11 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     specs=columns(view)
     keys=[item["key"] for item in specs]
     assert len(keys)==len(set(keys))
+    assert next(s for s in specs if s["key"] == "popularity")["table_hidden"] is True
+    assert next(s for s in specs if s["key"] == "independent_ai_rank")["label"] == "独立AI順"
     visible = [spec["key"] for spec in specs if not spec.get("table_hidden")]
     assert visible == [
-        "user", "frame", "no", "name", "jockey", "odds", "popularity",
+        "user", "frame", "no", "name", "jockey", "odds",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
         "research_sabcd", "ability", "style",
         *(['training'] if mode == 'jra' else []),
@@ -72,6 +74,7 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
         assert visible.index("training") == visible.index("style") + 1
     assert any(spec["key"]=="odds" and spec["label"]=="オッズ単複" for spec in specs)
     record=records(view)["7"]
+    assert record["popularity"] == 6
     assert all(key in record for key in keys)
     assert all(record[item["text_key"]] for item in specs if "text_key" in item)
     if mode=="jra":
