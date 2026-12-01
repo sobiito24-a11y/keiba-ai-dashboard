@@ -632,3 +632,18 @@ def test_verified_independent_ai_points_and_rank_use_same_cell():
         assert cell.select_one(".independent-ai-position").get("style") == "margin-left:3px"
         assert [child.get("class", [None])[0] for child in cell.find_all(recursive=False)] == ["independent-ai-grade-row", "independent-ai-score-row"]
     assert view == before
+
+
+def test_phone_header_uses_native_sticky_without_host_scroll_translation():
+    from pathlib import Path
+    assets = Path(__file__).resolve().parents[1] / "core" / "game_ui_assets"
+    js = (assets / "race_comparison.js").read_text(encoding="utf-8")
+    css = (assets / "race_comparison.css").read_text(encoding="utf-8")
+    phone = js.split("if (window.matchMedia('(max-width:700px)').matches) {", 1)[1].split("let inset = 0;", 1)[0]
+    assert "setProperty('--lineup-header-top', '0px')" in phone
+    assert "hostWindow.innerHeight" in phone and "return;" in phone
+    assert "getBoundingClientRect" not in phone and "visualViewport" not in phone
+    assert "addEventListener('scroll', scheduleHostScroll" in js
+    assert "if (!window.matchMedia('(max-width:700px)').matches) scheduleHeader();" in js
+    assert ".explorer-table thead th{top:0!important}" in css
+    assert "86svh" in css
