@@ -83,6 +83,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     keys=[spec['key'] for spec in specs]
     table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden')]
     assert [header['data-column'] for header in lineup.select('th')]==table_keys
+    assert not lineup.select('th.col-popularity, td.col-popularity')
+    assert lineup.select_one('#lineup-sort option[value="independent_ai_rank"]').text == '独立AI順'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
     assert [option['value'] for option in lineup.select('#filter-column option')]==keys
@@ -399,7 +401,7 @@ def test_formal_rank_never_inferred_from_sabcd_or_ability():
     assert "formal-top5-rank" not in _cell(h, {"rank": 6, "research_sabcd": "S", "ability_rank": 1}, "rank")
 
 
-def test_nar_bodyweight_is_two_lines_right_next_to_popularity_after_update():
+def test_nar_bodyweight_is_two_lines_right_next_to_odds_after_update():
     _, _, info, view = field("nar", 3)
     source = deepcopy(view)
     update = view[0]["nar_body_weight_research"] = {
@@ -418,7 +420,8 @@ def test_nar_bodyweight_is_two_lines_right_next_to_popularity_after_update():
     html = lineup_html(view)
     parsed = BeautifulSoup(html, "html.parser")
     names = [x.text for x in parsed.select('th .column-label')]
-    assert names[names.index('人気') + 1] == '馬体重'
+    assert '人気' not in names
+    assert names[names.index('オッズ単複') + 1] == '馬体重'
     weights = parsed.select('td.col-nar_body_weight')
     assert len(weights) == 3
     assert weights[0].select_one("strong").text == "423(-4)"
