@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 from .audit_features import add_audit_evaluation_columns
 from .condition_fit import extract_condition_fit_sources
 from .star_index import build_star_max_result, star_match_level
-from .ver3_ability import calculate_ver3_ability_core
+from .ver3_ability import calculate_ver3_ability_core, jra_star_component
 
 
 USER_AGENT = (
@@ -2266,7 +2266,7 @@ def add_scores_and_comments(df):
             else:
                 bonus += 0.3
 
-        star_component = star_high if star_high is not None else field_avg3
+        star_component = jra_star_component(star_high, row.get("3走平均"), field_avg3)
         ability_core = calculate_ver3_ability_core(
             recent_average=avg3,
             star_index=star_component,
