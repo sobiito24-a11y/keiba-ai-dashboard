@@ -250,8 +250,20 @@ def local_abc_class_info(text):
     return max(matches, key=lambda item: item[0])
 
 
+def age_limited_nar_class(text):
+    """Explicit youth group is not a general A/B/C ability tier."""
+    raw = norm_text(str(text or "")).translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+    match = re.search(r"([23]歳)(?!\s*(?:以上|上))\s*[-ー－]?\s*([一二三四五六七八九十百\d]+(?:\s+[-ー－]?\s*[一二三四五六七八九十百\d]+)*(?:\s*組)?)", raw)
+    if match:
+        return match[1] + match[2].strip()
+    return ""
+
+
 def race_class_info(text):
     text = norm_text(text).translate(str.maketrans("ＡＢＣａｂｃ０１２３４５６７８９", "ABCabc0123456789"))
+    youth = age_limited_nar_class(text)
+    if youth:
+        return None, youth
     local_rank, local_label = local_abc_class_info(text)
     for pattern, rank, label in CLASS_RULES:
         if re.search(pattern, text, flags=re.IGNORECASE):
@@ -321,6 +333,19 @@ def extract_class_text_candidates(soup):
 
 
 def race_class_info_from_soup(soup, *fallback_texts):
+    # First check only the CURRENT race's header and caller-provided title.
+    # The broad legacy scan sees grade badges of other races / past runs.
+    header = []
+    if soup is not None:
+        for selector in (".RaceName", ".RaceData01", ".RaceData02",
+                         ".data_intro h1", ".data_intro .racedata", ".data_intro .smalltxt"):
+            node = soup.select_one(selector)
+            if node is not None:
+                header.append(text_of(node))
+    for candidate in header + list(fallback_texts):
+        youth = age_limited_nar_class(candidate)
+        if youth:
+            return None, youth
     for text in extract_class_text_candidates(soup):
         rank, label = race_class_info(text)
         if rank is not None:
