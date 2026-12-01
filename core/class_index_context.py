@@ -55,7 +55,7 @@ def _groups(s):
     """Explicit separators only; do not split ambiguous strings like 1112."""
     s = s.strip().removeprefix("級").strip()
     s = re.sub(r"[()]", " ", s).replace("組"," ").strip()
-    s = s.lstrip("-").strip()
+    s = s.lstrip("-ー‐−–").strip()
     if not s:
         return ()
     if re.search(r"[~〜～]",s):
@@ -81,15 +81,20 @@ def parse_class(venue, label):
         return None
     s=raw
     flags=[]
+    age=None
+    multi=re.match(r"3歳?[・、]4歳(?:限定)?\s*",s)
+    a=re.match(r"([234])歳(以上|上)?\s*",s)
+    if multi:
+        age="3・4歳限定"
+        s=s[multi.end():].strip()
+    elif a:
+        age=a[1]+("歳以上" if a[2] else "歳限定")
+        s=s[a.end():].strip()
+    # An age floor is not a mixed-class range.
     for pattern, flag in ((r"選抜(?:牝馬|馬)?","選抜"),(r"牝馬限定|牝馬","牝馬"),
                           (r"交流","交流"),(r"以下|以上","範囲")):
         if re.search(pattern,s):
             flags.append(flag)
-    age=None
-    a=re.match(r"([234])歳(以上|上)?\s*",s)
-    if a:
-        age=a[1]+("歳以上" if a[2] else "歳限定")
-        s=s[a.end():].strip()
     # Separate grades, open and special competitions from general tiers.
     g=re.sub(r"(?i)(III|II|I)$",lambda m:{"I":"1","II":"2","III":"3"}[m[0].upper()],s)
     g=g.upper().replace(" ","").replace("・","").replace(".","")
@@ -116,9 +121,18 @@ def parse_class(venue, label):
     if age and age.endswith("限定"):
         if s in ("新馬","未勝利","認定","オープン","OP","選抜馬","選抜牝馬",""):
             return _record(venue,raw,"age_limited",((s or age),),age=age,flags=flags)
-        groups=_groups(s)
+        # Age-group suffixes are retained as written, including known
+        # explicit ranges, but never converted into adult tiers.
+        subtype=re.match(r"^(新馬|未勝利|認定|オープン|OP|選抜牝馬|選抜馬)\s*",s)
+        group_text=s[subtype.end():] if subtype else s
+        range_match=re.fullmatch(rf"\s*({_NUM})\s*[-ー~〜～]\s*({_NUM})(?:組)?\s*",group_text)
+        if range_match:
+            ends=tuple((_group_number(n),"") for n in range_match.groups())
+            if all(n is not None for n,_ in ends):
+                return _record(venue,raw,"age_limited",((subtype[1] if subtype else age),),ends,age,flags+["範囲"])
+        groups=_groups(group_text)
         if groups:
-            return _record(venue,raw,"age_limited",(age,),groups,age,flags)
+            return _record(venue,raw,"age_limited",((subtype[1] if subtype else age),),groups,age,flags)
         # Do not map a youth race into adult A/B/C tiers.
         return None
     if s in ("重賞","準重賞","特別","オープン重賞","オープン準重賞"):
