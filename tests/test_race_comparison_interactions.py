@@ -190,3 +190,14 @@ assert.deepEqual(order('ability_rank','rank','asc'),['1','2','3','4']);
 assert.deepEqual(order('research_sabcd','grade','asc'),['4','1','2','3']);
 assert.equal(JSON.stringify(horses),before);
 """)
+
+
+def test_header_inset_tracks_page_scroll_and_stays_inside_table():
+    node_check("""
+assert.equal(rules.headerInset(100,700,50,60),0);
+assert.equal(rules.headerInset(-120,480,50,60),180);
+assert.equal(rules.headerInset(-570,30,50,0),550);
+assert.equal(rules.headerInset(-600,0,50,60),0);
+assert.equal(rules.headerInset(0,10,50,5),0);
+assert.equal(rules.headerInset(NaN,600,50,0),0);
+""")

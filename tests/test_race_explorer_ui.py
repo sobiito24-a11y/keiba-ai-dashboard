@@ -621,6 +621,10 @@ def test_verified_independent_ai_points_and_rank_use_same_cell():
     before = deepcopy(view)
     doc = BeautifulSoup(lineup_html(view), "html.parser")
     assert [x.text for x in doc.select(".independent-ai-points")] == ["48.6", "42.3", "31.2"]
-    assert [x.text for x in doc.select(".independent-ai-position")] == ["1位", "2位", "3位"]
+    assert [x.text for x in doc.select(".independent-ai-position")] == ["(1位)", "(2位)", "(3位)"]
     assert doc.select_one('#lineup-sort option[value="research_sabcd"]').text == "SABCD順"
+    for cell, score_rank in zip(doc.select(".independent-ai-evaluation"), ["48.6(1位)", "42.3(2位)", "31.2(3位)"]):
+        assert cell.select_one(".independent-ai-grade-row").text == "B"
+        assert cell.select_one(".independent-ai-score-row").text == score_rank
+        assert [child.get("class", [None])[0] for child in cell.find_all(recursive=False)] == ["independent-ai-grade-row", "independent-ai-score-row"]
     assert view == before

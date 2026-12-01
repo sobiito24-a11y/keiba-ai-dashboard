@@ -136,9 +136,9 @@ def _cell(horse, cells, key):
             return '<span class="missing-cell">未取得</span>'
         return ('<span class="comparison-metric independent-ai-evaluation"'
                 ' title="今回の3着以内参考モデル値×100（未校正、確率ではありません）">'
-                '<span class="independent-ai-grade-points"><span class="research-sabcd research-sabcd-'+plain(item)+'">'+value(item)+'</span> '
-                '<b class="metric-number independent-ai-points">'+f'{score*100:.1f}'+'</b></span>'
-                '<small class="metric-rank independent-ai-position">'+str(rank)+'位</small></span>')
+                '<span class="independent-ai-grade-row"><span class="research-sabcd research-sabcd-'+plain(item)+'">'+value(item)+'</span></span>'
+                '<span class="independent-ai-score-row"><b class="independent-ai-points">'+f'{score*100:.1f}'+'</b>'
+                '<span class="independent-ai-position">('+str(rank)+'位)</span></span></span>')
     if key == 'class_attention':
         return ('<span class="comparison-snippet">'+value(item)+'</span>'
                 if item is not None else '<span class="missing-cell">未取得</span>')
