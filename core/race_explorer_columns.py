@@ -193,6 +193,7 @@ def columns(view):
     result.append(_spec("research_sabcd_reason", "研究SABCDの根拠", "text", table_hidden=True))
     result.append(_spec("research_sabcd_score", "統合相対強度（非確率）", "number", table_hidden=True))
     result.append(_spec("unified_sabcd_rank", "統合研究順位", "rank", table_hidden=True))
+    result.append(_spec("independent_ai_rank", "独立AI順（試験）", "rank", table_hidden=True))
     result.append(_spec("unified_sabcd_status", "統合評価の取得状況", "text", table_hidden=True))
     result.append(_spec("research_sabcd_weight_class_score", "斤量クラスモデル値", "number", table_hidden=True))
     result.append(_spec("research_sabcd_weight_class_normalized", "全頭合計調整参考値", "number", table_hidden=True))
@@ -379,6 +380,7 @@ def records(view):
         sabcd = _mapping(horse.get("research_sabcd"))
         sabcd_trial = _mapping(horse.get("research_sabcd_weight_class"))
         unified = _mapping(horse.get("unified_sabcd"))
+        independent = _mapping(horse.get("independent_ai_sabcd"))
         fusion = _mapping(horse.get("research_formal_sabcd_fusion"))
         positioning = _mapping(horse.get("research_positioning"))
         suitability = _mapping(horse.get("research_suitability_attention"))
@@ -426,6 +428,13 @@ def records(view):
             research_fusion_rank=_integer(fusion.get("rank")),
             research_sabcd_reason=_text(unified.get("reason")),
             unified_sabcd_rank=_integer(unified.get("rank")),
+            independent_ai_rank=(_integer(independent.get("rank"), maximum=len(view))
+                                 if independent.get("source_model_id") == "independent_ai_v3_20261012_beta1"
+                                 and independent.get("version") == "independent-ai-sabcd-shadow-20261120-v1"
+                                 and independent.get("grade") in ("S", "A", "B", "C", "D")
+                                 and independent.get("grade") == unified.get("grade")
+                                 and independent.get("rank") == unified.get("rank")
+                                 and unified.get("retro") is False else None),
             unified_sabcd_status=_text(unified.get("status")),
             # Historical 8-feature model stays available for auditing only.
             research_sabcd_old=tier,
