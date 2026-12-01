@@ -182,7 +182,7 @@ def comparison_widths():
                   research_sabcd=108, rank=70, popularity=70, nar_body_weight=104, jra_body_weight=104, style=102, corner=82, training=60,
                   run_old=134, run_middle=134, run_latest=134, jockey_change=160,
                   record_venue=190, record_distance=190, record_venue_distance=190, materials=220)
-    mobile_widths = dict(user=34, frame=28, no=34, name=118, research_sabcd=72, jockey=68, odds=94, place_odds=83, nar_body_weight=91, jra_body_weight=91,
+    mobile_widths = dict(user=28, frame=22, no=30, name=100, research_sabcd=66, jockey=68, odds=94, place_odds=83, nar_body_weight=91, jra_body_weight=91,
                          score=100, reference_score=110, nar_hybrid_score=93, frozen_review=104, class_attention=148, ai_memo=184, career_course=112, popularity=56, style=94,
                          corner=77, training=48, run_old=108, run_middle=108,
                          run_latest=108, jockey_change=128, record_venue=156,
