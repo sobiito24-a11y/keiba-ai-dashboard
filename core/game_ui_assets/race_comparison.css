@@ -699,3 +699,13 @@
  .race-explorer #lineup-workspace .explorer-table thead th{padding:2px 1px;line-height:1.15}
  .race-explorer #lineup-workspace .column-sort{min-height:24px;padding:1px 0}
 }
+
+/* Phone: one native sticky scrollport, never a moving host-relative top. */
+@media(max-width:700px){
+ .race-explorer #lineup-workspace .explorer-table-scroll{
+  max-height:var(--lineup-viewport-max-height,86vh);
+  max-height:var(--lineup-viewport-max-height,86svh);
+  overscroll-behavior:contain;
+ }
+ .race-explorer #lineup-workspace .explorer-table thead th{top:0!important}
+}
