@@ -405,6 +405,11 @@ def test_independent_ai_rank_is_separate_and_never_falls_back(mode):
     assert spec["type"] == "rank" and spec["table_hidden"] is True
     cells = records(view)
     assert cells["1"]["independent_ai_rank"] == 2
+    assert cells["1"]["research_sabcd"] == "B"
+    assert cells["1"]["independent_ai_sabcd_score"] == 0.4
+    assert cells["2"]["research_sabcd"] is None
+    assert cells["2"]["independent_ai_sabcd_score"] is None
+    assert records([a], detail=True)["1"]["independent_ai_rank"] == 2
     assert cells["2"]["independent_ai_rank"] is None
     assert view == before
     a["unified_sabcd"]["retro"] = True
@@ -412,3 +417,18 @@ def test_independent_ai_rank_is_separate_and_never_falls_back(mode):
     a["unified_sabcd"]["retro"] = False
     a["independent_ai_sabcd"]["rank"] = 3
     assert records(view)["1"]["independent_ai_rank"] is None
+
+
+def test_independent_points_missing_or_invalid_are_not_replaced():
+    a = horse(no="1", mode="jra")
+    a["unified_sabcd"] = dict(grade="A", rank=1, retro=False)
+    a["independent_ai_sabcd"] = dict(grade="A", rank=1, score=.59999,
+        source_model_id="independent_ai_v3_20261012_beta1",
+        version="independent-ai-sabcd-shadow-20261120-v1")
+    assert records([a])["1"]["independent_ai_sabcd_score"] == .59999
+    for invalid in (None, True, float("nan"), -0.1, 1.1):
+        a["independent_ai_sabcd"]["score"] = invalid
+        row = records([a])["1"]
+        assert row["research_sabcd"] is None
+        assert row["independent_ai_rank"] is None
+        assert row["independent_ai_sabcd_score"] is None
