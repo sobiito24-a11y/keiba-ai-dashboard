@@ -241,8 +241,9 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     assert "class_attention" in visible
     assert visible.index("class_attention") == len(visible)-2
     assert visible[-1] == "ai_memo"
-    assert visible.index("research_sabcd") == visible.index("ability")-1
-    assert visible.index("style") == visible.index("ability")+1
+    assert "ability" not in visible
+    assert visible.index("research_sabcd") == visible.index("name")+1
+    assert visible.index("style") > visible.index("research_sabcd")
     if mode=="nar":
         assert "nar_hybrid_rank" not in visible
     else:
