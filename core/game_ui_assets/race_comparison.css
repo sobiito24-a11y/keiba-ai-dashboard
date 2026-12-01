@@ -630,3 +630,42 @@
 .detail-ai-reason-group ul{list-style:none;margin:0;padding:0;line-height:1.7}
 .detail-ai-reason-group.positive li:before{content:"＋ ";color:#205f48}.detail-ai-reason-group.negative li:before{content:"− ";color:#9b3633}
 .detail-ai-reason-group small{color:#64748b}
+
+/* Compact phone lineup: keep the actual header sticky, not extra controls.
+   Use the host's available viewport rather than capping the iframe twice. */
+@media(max-width:700px){
+ .race-explorer #lineup-workspace .explorer-table-scroll{
+  max-height:var(--lineup-viewport-max-height,86vh);
+  max-height:var(--lineup-viewport-max-height,86dvh);
+ }
+ .race-explorer #lineup-workspace .explorer-table thead th{
+  height:auto;min-height:0;padding:3px 2px;line-height:1.15;font-size:10px;
+ }
+ .race-explorer #lineup-workspace .column-sort{
+  min-height:26px;padding:2px 0;line-height:1.15;font-size:10px;
+ }
+ .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td{
+  height:auto;padding-top:3px;padding-bottom:3px;line-height:1.22;
+ }
+ .race-explorer #lineup-workspace .explorer-table .horse-select{min-height:40px}
+ .race-explorer #lineup-workspace .explorer-table .user-check-target{min-height:40px}
+ .race-explorer #lineup-workspace .explorer-table .number-badge{width:26px;height:27px;font-size:14px}
+ .race-explorer #lineup-workspace .explorer-table .user-horse-check{width:22px;height:22px;min-width:22px;margin:0}
+ .race-explorer #lineup-workspace .explorer-table .col-research_sabcd{width:72px}
+ .race-explorer #lineup-workspace .explorer-table .independent-ai-evaluation{gap:2px}
+ .race-explorer #lineup-workspace .explorer-table .independent-ai-evaluation .research-sabcd{
+  font-size:20px;font-weight:600;line-height:1.05;
+ }
+ .race-explorer #lineup-workspace .explorer-table .independent-ai-evaluation .independent-ai-score-row{
+  font-size:10.5px;line-height:1.2;white-space:nowrap;
+ }
+ .race-explorer #lineup-workspace .explorer-table .metric-number,
+ .race-explorer #lineup-workspace .explorer-table .comparison-metric .metric-value{font-size:14px;line-height:1.12}
+ .race-explorer #lineup-workspace .explorer-table td small{margin-top:1px;line-height:1.15}
+ .race-explorer #lineup-workspace .explorer-table td .run-finish-class{margin:1px 0;gap:1px 3px;line-height:1.15}
+ .race-explorer #lineup-workspace .column-filters{padding:4px 8px;margin:6px 0}
+ .race-explorer #lineup-workspace .column-filters>summary{min-height:26px;padding:2px 0}
+ .race-explorer #lineup-workspace .lineup-toolbar{padding:6px;gap:5px 8px;margin:6px 0}
+ .race-explorer #lineup-workspace .lineup-toolbar select,
+ .race-explorer #lineup-workspace .lineup-toolbar button{min-height:36px;padding:5px}
+}
