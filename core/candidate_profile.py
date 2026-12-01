@@ -5,6 +5,7 @@ from statistics import pstdev
 from html import escape
 from .prediction_table_ui import number, text, pick
 from .recent_races import build_recent_races
+from .past_race_date import history_date
 
 VERSION='candidate_facts_v1'
 REFERENCE_CONFIG={'max_candidates':2,'minimum_reasons':2,'top_rank':5,'stable_sd':5}
@@ -50,7 +51,7 @@ def facts(row,info):
         d=day(run.get('date'))
         if not current or not d or d>=current:
             excluded+=1;continue
-        matches=[r for r in raw if isinstance(r,dict) and day(r.get('race_date',r.get('date')))==d]
+        matches=[r for r in raw if isinstance(r,dict) and day(history_date(r))==d]
         extra=matches[0] if len(matches)==1 else {}
         rid=str(extra.get('race_id',''))
         runs.append({k:text(run.get(k)) for k in ('label','date','venue','surface','distance','turn','finish','passing_order','race_name')}|dict(

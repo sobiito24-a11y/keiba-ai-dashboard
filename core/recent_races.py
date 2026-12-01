@@ -10,6 +10,7 @@ from typing import Any
 import pandas as pd
 
 from .purchase_conditions import clean_text, to_float
+from .past_race_date import history_date
 
 
 RUN_LABEL_ORDER = {
@@ -137,7 +138,7 @@ def _normalize_nested_run(run: Mapping[str, Any]) -> dict[str, Any]:
     label = _normalize_label(_pick(run, "label", "key", "run_key", "race_label"))
     return {
         "label": label,
-        "date": _pick(run, "race_date", "date", "previous_date", "日付"),
+        "date": history_date(run),
         "venue": _pick(run, "racecourse", "venue", "track", "previous_track", "競馬場"),
         "surface": _pick(run, "surface", "芝ダ", "track_type"),
         "distance": _format_distance(_pick(run, "distance", "距離")),
@@ -165,6 +166,8 @@ def _merge_run_material(record: dict[str, Any], flattened: list[dict[str, Any]])
         return record
     merged = dict(record)
     for key, value in fallback.items():
+        if key == "date" and merged.get(key) is None:
+            continue  # do not revive a quarantined date from a flattened row
         if _missing(merged.get(key)) and not _missing(value):
             merged[key] = value
     return merged

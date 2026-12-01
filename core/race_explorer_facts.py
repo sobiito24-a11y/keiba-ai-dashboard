@@ -10,6 +10,7 @@ from datetime import timedelta
 import re
 
 from .candidate_profile import day
+from .past_race_date import history_date
 from .condition_fit import _distance_int, _venue_key
 from .final_candidate_metrics import project as candidate_metrics
 from .game_ui_candidate_evidence import verified_interval, weight_pair
@@ -104,7 +105,7 @@ def _rest(source, profile, audit, race_info):
     for run in raw_runs:
         if not isinstance(run, Mapping):
             continue
-        dated = day(_first(run, ("race_date", "date", "previous_date", "日付")))
+        dated = day(history_date(run))
         finish = _finish(_first(run, ("position", "finish", "previous_finish", "着順")))
         normalized.append(dict(race_date=dated.isoformat() if dated else None,
                                position="中止" if finish == "競走中止" else finish))
