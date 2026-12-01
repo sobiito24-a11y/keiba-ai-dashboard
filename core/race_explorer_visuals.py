@@ -77,7 +77,9 @@ def _pace(view, race_info):
     # Older NAR snapshots may contain a default H even where the original
     # netkeiba HTML explicitly had no lap value. A research provenance check
     # is attached to the real game view before this renderer runs.
-    if view and all(horse.get("mode") == "nar" for horse in view):
+    pace_evidence = []
+    is_nar = bool(view) and all(horse.get("mode") == "nar" for horse in view)
+    if is_nar:
         pace_evidence = [
             str(horse.get("nar_form_ref_pace") or "")
             for horse in view if horse.get("nar_form_ref_pace")
@@ -110,7 +112,15 @@ def _pace(view, race_info):
             if not normalized:
                 return ''
             recorded.add(normalized)
-    return next(iter(recorded)) if len(recorded) == 1 else ''
+    pace = next(iter(recorded)) if len(recorded) == 1 else ''
+    if is_nar:
+        # Legacy H is ambiguous without explicit source evidence, even when
+        # the provenance field itself was absent from an older snapshot.
+        if pace == 'H' and not pace_evidence:
+            return ''
+        if pace_evidence and any(value != pace for value in pace_evidence):
+            return ''
+    return pace
 
 
 def _corner_text(horse, count):
