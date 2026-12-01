@@ -145,6 +145,20 @@
   function updateHeader() {
     headerFrame = 0;
     if (disposed || !tableScroll.isConnected || !header) return;
+    // iOS Safari/WebKit may change visualViewport.offsetTop and scrollport
+    // geometry during a horizontal swipe. Do not translate the table header
+    // across the iframe on phones; let the inner scroll container own sticky.
+    if (window.matchMedia('(max-width:700px)').matches) {
+      tableScroll.style.setProperty('--lineup-header-top', '0px');
+      const height = hostWindow ? hostWindow.innerHeight : 0;
+      if (Number.isFinite(height) && height > 0) {
+        tableScroll.style.setProperty('--lineup-viewport-max-height',
+          Math.max(160, Math.floor(height * .86)) + 'px');
+      } else {
+        tableScroll.style.removeProperty('--lineup-viewport-max-height');
+      }
+      return;
+    }
     let inset = 0;
     try {
       if (hostWindow && hostFrame && hostFrame.isConnected) {
@@ -167,12 +181,7 @@
           if (r.height > 0 && r.top <= top + 1 && r.bottom > top
               && r.bottom < height) top = r.bottom;
         }
-        const phone = window.matchMedia('(max-width:700px)').matches;
-        // On phones use almost all of the usable host viewport when pinned.
-        // Desktop retains the original limit. Account for visual viewport offset.
-        const available = phone
-          ? height - Math.max(0, top - (viewport ? viewport.offsetTop : 0)) - 12
-          : height * .78;
+        const available = height * .78;
         tableScroll.style.setProperty('--lineup-viewport-max-height',
           Math.max(160, Math.floor(available)) + 'px');
         // A max-height change may alter the table's bottom; measure again.
@@ -187,16 +196,20 @@
   function scheduleHeader() {
     if (!disposed && !headerFrame) headerFrame = requestAnimationFrame(updateHeader);
   }
+  function scheduleHostScroll() {
+    // A phone's horizontal swipe must not cause any sticky geometry writes.
+    if (!window.matchMedia('(max-width:700px)').matches) scheduleHeader();
+  }
   function disposeHeader() {
     if (headerFrame) cancelAnimationFrame(headerFrame);
     headerFrame = 0;
     if (headerObserver) headerObserver.disconnect();
     window.removeEventListener('resize', scheduleHeader);
     if (hostWindow) {
-      hostWindow.removeEventListener('scroll', scheduleHeader, true);
+      hostWindow.removeEventListener('scroll', scheduleHostScroll, true);
       hostWindow.removeEventListener('resize', scheduleHeader);
       if (hostWindow.visualViewport) {
-        hostWindow.visualViewport.removeEventListener('scroll', scheduleHeader);
+        hostWindow.visualViewport.removeEventListener('scroll', scheduleHostScroll);
         hostWindow.visualViewport.removeEventListener('resize', scheduleHeader);
       }
     }
@@ -204,10 +217,10 @@
   }
   window.addEventListener('resize', scheduleHeader, {passive: true});
   if (hostWindow) {
-    hostWindow.addEventListener('scroll', scheduleHeader, {capture: true, passive: true});
+    hostWindow.addEventListener('scroll', scheduleHostScroll, {capture: true, passive: true});
     hostWindow.addEventListener('resize', scheduleHeader, {passive: true});
     if (hostWindow.visualViewport) {
-      hostWindow.visualViewport.addEventListener('scroll', scheduleHeader, {passive: true});
+      hostWindow.visualViewport.addEventListener('scroll', scheduleHostScroll, {passive: true});
       hostWindow.visualViewport.addEventListener('resize', scheduleHeader, {passive: true});
     }
   }
