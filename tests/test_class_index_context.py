@@ -43,3 +43,13 @@ def test_no_unjustified_order_and_no_future_data():
     assert len(rows)==2 and rows[0]["class_context"]["classes"]==("C",)
     assert rows[0]["index"]==40 and rows[1]["class_context"] is None
     assert h==before
+
+
+def test_age_and_local_group_variants():
+    assert parse_class("佐賀","C2ー5組")["groups"] == (("C2",((5,""),)),)
+    assert parse_class("高知","C1ー3")["groups"] == (("C1",((3,""),)),)
+    assert parse_class("門別","3歳以上C4ー2")["flags"] == ()
+    assert parse_class("名古屋","3歳1-2")["kind"] == "age_limited"
+    assert parse_class("園田","2歳未勝利一")["kind"] == "age_limited"
+    assert parse_class("帯広","3・4歳")["age"] == "3・4歳限定"
+    assert compare_admin(parse_class("東京","3歳以上2勝クラス"),parse_class("東京","3歳以上1勝クラス")) == "上位級"
