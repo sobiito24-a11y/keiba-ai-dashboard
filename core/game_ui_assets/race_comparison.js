@@ -167,8 +167,14 @@
           if (r.height > 0 && r.top <= top + 1 && r.bottom > top
               && r.bottom < height) top = r.bottom;
         }
+        const phone = window.matchMedia('(max-width:700px)').matches;
+        // On phones use almost all of the usable host viewport when pinned.
+        // Desktop retains the original limit. Account for visual viewport offset.
+        const available = phone
+          ? height - Math.max(0, top - (viewport ? viewport.offsetTop : 0)) - 12
+          : height * .78;
         tableScroll.style.setProperty('--lineup-viewport-max-height',
-          Math.max(160, Math.floor(height * .78)) + 'px');
+          Math.max(160, Math.floor(available)) + 'px');
         // A max-height change may alter the table's bottom; measure again.
         const current = tableScroll.getBoundingClientRect();
         const origin = frame.top + hostFrame.clientTop;
