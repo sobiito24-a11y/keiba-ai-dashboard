@@ -138,6 +138,10 @@ def two_runner_view(mode="jra"):
 @pytest.mark.parametrize("mode", ["jra", "nar"])
 def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     view = two_runner_view(mode)
+    # Use actual dated past-run class evidence, not the old attention sentence.
+    view[0]["explorer_facts"] = {"runs": [dict(label="前走", date="2026-10-01",
+        venue="大井" if mode == "nar" else "京都", surface="ダ" if mode == "nar" else "芝",
+        class_raw="C2一" if mode == "nar" else "1勝クラス", finish="3着")]}
     result = overlay(mode)
     result["payouts"].pop()
     clean = validate(race(mode), result)
@@ -186,7 +190,7 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     assert len(soup.select(".postrace-review-scroll tbody tr")) == 2
     assert "68" not in content  # actual ability is 69.4
     assert "69.4" in content and "57.2" in content
-    assert "C2一 3着" in content
+    assert soup.select_one("td.col-class_attention .comparison-class-label").get_text(strip=True) == ("C2一" if mode == "nar" else "1勝")
     assert "8.6倍" in content and "1着" in content and "4着" in content
     assert "860円" in content and "1,630円" in content
     assert "購入履歴や回収率ではありません" in content
