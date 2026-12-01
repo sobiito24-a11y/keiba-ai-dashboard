@@ -44,3 +44,10 @@ def test_place_audit_requires_hashes_and_exact_saved_scores():
     assert verified_place_audit(dict(p, input_hash='bad'),inputs,source) == {}
     broken = dict(source); broken['1'] = ('1', .9999)
     assert verified_place_audit(p,inputs,broken) == {}
+
+
+def test_nar_audit_preserves_provider_label_without_pace_inference():
+    v = [dict(mode="nar", ability=80, nar_form_ref_pace="H", netkeiba_pace="H")]
+    html = race_html(v, {"netkeiba_pace":"H"})
+    assert "netkeiba保存値：H" in html and "信頼性未検証" in html
+    assert "前方の消耗" not in html

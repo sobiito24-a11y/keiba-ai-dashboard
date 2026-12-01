@@ -72,12 +72,14 @@ def _style(horse):
             '追い込み': '追', '追込み': '追'}.get(raw, '')
 
 
-def _pace(view, race_info):
+def _pace(view, race_info, *, check_provenance=True, keys=_PACE_KEYS):
     """Require agreement across recorded pace fields; never use style counts."""
     # Older NAR snapshots may contain a default H even where the original
     # netkeiba HTML explicitly had no lap value. A research provenance check
     # is attached to the real game view before this renderer runs.
-    if view and all(horse.get("mode") == "nar" for horse in view):
+    pace_evidence = []
+    is_nar = bool(view) and all(horse.get("mode") == "nar" for horse in view)
+    if is_nar and check_provenance:
         pace_evidence = [
             str(horse.get("nar_form_ref_pace") or "")
             for horse in view if horse.get("nar_form_ref_pace")
@@ -90,7 +92,7 @@ def _pace(view, race_info):
         sources.extend((horse, _mapping(horse.get('profile')), audit))
     recorded = set()
     for source in sources:
-        for key in _PACE_KEYS:
+        for key in keys:
             if key not in source:
                 continue
             raw = source[key]
@@ -110,7 +112,46 @@ def _pace(view, race_info):
             if not normalized:
                 return ''
             recorded.add(normalized)
-    return next(iter(recorded)) if len(recorded) == 1 else ''
+    pace = next(iter(recorded)) if len(recorded) == 1 else ''
+    if is_nar and check_provenance:
+        # Legacy H is ambiguous without explicit source evidence, even when
+        # the provenance field itself was absent from an older snapshot.
+        if pace == 'H' and not pace_evidence:
+            return ''
+        if pace_evidence and any(value != pace for value in pace_evidence):
+            return ''
+    return pace
+
+
+
+def pace_display_html(view, race_info):
+    """Distinguish saved provider labels from the evidence for interpretation."""
+    netkeiba = _pace(view, race_info, check_provenance=False,
+                     keys=('netkeiba_pace', '_netkeiba_pace'))
+    saved = _pace(view, race_info, check_provenance=False)
+    checked = _pace(view, race_info)
+    nar = bool(view) and all(h.get('mode') == 'nar' for h in view)
+    label = {'H': 'H（ハイペース）', 'M': 'M（ミドルペース）',
+             'S': 'S（スローペース）'}
+    if netkeiba:
+        source = 'netkeiba保存値：' + label[netkeiba]
+    elif saved:
+        source = '保存値（出典未確認）：' + label[saved]
+    else:
+        source = '保存値：未取得・不一致'
+    if not checked:
+        status = '未取得・不一致（根拠未確認）'
+    elif nar:
+        status = '信頼性未検証（地方・H偏りを確認）'
+    else:
+        status = '保存値一致・予測精度未検証'
+    if nar:
+        note = ('地方の保存値は2026年11月25〜30日の222レース中218レースでH表示。'
+                '実測ペースとの一致率ではありません。ペースによる展開判断は保留。')
+    else:
+        note = '保存された発走前の参考表示。実測ペースではありません。'
+    return ('<p class="development-pace"><strong>'+plain(source)+'</strong></p>'
+            '<p class="help">ペース情報の信頼性：'+plain(status)+'。'+plain(note)+'</p>')
 
 
 def _corner_text(horse, count):
@@ -127,11 +168,12 @@ def development_html(view, race_info=None):
     horses = _rows(view)
     count = len(horses)
     pace = _pace(horses, race_info)
-    pace_label = {'H': 'H（ハイペース）', 'M': 'M（ミドルペース）',
-                  'S': 'S（スローペース）'}.get(pace, '未取得・不一致')
+    nar = bool(horses) and all(h.get('mode') == 'nar' for h in horses)
+    if nar:
+        pace = ''  # Provider bias is not a basis for NAR interpretation.
     body = ('<section class="development-panel" aria-labelledby="development-title">'
             '<h2 id="development-title">レース展開予測</h2>'
-            '<p class="development-pace">既存の想定ペース <strong>' + pace_label + '</strong></p>'
+            + pace_display_html(horses, race_info) +
             '<p class="help">保存済みの4角想定を出走頭数に応じた4つの位置帯で表示。脚質は別に確認できます。</p>')
     if not horses:
         return body + '<p class="empty">出走馬の情報は未取得です。</p></section>'
@@ -176,7 +218,7 @@ def development_html(view, race_info=None):
         'H': '保存想定はハイペース。速い流れになれば、先団の消耗と差し・追込馬の進路に注目してください。',
         'M': '保存想定はミドルペース。先行勢と中団以降の位置取りの差を確認してください。',
         'S': '保存想定はスローペース。遅い流れになれば、前方の位置取りと後方馬の仕掛けのタイミングに注目してください。',
-    }.get(pace, '想定ペースが未取得または不一致のため、前残り・差し有利の判断は保留しています。') + '</p>'
+    }.get(pace, '地方のペース予測精度が未検証のため、前残り・差し有利の判断は保留しています。' if nar else '想定ペースが未取得または不一致のため、前残り・差し有利の判断は保留しています。') + '</p>'
     pickup = [horses[index] for index in select_indices(horses)]
     if pickup:
         body += '<p class="development-pickup"><b>レースピックアップの想定位置</b>：'

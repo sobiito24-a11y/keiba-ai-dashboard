@@ -121,3 +121,34 @@ def test_spurious_nar_h_does_not_display_as_measured_pace():
     assert _pace([jra], {"pace": "M"}) == "M"
     nar["nar_form_ref_pace"] = "H"
     assert _pace([nar], {"pace": "H"}) == "H"
+
+
+def test_missing_nar_pace_provenance_cannot_reuse_default_h():
+    nar = horse(mode="nar", no="1", rank=1)
+    nar["pace"] = "H"
+    for absent in (None, ""):
+        nar["nar_form_ref_pace"] = absent
+        assert _pace([nar], {"pace": "H"}) == ""
+        assert "未取得・不一致" in development_html([nar], {"pace": "H"})
+    nar.pop("nar_form_ref_pace", None)
+    assert _pace([nar], {"pace": "H"}) == ""
+    nar["nar_form_ref_pace"] = "M"
+    assert _pace([nar], {"pace": "H"}) == ""
+    nar["nar_form_ref_pace"] = "H"
+    assert _pace([nar], {"pace": "H"}) == "H"
+
+
+def test_nar_provider_label_is_distinct_from_unverified_interpretation():
+    from copy import deepcopy
+    nar = horse(mode="nar", no="1", rank=1)
+    nar["nar_form_ref_pace"] = "H"
+    nar["netkeiba_pace"] = "H"
+    before = deepcopy(nar)
+    html = development_html([nar], {"netkeiba_pace": "H"})
+    assert "netkeiba保存値：H" in html
+    assert "信頼性未検証" in html and "判断は保留" in html
+    assert "先団の消耗" not in html and nar == before
+    nar.pop("nar_form_ref_pace")
+    assert "根拠未確認" in development_html([nar], {"netkeiba_pace": "H"})
+    nar.pop("netkeiba_pace")
+    assert "保存値（出典未確認）：H" in development_html([nar], {"pace": "H"})

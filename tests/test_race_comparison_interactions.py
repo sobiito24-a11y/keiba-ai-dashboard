@@ -172,3 +172,21 @@ assert.deepEqual(order('asc'),['5','16','6','14','8','10','9','11','2','12','1',
 assert.deepEqual(order('desc'),['7','14','8','10','9','11','2','12','1','3','6','16','5','4']);
 assert.equal(JSON.stringify(horses),before);
 """)
+
+
+def test_independent_ai_sort_is_opt_in_numeric_and_read_only():
+    node_check("""
+const horses=[
+ {no:'1',values:{research_sabcd:'B',ability_rank:1,independent_ai_rank:3}},
+ {no:'2',values:{research_sabcd:'B',ability_rank:2,independent_ai_rank:1}},
+ {no:'3',values:{research_sabcd:'B',ability_rank:3,independent_ai_rank:2}},
+ {no:'4',values:{research_sabcd:'A',ability_rank:4,independent_ai_rank:null}}
+];
+const before=JSON.stringify(horses);
+const order=(key,type,direction)=>horses.slice().sort((a,b)=>rules.compareHorses(a,b,key,type,direction)).map(h=>h.no);
+assert.deepEqual(order('independent_ai_rank','rank','asc'),['2','3','1','4']);
+assert.deepEqual(order('independent_ai_rank','rank','desc'),['1','3','2','4']);
+assert.deepEqual(order('ability_rank','rank','asc'),['1','2','3','4']);
+assert.deepEqual(order('research_sabcd','grade','asc'),['4','1','2','3']);
+assert.equal(JSON.stringify(horses),before);
+""")

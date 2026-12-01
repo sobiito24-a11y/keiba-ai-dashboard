@@ -149,7 +149,7 @@ def columns(view):
         _spec("name", "馬名・性齢", "text"), _spec("age", "性齢", "text", table_hidden=True),
         _spec("jockey", "騎手", "text"), _spec("odds", "オッズ単複", "number"),
         _spec("place_odds", "複勝", "number"),
-        _spec("popularity", "人気", "rank"),
+        _spec("popularity", "人気", "rank", table_hidden=True),
         # Formal pre-race rank, not research SABCD and not pure ability.
         # NAR rows without an actual formal score remain unavailable.
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
@@ -170,7 +170,7 @@ def columns(view):
         # newspaper Performance row matches the current course exactly.
         insert_at = next(i for i, spec in enumerate(result) if spec["key"] == "course_rank") + 1
         result.insert(insert_at, _spec("career_course", "同コース全戦績", "text"))
-    # One weight column for both JRA and NAR, always beside popularity.
+    # One weight column for both JRA and NAR, shown beside odds in the visible table.
     # Only the read-only evidence source differs by race mode.
     result.insert(
         next(i for i, spec in enumerate(result) if spec["key"] == "popularity") + 1,
@@ -193,6 +193,7 @@ def columns(view):
     result.append(_spec("research_sabcd_reason", "研究SABCDの根拠", "text", table_hidden=True))
     result.append(_spec("research_sabcd_score", "統合相対強度（非確率）", "number", table_hidden=True))
     result.append(_spec("unified_sabcd_rank", "統合研究順位", "rank", table_hidden=True))
+    result.append(_spec("independent_ai_rank", "独立AI順", "rank", table_hidden=True))
     result.append(_spec("unified_sabcd_status", "統合評価の取得状況", "text", table_hidden=True))
     result.append(_spec("research_sabcd_weight_class_score", "斤量クラスモデル値", "number", table_hidden=True))
     result.append(_spec("research_sabcd_weight_class_normalized", "全頭合計調整参考値", "number", table_hidden=True))
@@ -244,7 +245,7 @@ def columns(view):
     # The separate place-odds field stays filterable while the table presents
     # win/place in a single column.
     visible_keys = (
-        "user", "frame", "no", "name", "jockey", "odds", "popularity",
+        "user", "frame", "no", "name", "jockey", "odds",
         ("jra_body_weight" if jra else "nar_body_weight"),
         "research_sabcd", "ability", "style",
         *(("training",) if jra else ()),
@@ -379,6 +380,7 @@ def records(view):
         sabcd = _mapping(horse.get("research_sabcd"))
         sabcd_trial = _mapping(horse.get("research_sabcd_weight_class"))
         unified = _mapping(horse.get("unified_sabcd"))
+        independent = _mapping(horse.get("independent_ai_sabcd"))
         fusion = _mapping(horse.get("research_formal_sabcd_fusion"))
         positioning = _mapping(horse.get("research_positioning"))
         suitability = _mapping(horse.get("research_suitability_attention"))
@@ -426,6 +428,13 @@ def records(view):
             research_fusion_rank=_integer(fusion.get("rank")),
             research_sabcd_reason=_text(unified.get("reason")),
             unified_sabcd_rank=_integer(unified.get("rank")),
+            independent_ai_rank=(_integer(independent.get("rank"), maximum=len(view))
+                                 if independent.get("source_model_id") == "independent_ai_v3_20261012_beta1"
+                                 and independent.get("version") == "independent-ai-sabcd-shadow-20261120-v1"
+                                 and independent.get("grade") in ("S", "A", "B", "C", "D")
+                                 and independent.get("grade") == unified.get("grade")
+                                 and independent.get("rank") == unified.get("rank")
+                                 and unified.get("retro") is False else None),
             unified_sabcd_status=_text(unified.get("status")),
             # Historical 8-feature model stays available for auditing only.
             research_sabcd_old=tier,

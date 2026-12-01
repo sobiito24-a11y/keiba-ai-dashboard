@@ -106,17 +106,17 @@ def test_nonpositive_missing_and_extreme_finite_values_are_safe(values):
 def test_stored_pace_agreement_missing_and_conflict_never_predict_new_pace():
     view = horses(4)
     doc = document(development_html(view, {'netkeiba_pace': 'ハイペース'}))
-    assert doc.select_one('.development-pace strong').text == 'H（ハイペース）'
+    assert doc.select_one('.development-pace strong').text == 'netkeiba保存値：H（ハイペース）'
     assert '速い流れになれば' in doc.text
     view[1]['profile']['pace'] = 'S'
     doc = document(development_html(view))
-    assert doc.select_one('.development-pace strong').text == '未取得・不一致'
+    assert doc.select_one('.development-pace strong').text == '保存値：未取得・不一致'
     assert '前残り・差し有利の判断は保留' in doc.text
     for horse in view:
         horse['profile'].clear()
         horse['style'] = '逃'
     doc = document(development_html(view))
-    assert doc.select_one('.development-pace strong').text == '未取得・不一致'
+    assert doc.select_one('.development-pace strong').text == '保存値：未取得・不一致'
     assert '逃げ候補は4頭' in doc.text
     assert '先行争い' in doc.text
     view[0]['candidate_evidence']['audit']['pace'] = {'value': 'S', 'status': 'verified'}
