@@ -60,11 +60,13 @@ def _cell(horse, cells, key):
         note = cells.get(key+'_note')
         finish = cells.get(key+'_finish')
         past_class = cells.get(key+'_class')
+        source = cells.get(key+'_class_source')
+        class_title = ' title="'+plain(source)+'"' if source else ''
         # Finish and class are independent read-only labels. If one is absent,
         # do not suppress or guess the other, nor substitute the time index.
         history_line = ('<small class="run-finish-class">'
                         '<span class="run-finish">着順 '+value(finish)+'</span>'
-                        '<span class="run-class">クラス '+value(past_class)+'</span>'
+                        '<span class="run-class"'+class_title+'>クラス '+value(past_class)+'</span>'
                         '</small>')
         # Only dated, horse-matched pre-race Data24 text; AI-generated text
         # must not be mistaken for a newspaper short review.

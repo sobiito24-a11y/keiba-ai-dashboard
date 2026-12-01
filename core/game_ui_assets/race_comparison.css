@@ -595,3 +595,15 @@
 @media(max-width:700px){
  .race-explorer .explorer-table .independent-ai-evaluation .research-sabcd{font-size:26px}
 }
+
+/* Keep rank-cell backgrounds above the workspace's zebra/hover styles. */
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-S{background:#dcefe5!important;color:#205f48!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-S .independent-ai-grade-row span{color:#205f48!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-A{background:#deecfc!important;color:#245a83!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-A .independent-ai-grade-row span{color:#245a83!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-B{background:#fff0cc!important;color:#765217!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-B .independent-ai-grade-row span{color:#765217!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-C{background:#e7edf3!important;color:#485968!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-C .independent-ai-grade-row span{color:#485968!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-D{background:#f8e0df!important;color:#874744!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-D .independent-ai-grade-row span{color:#874744!important}
