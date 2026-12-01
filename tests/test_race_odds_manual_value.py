@@ -121,7 +121,9 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     # buttons, not the standalone price-value research panel.
     assert "render_value_research(result)" not in app
     assert "view = render_prices(result, view, compact=True)" in app
-    assert "view = render_nar_body_weight(result, view, compact=True)" in app
+    assert "from core import jra_body_weight_ui as body_weight_ui_module" in app
+    assert "from core import nar_body_weight_ui as body_weight_ui_module" in app
+    assert "view = importlib.reload(body_weight_ui_module).render(result, view, compact=True)" in app
     odds_ui=(Path(__file__).resolve().parents[1]/"core/race_odds_ui.py").read_text(encoding="utf-8")
     assert "build_observation(typed, identity" in odds_ui
     assert "外部サイト" in odds_ui
