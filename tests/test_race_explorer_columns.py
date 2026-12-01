@@ -386,3 +386,26 @@ def test_nar_specific_class_can_come_from_saved_dated_race_name():
     h["explorer_facts"]["runs"][0].update(
         class_raw="重賞名など分類不能", race_name="C2九組", venue="浦和", surface="ダ")
     assert records([h])["7"]["run_latest_class"] == "C2九組"
+
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_independent_ai_rank_is_separate_and_never_falls_back(mode):
+    a, b = horse(no="1", mode=mode), horse(no="2", mode=mode)
+    a["independent_ai_sabcd"] = dict(grade="B", rank=2, score=0.4,
+        source_model_id="independent_ai_v3_20261012_beta1",
+        version="independent-ai-sabcd-shadow-20261120-v1")
+    a["unified_sabcd"] = dict(grade="B", rank=2, retro=False)
+    b["unified_sabcd"] = dict(grade="A", rank=1, retro=False)
+    view = [a, b]
+    before = deepcopy(view)
+    spec = next(s for s in columns(view) if s["key"] == "independent_ai_rank")
+    assert spec["type"] == "rank" and spec["table_hidden"] is True
+    cells = records(view)
+    assert cells["1"]["independent_ai_rank"] == 2
+    assert cells["2"]["independent_ai_rank"] is None
+    assert view == before
+    a["unified_sabcd"]["retro"] = True
+    assert records(view)["1"]["independent_ai_rank"] is None
+    a["unified_sabcd"]["retro"] = False
+    a["independent_ai_sabcd"]["rank"] = 3
+    assert records(view)["1"]["independent_ai_rank"] is None
