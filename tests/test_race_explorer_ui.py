@@ -93,7 +93,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
-    assert headers.index('純能力指数') == headers.index('独立AI/ランク') + 1
+    assert '純能力指数' not in headers
+    assert headers.index('独立AI/ランク') == headers.index('馬名・性齢') + 1
     assert not lineup.select('.col-rank')
     assert 'rank' in keys
     assert 'age' not in table_keys and 'age' in keys
@@ -228,8 +229,9 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     assert all(t.get("retro") for t in assigned)  # 2026-10-22 was in fit period
     cells=projected_records(view)
     headers=[s["key"] for s in columns(view) if not s.get("table_hidden")]
-    assert headers[headers.index("research_sabcd")+1] == "ability"
-    assert headers[headers.index("ability")+1] == "style"
+    assert "ability" not in headers
+    assert headers[headers.index("name")+1] == "research_sabcd"
+    assert headers[headers.index("research_sabcd")+1] == "jockey"
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
@@ -360,7 +362,8 @@ def test_paper_running_style_four_boxes_and_saved_positions(mode):
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     heads = [cell.get("data-column") for cell in doc.select("#lineup-workspace th")]
-    assert heads.index("research_sabcd") < heads.index("ability") < heads.index("style")
+    assert "ability" not in heads
+    assert heads.index("research_sabcd") < heads.index("style")
     assert "star" not in heads and "away" not in heads
     assert "place_odds" not in heads and "corner" not in heads
     for no, idx, position in ((1, 0, "序盤2 / 4角4"),

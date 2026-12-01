@@ -46,9 +46,9 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     assert next(s for s in specs if s["key"] == "independent_ai_rank")["label"] == "独立AI順"
     visible = [spec["key"] for spec in specs if not spec.get("table_hidden")]
     assert visible == [
-        "user", "frame", "no", "name", "jockey", "odds",
+        "user", "frame", "no", "name", "research_sabcd", "jockey", "odds",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
-        "research_sabcd", "ability", "style",
+        "style",
         *(['training'] if mode == 'jra' else []),
         "distance", "course",
         "run_old", "run_middle", "run_latest", "average", "maximum",
@@ -241,8 +241,9 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     assert "class_attention" in visible
     assert visible.index("class_attention") == len(visible)-2
     assert visible[-1] == "ai_memo"
-    assert visible.index("research_sabcd") == visible.index("ability")-1
-    assert visible.index("style") == visible.index("ability")+1
+    assert "ability" not in visible
+    assert visible.index("research_sabcd") == visible.index("name")+1
+    assert visible.index("style") > visible.index("research_sabcd")
     if mode=="nar":
         assert "nar_hybrid_rank" not in visible
     else:

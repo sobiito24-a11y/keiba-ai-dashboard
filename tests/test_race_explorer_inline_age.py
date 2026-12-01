@@ -32,11 +32,13 @@ def test_inline_age_replaces_the_column_without_changing_saved_comparison_values
     assert not doc.select("th.col-age,td.col-age")
     assert doc.select_one("th.col-name .column-label").text == "馬名・性齢"
     assert [td["class"][0] for td in row.select("td")][:5] == [
-        "col-user", "col-frame", "col-no", "col-name", "col-jockey"]
+        "col-user", "col-frame", "col-no", "col-name", "col-research_sabcd"]
     assert doc.select_one('#lineup-sort option[value="age"]') is None
     assert doc.select_one('#filter-column option[value="age"]').text == "性齢"
     assert next(spec for spec in columns([h]) if spec["key"] == "age")["table_hidden"]
-    for key in ("ability", "distance", "course"):
+    assert row.select_one(".col-ability") is None
+    assert next(spec for spec in columns([h]) if spec["key"] == "ability")["table_hidden"]
+    for key in ("distance", "course"):
         paired = row.select_one(".col-" + key + " .comparison-metric")
         assert paired is not None
         assert float(paired["data-value"]) == original_cells[h["no"]][key]
