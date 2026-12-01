@@ -187,7 +187,7 @@ def columns(view):
     result.insert(at, _spec("class_attention", "クラス・重賞注目", "text"))
     # One visible research grade: the weight/class shadow model.
     # The old 8-feature grade is retained only as hidden audit data.
-    result.insert(at + 1, _spec("research_sabcd", "統合SABCD", "text"))
+    result.insert(at + 1, _spec("research_sabcd", "独立AI評価", "text"))
     result.append(_spec("research_sabcd_old", "旧研究SABCD", "text", table_hidden=True))
     result.append(_spec("class_attention_reason", "クラス・重賞根拠", "text", table_hidden=True))
     result.append(_spec("research_sabcd_reason", "研究SABCDの根拠", "text", table_hidden=True))
@@ -323,7 +323,23 @@ def _place_range(raw):
     return (lo, hi) if lo is not None and hi is not None and 1 <= lo <= hi else (None, None)
 
 
-def records(view):
+def _verified_independent(independent, unified, *, maximum=None):
+    """Return only the saved, matched independent projection; never legacy values."""
+    rank = _integer(independent.get("rank"), maximum=maximum)
+    score = _number(independent.get("score"))
+    grade = independent.get("grade")
+    if (independent.get("source_model_id") != "independent_ai_v3_20261012_beta1"
+            or independent.get("version") != "independent-ai-sabcd-shadow-20261120-v1"
+            or grade not in ("S", "A", "B", "C", "D")
+            or grade != unified.get("grade") or rank is None
+            or rank != _integer(unified.get("rank"))
+            or unified.get("retro") is not False
+            or score is None or not 0 <= score <= 1):
+        return None, None, None
+    return grade, rank, score
+
+
+def records(view, *, detail=False):
     """Return horse-number keyed JSON scalar cells without changing the view.
 
     ``user`` is deliberately false for every row.  The browser replaces that
@@ -387,7 +403,8 @@ def records(view):
         index_review = _mapping(horse.get("research_index_rescue"))
         current_eval_review = _mapping(horse.get("research_current_eval_c_floor"))
         trial_tier = sabcd_trial.get("grade") if sabcd_trial.get("grade") in ("S", "A", "B", "C", "D") else None
-        merged_tier = unified.get("grade") if unified.get("grade") in ("S", "A", "B", "C", "D") else None
+        merged_tier, ai_rank, ai_score = _verified_independent(
+            independent, unified, maximum=None if detail else len(view))
         tier = sabcd.get("grade") if sabcd.get("grade") in ("S", "A", "B", "C", "D") else None
         item = dict(
             user=False, frame=_integer(horse.get("frame"), maximum=8),
@@ -428,13 +445,8 @@ def records(view):
             research_fusion_rank=_integer(fusion.get("rank")),
             research_sabcd_reason=_text(unified.get("reason")),
             unified_sabcd_rank=_integer(unified.get("rank")),
-            independent_ai_rank=(_integer(independent.get("rank"), maximum=len(view))
-                                 if independent.get("source_model_id") == "independent_ai_v3_20261012_beta1"
-                                 and independent.get("version") == "independent-ai-sabcd-shadow-20261120-v1"
-                                 and independent.get("grade") in ("S", "A", "B", "C", "D")
-                                 and independent.get("grade") == unified.get("grade")
-                                 and independent.get("rank") == unified.get("rank")
-                                 and unified.get("retro") is False else None),
+            independent_ai_rank=ai_rank,
+            independent_ai_sabcd_score=ai_score,
             unified_sabcd_status=_text(unified.get("status")),
             # Historical 8-feature model stays available for auditing only.
             research_sabcd_old=tier,
