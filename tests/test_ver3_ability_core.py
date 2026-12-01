@@ -19,7 +19,7 @@ class Ver3AbilityCoreTest(unittest.TestCase):
                 "course_index": 0.10,
             },
         )
-        self.assertEqual(sum(VER3_ABILITY_WEIGHTS.values()), 1.0)
+        self.assertAlmostEqual(sum(VER3_ABILITY_WEIGHTS.values()), 1.0)
         self.assertEqual(
             set(inspect.signature(calculate_ver3_ability_core).parameters),
             {
