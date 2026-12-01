@@ -616,3 +616,17 @@
 #postrace-review .explorer-table .independent-ai-evaluation .independent-ai-score-row{font-weight:400;color:inherit}
 .race-explorer .explorer-table .independent-ai-evaluation .independent-ai-position{font-weight:400;color:inherit}
 .race-explorer .explorer-table .comparison-class-label{font-size:12px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+
+/* Shared verified place-model explanation; color conveys direction, not probability. */
+.detail-independent-reasons{border:1px solid #dbe5ec;border-radius:10px;padding:16px;margin:12px 0;background:#fff;color:#26384a}
+.detail-ai-head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.detail-ai-badge{min-width:76px;padding:10px 8px;border-radius:8px;display:flex;flex-direction:column;align-items:center;font-family:system-ui,sans-serif}
+.detail-ai-badge strong{font-size:34px;font-weight:600;line-height:1.1}
+.detail-ai-badge small{font-size:12px}
+.detail-ai-S{background:#dcefe5;color:#205f48}.detail-ai-A{background:#deecfc;color:#245a83}.detail-ai-B{background:#fff0cc;color:#765217}.detail-ai-C{background:#e7edf3;color:#485968}.detail-ai-D{background:#f8e0df;color:#874744}
+.detail-ai-reason-group{border-top:1px solid #e3e8ec;padding:12px 0}
+.detail-ai-reason-group h4{margin:0 0 8px;font-size:14px}
+.detail-ai-reason-group.positive h4{color:#205f48}.detail-ai-reason-group.negative h4{color:#9b3633}
+.detail-ai-reason-group ul{list-style:none;margin:0;padding:0;line-height:1.7}
+.detail-ai-reason-group.positive li:before{content:"＋ ";color:#205f48}.detail-ai-reason-group.negative li:before{content:"− ";color:#9b3633}
+.detail-ai-reason-group small{color:#64748b}

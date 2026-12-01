@@ -51,3 +51,25 @@ def test_nar_audit_preserves_provider_label_without_pace_inference():
     html = race_html(v, {"netkeiba_pace":"H"})
     assert "netkeiba保存値：H" in html and "信頼性未検証" in html
     assert "前方の消耗" not in html
+
+def test_headline_reasons_only_use_verified_place_contributions():
+    from core.race_explorer_trial_audit import independent_reason_html
+    h = dict(mode='nar', experimental_place_audit=dict(
+        contributions=[('今回の4角想定',-.8,False),('休養間隔',.2,False),('欠損項目',1.,True)],
+        missing=['欠損項目'], input_labels={'今回の4角想定':'11番手','休養間隔':'15日'}))
+    cells = dict(research_sabcd='D',independent_ai_sabcd_score=.145,independent_ai_rank=9)
+    before=deepcopy(h)
+    html=independent_reason_html(h,cells)
+    assert '14.5 (9位)' in html and '今回の4角想定：11番手' in html and '休養間隔：15日' in html
+    assert '欠損項目 <small>' not in html and h==before
+    assert '判定保留' in independent_reason_html(h,{})
+
+def test_age_group_beats_unrelated_grade_and_has_no_general_rank():
+    from bs4 import BeautifulSoup
+    from core.nar_notebook_logic import race_class_info, race_class_info_from_soup
+    for label in ('2歳六 七','3歳三 四','３歳五 六'):
+        expected = label.translate(str.maketrans('３','3'))
+        soup=BeautifulSoup('<div class="RaceName">'+label+'</div><div class="RaceName">B2</div>', 'html.parser')
+        assert race_class_info_from_soup(soup)==(None,expected)
+        assert race_class_info(label)==(None,expected)
+    assert race_class_info('3歳以上 C2')[1]=='C2'
