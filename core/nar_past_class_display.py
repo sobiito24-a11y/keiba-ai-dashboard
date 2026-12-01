@@ -57,7 +57,14 @@ _VERIFIED.update({
     "202644100812": "C1十 C2一",
     "202644102805": "C2七 八"
 })
-_VENUE = {"44": ("大井", "20"), "35": ("盛岡", "10"), "48": ("名古屋", "24"), "47": ("笠松", "23"), "46": ("金沢", "22")}
+# 2026-12-01 Oi 11R: exact past-race identities, verified in NAR official records.
+_VERIFIED.update({
+    "202644091511": "A2以下",
+    "202645101211": "A2 B1一",
+    "202644111711": "3歳以上OP",
+    "202643110611": "A2 B1一",
+})
+_VENUE = {"43": ("船橋", "19"), "45": ("川崎", "21"), "44": ("大井", "20"), "35": ("盛岡", "10"), "48": ("名古屋", "24"), "47": ("笠松", "23"), "46": ("金沢", "22")}
 _GROUP = r"(?:[一二三四五六七八九十百]+|\d{1,2})"
 _SUB = rf"(?:\s*[-ー－‐−]\s*{_GROUP}|\s*{_GROUP}(?:\s+{_GROUP})*)?"
 _CLASS = rf"[ABC][1-9]\d?{_SUB}(?:\s*組)?(?:以下|以上)?"
@@ -84,6 +91,9 @@ def saved_class(run):
         return None
     for key in ("class_raw", "race_name"):
         raw = unicodedata.normalize("NFKC", str(run.get(key) or ""))
+        # Accept explicit OP markers, not arbitrary words inside sponsor titles.
+        if re.fullmatch(r"OP", raw.strip()) or re.search(r"\(\s*OP\s*\)\s*$", raw):
+            return "OP"
         for pattern in (_CLASS_RE, _AGE_RE, _OP_RE):
             found = pattern.search(raw)
             if found:
