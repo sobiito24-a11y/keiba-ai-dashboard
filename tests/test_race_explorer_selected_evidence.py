@@ -59,7 +59,11 @@ def test_selected_horse_immediately_shows_positive_and_caution_with_full_source(
     doc=BeautifulSoup(detail_html(horse), "html.parser")
     section=doc.select_one(".detail-quick-evidence")
     assert section
-    assert section.find_previous_sibling() is doc.select_one(".detail-header")
+    headline = doc.select_one('.detail-independent-reasons')
+    assert headline.find_previous_sibling() is doc.select_one('.detail-header')
+    assert headline.find_next_sibling() is section
+    assert section.name == 'details' and not section.has_attr('open')
+    assert '判定保留' in headline.get_text()
     assert section.select_one(".evidence-support")
     assert section.select_one(".evidence-caution")
     assert "近走同回り好走" in section.text if mode == "jra" else "同場好走" in section.text

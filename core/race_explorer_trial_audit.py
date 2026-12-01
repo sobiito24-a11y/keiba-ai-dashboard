@@ -63,7 +63,18 @@ def verified_place_audit(prediction, inputs, source):
                 # Include the missing indicator, but don't present imputation as an observation.
                 amount = float(mx[i,j]*model['weights'][j] + mx[i,j+len(fields)]*model['weights'][j+len(fields)])
                 contributions.append((label, amount, label in missing))
-            out[k] = dict(observed=observed, missing=missing, contributions=contributions)
+            inp = inputs[k]
+            details = {}
+            for key, label, suffix in [('corner4',LABELS['corner'],'番手'),('rest_days',LABELS['rest'],'日'),('load_change',LABELS['load_change'],'kg')]:
+                n = _num(inp.get(key))
+                if n is not None:
+                    details[label] = f'{n:g}'+suffix
+            rate, n = _num(inp.get('jockey_place_rate')), _num(inp.get('jockey_sample_size'))
+            if rate is not None and n is not None:
+                details[LABELS['jockey']] = f'複勝率{rate:g}%（{n:g}走）'
+            if inp.get('training') in ('A','B','C','D'):
+                details[LABELS['training']] = inp['training']
+            out[k] = dict(observed=observed, missing=missing, contributions=contributions, input_labels=details)
         return out
     except (KeyError, TypeError, ValueError, ArithmeticError, ImportError, OSError):
         return {}
@@ -104,6 +115,69 @@ def _trend_html(horse):
         svg.append(f'<text x="{x}" y="77" font-size="10" text-anchor="middle" fill="currentColor">{escape(_fmt(v))}</text>')
     svg.append('</svg>')
     return ''.join(svg)+'<p>3走前 '+_fmt(vals[0])+' ／ 2走前 '+_fmt(vals[1])+' ／ 前走 '+_fmt(vals[2])+'。欠損は線で結びません。各馬内の尺度です。</p>'
+
+
+def independent_reason_html(horse, cells):
+    """Headline reasons from the authenticated place model, not win/legacy signals."""
+    grade = cells.get('research_sabcd')
+    score = _num(cells.get('independent_ai_sabcd_score'))
+    rank = _num(cells.get('independent_ai_rank'))
+    audit = _map(horse.get('experimental_place_audit'))
+    body = ['<section class="detail-independent-reasons">']
+    if grade in ('S','A','B','C','D') and score is not None and rank is not None:
+        body.append(f'<div class="detail-ai-head"><div class="detail-ai-badge detail-ai-{grade}"><strong>{grade}</strong><small>{score*100:.1f} ({rank:g}位)</small></div><div><h4>独立AI評価</h4><p>保存済み発走前・3着内参考モデル値（未校正）</p></div></div>')
+    else:
+        body.append('<h4>独立AI評価：未取得</h4>')
+        audit = {}
+    raw = _map(audit.get('input_labels'))
+    positive, negative = [], []
+    for entry in audit.get('contributions', []):
+        if not isinstance(entry, (list, tuple)) or len(entry) != 3:
+            continue
+        label, amount, missing = entry
+        amount = _num(amount)
+        if missing or amount is None or not isinstance(label, str) or abs(amount) < 1e-9:
+            continue
+        extra = raw.get(label)
+        caption = label + ('：' + str(extra) if extra else '')
+        (positive if amount > 0 else negative).append((caption, amount))
+    for heading, cls, items in [('独立AIのプラス要素','positive',positive),('独立AIのマイナス要素','negative',negative)]:
+        body.append(f'<div class="detail-ai-reason-group {cls}"><h4>{heading}</h4>')
+        if items:
+            body.append('<ul>' + ''.join(f'<li>{escape(label)} <small>（{amount:+.3f}）</small></li>' for label,amount in sorted(items,key=lambda x:-abs(x[1]))) + '</ul>')
+        else:
+            body.append('<p>' + ('該当なし' if audit else '保存モデルと入力の一致を確認できないため判定保留') + '</p>')
+        body.append('</div>')
+    if audit.get('missing'):
+        body.append('<p>入力欠損（補完項は上の観測要素と区別）：'+escape('・'.join(audit['missing']))+'</p>')
+    facts = _map(horse.get('explorer_facts'))
+    ctx = _map(horse.get('race_context'))
+    current = _date(ctx.get('race_date') or ctx.get('date'))
+    history = {}
+    for run in facts.get('runs') or ():
+        if not isinstance(run, Mapping):
+            continue
+        when = _date(run.get('date'))
+        if current and when and when < current:
+            history[run.get('label')] = run
+    runs = [history[k] for k in ('3走前','2走前','前走') if k in history]
+    reference = []
+    for key, label in [('finish','過去走着順'),('time_index','過去走指数の推移')]:
+        values = [str(r.get(key)) if r.get(key) not in (None,'','未取得','—') else '未取得' for r in runs]
+        if values and any(v != '未取得' for v in values):
+            reference.append(label+'：'+' → '.join(values))
+    jockey = facts.get('jockey_change')
+    if isinstance(jockey,str) and jockey not in ('','未取得','—'):
+        reference.append('騎手の継続・変更：'+jockey)
+    weight = cells.get('nar_body_weight') if horse.get('mode') == 'nar' else cells.get('jra_body_weight')
+    if _num(weight) is not None:
+        reference.append(f'当日馬体重：{float(weight):g}kg')
+    body.append('<div class="detail-ai-reason-group"><h4>独立AI未反映の参考材料（直接入力なし）</h4>')
+    body.append('<ul>'+''.join('<li>'+escape(x)+'</li>' for x in reference)+'</ul>' if reference else '<p>確認済みの参考材料なし</p>')
+    body.append('<p class="detail-note">着順・指数の推移、騎手変更、馬体重は直接の特徴量ではありません。関連情報が他の入力に間接的に含まれる場合があります。</p></div>')
+    body.append('<p class="detail-note">数値は標準化した対数オッズへの寄与であり、AI点の増減幅ではありません。参考材料によるランクの自動変更は行いません。</p></section>')
+    return ''.join(body)
+
 
 def horse_html(horse):
     """Only a collapsed horse-detail audit, never a headline grade."""
