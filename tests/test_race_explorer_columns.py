@@ -432,3 +432,17 @@ def test_independent_points_missing_or_invalid_are_not_replaced():
         assert row["research_sabcd"] is None
         assert row["independent_ai_rank"] is None
         assert row["independent_ai_sabcd_score"] is None
+
+
+
+def test_official_class_in_history_is_display_only():
+    h = horse(mode="nar")
+    run = h["explorer_facts"]["runs"][0]
+    run.update(race_id="202635110810", date="2026-11-08", venue="盛岡",
+               class_raw="ブリーダーズスタリオ", race_name="ブリーダーズスタリオ", finish="1")
+    before = deepcopy(h)
+    row = records([h])["7"]
+    assert row["run_latest_class"] == "C1五組"
+    assert row["run_latest_class_source"].startswith("https://www.keiba.go.jp/")
+    assert row["run_latest_finish"] == "1着"
+    assert h == before
