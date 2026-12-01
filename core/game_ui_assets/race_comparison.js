@@ -196,7 +196,19 @@
     byId('selection-count').textContent = '自分の✓ ' + selection.size + '頭 / 表示 ' + visible + '頭';
     byId('lineup-empty').hidden = visible > 0;
     byId('lineup-filter').value = state.selectedOnly ? 'selected' : 'all';
-    byId('lineup-sort').value = state.sort;
+    const sortMenu = byId('lineup-sort');
+    // Preserve a header-triggered (or previously saved) sort without
+    // permanently adding its column to the compact menu.
+    sortMenu.querySelectorAll('option[data-current-column-sort]').forEach(option => option.remove());
+    if (![...sortMenu.options].some(option => option.value === state.sort)) {
+      const option = document.createElement('option');
+      option.value = state.sort;
+      option.textContent = '列順：' + spec.label;
+      option.dataset.currentColumnSort = 'true';
+      option.hidden = true;
+      sortMenu.appendChild(option);
+    }
+    sortMenu.value = state.sort;
     byId('lineup-direction').value = state.direction;
     document.querySelectorAll('th[data-column]').forEach(header => {
       const key = header.dataset.column;

@@ -174,7 +174,10 @@ def _cell(horse, cells, key):
 
 
 def _options(schema, first=None):
-    ordered = ([spec for spec in schema if spec['key'] == first] + [spec for spec in schema if spec['key'] != first]) if first else schema
+    # The sort menu is deliberately compact; all other visible columns
+    # remain sortable through their headers, and filters remain unchanged.
+    priority = (first, 'independent_ai_rank', 'ability_rank', 'research_sabcd') if first else ()
+    ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
     return ''.join('<option value="'+plain(spec['key'])+'">'+plain(spec['label'])+'</option>' for spec in ordered)
 
 
