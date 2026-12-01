@@ -93,7 +93,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
-    assert headers.index('純能力指数') == headers.index('独立AI評価') + 1
+    assert headers.index('純能力指数') == headers.index('独立AI/ランク') + 1
     assert not lineup.select('.col-rank')
     assert 'rank' in keys
     assert 'age' not in table_keys and 'age' in keys
@@ -251,7 +251,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     html=BeautifulSoup(document(view, info["race_id"]), "html.parser")
     # The research letter is display-only and not part of the official
     # prediction table or stored records.
-    assert html.select_one("th.col-research_sabcd .column-label").text=="独立AI評価"
+    assert html.select_one("th.col-research_sabcd .column-label").text=="独立AI/ランク"
     assert html.select("#lineup-workspace td.col-research_sabcd")
     assert not html.select("#lineup-workspace td.col-research_sabcd_weight_class")
     assert html.select_one(".detail-basic") or html.select_one("#detail-analysis")

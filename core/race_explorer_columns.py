@@ -187,7 +187,7 @@ def columns(view):
     result.insert(at, _spec("class_attention", "クラス・重賞注目", "text"))
     # One visible research grade: the weight/class shadow model.
     # The old 8-feature grade is retained only as hidden audit data.
-    result.insert(at + 1, _spec("research_sabcd", "独立AI評価", "text"))
+    result.insert(at + 1, _spec("research_sabcd", "独立AI/ランク", "text"))
     result.append(_spec("research_sabcd_old", "旧研究SABCD", "text", table_hidden=True))
     result.append(_spec("class_attention_reason", "クラス・重賞根拠", "text", table_hidden=True))
     result.append(_spec("research_sabcd_reason", "研究SABCDの根拠", "text", table_hidden=True))
