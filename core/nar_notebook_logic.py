@@ -18,7 +18,7 @@ from .audit_features import add_audit_evaluation_columns
 from .condition_fit import extract_condition_fit_sources
 from .nar_newspaper_parser import parse_nar_newspaper_html as parse_uploaded_nar_newspaper_html
 from .star_index import build_star_max_result, star_match_level
-from .ver3_ability import calculate_ver3_ability_core
+from .ver3_ability import calculate_ver3_ability_core, nar_star_component
 from .star_trace import candidate_summary, clear_star_trace, get_star_trace, log_star_trace, star_trace_row
 
 
@@ -1582,7 +1582,7 @@ def parse_nar_speed_table(html, session, fetch_past_detail=True, sleep_sec=0.35)
 
     df = add_head_to_head_features(df)
     df = add_condition_context_features(df, current)
-    df = add_scores_and_comments(df)
+    df = add_scores_and_comments(df, current=current)
     return df, current
 
 
@@ -1816,7 +1816,7 @@ def _nar_local_index_data_shortage_mask(df):
     return ~valid
 
 
-def add_scores_and_comments(df):
+def add_scores_and_comments(df, *, current=None):
     df = df.copy()
     for col in ["距離指数", "コース指数", "3走平均"]:
         df[col] = pd.to_numeric(df[col], errors="coerce")
@@ -1860,7 +1860,11 @@ def add_scores_and_comments(df):
         best_recent = safe_num(row["近3走最高"], avg3)
         weight_adjustment = safe_num(row.get("_total_load_weight_adjustment"), 0)
 
-        star_component = star_high if star_high is not None else field_avg3
+        star_component = nar_star_component(
+            star_high, row.get("3走平均"), field_avg3,
+            current_venue=(current or {}).get("racecourse"),
+            past_runs=row.get("_past_runs"),
+        )
         condition_bonus = 0.0
         if star_high is None and similar_condition_high is not None:
             if similar_condition_high >= avg3 + 6:
