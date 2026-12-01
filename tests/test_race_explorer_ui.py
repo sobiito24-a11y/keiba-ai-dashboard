@@ -626,5 +626,6 @@ def test_verified_independent_ai_points_and_rank_use_same_cell():
     for cell, score_rank in zip(doc.select(".independent-ai-evaluation"), ["48.6(1位)", "42.3(2位)", "31.2(3位)"]):
         assert cell.select_one(".independent-ai-grade-row").text == "B"
         assert cell.select_one(".independent-ai-score-row").text == score_rank
+        assert cell.select_one(".independent-ai-position").get("style") == "margin-left:3px"
         assert [child.get("class", [None])[0] for child in cell.find_all(recursive=False)] == ["independent-ai-grade-row", "independent-ai-score-row"]
     assert view == before
