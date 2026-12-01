@@ -102,7 +102,7 @@ def test_nar_compact_odds_has_exactly_two_buttons_and_no_other_widgets(monkeypat
 
 
 def test_nar_compact_weight_has_one_button_and_overlays_exact_horse(monkeypatch):
-    st = OnlyButtons(active="当日馬体重を更新（楽天競馬）")
+    st = OnlyButtons(active="当日馬体重を更新")
     monkeypatch.setitem(sys.modules, "streamlit", st)
     day = datetime.now(race_odds.JST).strftime("%Y%m%d")
     rid = day[:4] + "46" + day[4:] + "10"
@@ -128,7 +128,7 @@ def test_nar_compact_weight_has_one_button_and_overlays_exact_horse(monkeypatch)
     before = deepcopy(view)
 
     shown = nar_body_weight_ui.render(result, view, compact=True)
-    assert [label for label, _ in st.buttons] == ["当日馬体重を更新（楽天競馬）"]
+    assert [label for label, _ in st.buttons] == ["当日馬体重を更新"]
     assert st.buttons[0][1]["disabled"] is False
     assert shown[0]["nar_body_weight_research"]["current_kg"] == 423
     assert shown[0]["nar_body_weight_research"]["paired_min_kg"] == 420
