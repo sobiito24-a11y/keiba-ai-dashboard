@@ -141,7 +141,7 @@ def _spec(key, label, kind, **extra):
     return dict(key=key, label=label, type=kind, **extra)
 
 
-def columns(view):
+def columns(view, *, review=False):
     """Return the comparison schema, with training present only for JRA.
 
     Paired ranks remain independently sortable/filterable but share the value
@@ -254,9 +254,10 @@ def columns(view):
     # The separate place-odds field stays filterable while the table presents
     # win/place in a single column.
     visible_keys = (
-        "user", "frame", "no", "name", "jockey", "odds",
+        "user", "frame", "no", "name", "research_sabcd",
+        *(("ability",) if review else ()), "jockey", "odds",
         ("jra_body_weight" if jra else "nar_body_weight"),
-        "research_sabcd", "ability", "style",
+        "style",
         *(("training",) if jra else ()),
         "distance", "course",
         "run_old", "run_middle", "run_latest", "average", "maximum",
