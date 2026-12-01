@@ -76,9 +76,17 @@
     return true;
   }
 
+  // Compute the sticky inset relative to the table scrollport, not the
+  // iframe viewport. An off-screen table must not leave a floating header.
+  function headerInset(tableTop, tableBottom, headerHeight, visibleTop) {
+    if (![tableTop, tableBottom, headerHeight, visibleTop].every(Number.isFinite)
+        || headerHeight <= 0 || tableBottom <= visibleTop) return 0;
+    return Math.max(0, Math.min(visibleTop - tableTop, tableBottom - tableTop - headerHeight));
+  }
+
   // The pure comparison/filter rules can also be checked without a browser.
   if (typeof module !== 'undefined' && module.exports)
-    module.exports = {compareValues, compareHorses, cleanFilter, matchesFilter, missing};
+    module.exports = {compareValues, compareHorses, cleanFilter, matchesFilter, missing, headerInset};
   if (typeof document === 'undefined') return;
   const data = JSON.parse(document.getElementById('race-data').textContent);
   if (data.experience !== 'race-comparison' || !Array.isArray(data.columns)) return;
@@ -121,7 +129,92 @@
     }
   }
 
+  // Streamlit resizes this iframe to its content. CSS sticky alone only
+  // knows the inner table scrollport. Read same-origin host geometry when
+  // available and adjust the original th elements (no duplicated header).
+  let headerFrame = 0, hostWindow = null, hostFrame = null, headerObserver = null;
+  const header = tableScroll.querySelector('thead');
+  try {
+    if (window.parent !== window && window.frameElement) {
+      hostWindow = window.parent;
+      hostFrame = window.frameElement;
+      // Access can fail in cross-origin embeds: retain native sticky there.
+      void hostWindow.document.documentElement;
+    }
+  } catch (_) { hostWindow = null; hostFrame = null; }
+  function updateHeader() {
+    headerFrame = 0;
+    if (disposed || !tableScroll.isConnected || !header) return;
+    let inset = 0;
+    try {
+      if (hostWindow && hostFrame && hostFrame.isConnected) {
+        const frame = hostFrame.getBoundingClientRect();
+        const box = tableScroll.getBoundingClientRect();
+        const viewport = hostWindow.visualViewport;
+        let top = viewport ? viewport.offsetTop : 0;
+        const height = viewport ? viewport.height : hostWindow.innerHeight;
+        // Intersect the frame's ancestor scrollports and the app top bar.
+        for (let node = hostFrame.parentElement; node; node = node.parentElement) {
+          const css = hostWindow.getComputedStyle(node);
+          if (/(auto|scroll|hidden|clip)/.test(css.overflowY)) {
+            const r = node.getBoundingClientRect();
+            top = Math.max(top, r.top + node.clientTop);
+          }
+        }
+        const appHeader = hostWindow.document.querySelector('[data-testid="stHeader"]');
+        if (appHeader) {
+          const r = appHeader.getBoundingClientRect();
+          if (r.height > 0 && r.top <= top + 1 && r.bottom > top
+              && r.bottom < height) top = r.bottom;
+        }
+        tableScroll.style.setProperty('--lineup-viewport-max-height',
+          Math.max(160, Math.floor(height * .78)) + 'px');
+        // A max-height change may alter the table's bottom; measure again.
+        const current = tableScroll.getBoundingClientRect();
+        const origin = frame.top + hostFrame.clientTop;
+        inset = headerInset(origin + current.top + tableScroll.clientTop,
+          origin + current.bottom, header.getBoundingClientRect().height, top);
+      }
+    } catch (_) { inset = 0; }
+    tableScroll.style.setProperty('--lineup-header-top', inset + 'px');
+  }
+  function scheduleHeader() {
+    if (!disposed && !headerFrame) headerFrame = requestAnimationFrame(updateHeader);
+  }
+  function disposeHeader() {
+    if (headerFrame) cancelAnimationFrame(headerFrame);
+    headerFrame = 0;
+    if (headerObserver) headerObserver.disconnect();
+    window.removeEventListener('resize', scheduleHeader);
+    if (hostWindow) {
+      hostWindow.removeEventListener('scroll', scheduleHeader, true);
+      hostWindow.removeEventListener('resize', scheduleHeader);
+      if (hostWindow.visualViewport) {
+        hostWindow.visualViewport.removeEventListener('scroll', scheduleHeader);
+        hostWindow.visualViewport.removeEventListener('resize', scheduleHeader);
+      }
+    }
+    window.removeEventListener('pagehide', disposeHeader);
+  }
+  window.addEventListener('resize', scheduleHeader, {passive: true});
+  if (hostWindow) {
+    hostWindow.addEventListener('scroll', scheduleHeader, {capture: true, passive: true});
+    hostWindow.addEventListener('resize', scheduleHeader, {passive: true});
+    if (hostWindow.visualViewport) {
+      hostWindow.visualViewport.addEventListener('scroll', scheduleHeader, {passive: true});
+      hostWindow.visualViewport.addEventListener('resize', scheduleHeader, {passive: true});
+    }
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    headerObserver = new ResizeObserver(scheduleHeader);
+    headerObserver.observe(tableScroll);
+    if (header) headerObserver.observe(header);
+  }
+  window.addEventListener('pagehide', disposeHeader);
+  scheduleHeader();
+
   function resize() {
+    scheduleHeader();
     parent.postMessage({isStreamlitMessage: true, type: 'streamlit:setFrameHeight',
       height: Math.ceil(document.documentElement.getBoundingClientRect().height)}, '*');
   }
@@ -320,7 +413,7 @@
       refresh();
     },
     refresh,
-    dispose: () => {disposed = true; window.removeEventListener('pagehide', saveScroll);},
+    dispose: () => {disposed = true; disposeHeader(); window.removeEventListener('pagehide', saveScroll);},
   };
   // Post-race table is intentionally independent of prediction-table sorting.
   // Sort existing DOM rows only: no scores, marks or .keiba data are mutated.
