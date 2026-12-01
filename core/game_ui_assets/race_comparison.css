@@ -544,3 +544,26 @@
   .race-explorer .nar-bodyweight-inline strong { font-size: 12px; }
   .race-explorer .nar-bodyweight-paired { font-size: 10px; }
 }
+
+/* Independent AI: prominent centered grade, compact score(rank) below. */
+.race-explorer .explorer-table .independent-ai-evaluation,
+#postrace-review .explorer-table .independent-ai-evaluation{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;
+ text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.independent-ai-evaluation .independent-ai-grade-row{display:flex;justify-content:center;width:100%}
+.race-explorer .explorer-table .independent-ai-evaluation .research-sabcd,
+#postrace-review .explorer-table .independent-ai-evaluation .research-sabcd{
+ display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+ width:36px;min-width:36px;height:32px;min-height:32px;padding:0;font-size:21px;line-height:1;font-weight:760;
+}
+.race-explorer .explorer-table .independent-ai-evaluation .independent-ai-score-row,
+#postrace-review .explorer-table .independent-ai-evaluation .independent-ai-score-row{
+ display:inline-flex;justify-content:center;align-items:baseline;gap:0;white-space:nowrap;font-size:12px;line-height:1.25;
+}
+.independent-ai-evaluation .independent-ai-points{font-weight:700;font-size:inherit}
+.independent-ai-evaluation .independent-ai-position{font-size:inherit;font-weight:500;color:#506c82}
+@media(max-width:700px){
+ .race-explorer .explorer-table .independent-ai-evaluation .research-sabcd{width:32px;min-width:32px;height:29px;min-height:29px;font-size:19px}
+ .race-explorer .explorer-table .independent-ai-evaluation .independent-ai-score-row{font-size:11px}
+}
