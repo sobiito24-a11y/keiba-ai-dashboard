@@ -139,6 +139,8 @@ def annotate_view(view, prediction, *, race_id=None):
             return None
         return int(n) if integer else n
 
+    from .race_explorer_trial_audit import verified_place_audit
+    trial_audit = verified_place_audit(prediction, verified_inputs, source)
     ordered = sorted(source, key=lambda no: (-source[no][1], int(no)))
     ranks = {no: index for index, no in enumerate(ordered, 1)}
     # Commit to the temporary projection only after ALL guards pass.
@@ -177,6 +179,7 @@ def annotate_view(view, prediction, *, race_id=None):
             "version": VERSION,
             "source_model_id": MODEL_ID,
         }
+        horse['experimental_place_audit'] = trial_audit.get(no, {})
         input_row = verified_inputs.get(no)
         if input_row is None:
             horse["independent_ai_input_quality"] = {"verified": False}
