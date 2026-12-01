@@ -31,3 +31,25 @@ def test_oi_verified_class_does_not_show_sponsor_title():
     label, source = display_class(dict(race_id="202644102704", date="2026-10-27",
         venue="大井", race_name="ひと、つながる。墨田"))
     assert label == "3歳三 四" and source
+
+
+def test_oi_20261201_verified_missing_classes():
+    for rid, day, venue, expected, baba in [
+        ("202644091511", "2026-09-15", "大井", "A2以下", "20"),
+        ("202645101211", "2026-10-12", "川崎", "A2 B1一", "21"),
+        ("202644111711", "2026-11-17", "大井", "3歳以上OP", "20"),
+        ("202643110611", "2026-11-06", "船橋", "A2 B1一", "19"),
+    ]:
+        run = dict(race_id=rid, date=day, venue=venue, race_name="スポンサー名")
+        before = deepcopy(run)
+        label, source = display_class(run)
+        assert label == expected and f"k_babaCode={baba}" in source
+        assert official_class(dict(run, date="2026-01-01")) == (None, None)
+        assert official_class(dict(run, venue="東京")) == (None, None)
+        assert run == before
+
+
+def test_explicit_op_marker_without_sponsor_inference():
+    assert saved_class(dict(venue="大井", class_raw="OP")) == "OP"
+    assert saved_class(dict(venue="大井", race_name="トパーズ賞競走(OP)")) == "OP"
+    assert saved_class(dict(venue="大井", race_name="SHOP賞")) is None
