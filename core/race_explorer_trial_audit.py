@@ -175,9 +175,10 @@ def independent_reason_html(horse, cells):
     body.append('<div class="detail-ai-reason-group"><h4>独立AI未反映の参考材料（直接入力なし）</h4>')
     body.append('<ul>'+''.join('<li>'+escape(x)+'</li>' for x in reference)+'</ul>' if reference else '<p>確認済みの参考材料なし</p>')
     body.append('<p class="detail-note">着順・指数の推移、騎手変更、馬体重は直接の特徴量ではありません。関連情報が他の入力に間接的に含まれる場合があります。</p></div>')
-    body.append('<p class="detail-note">数値は標準化した対数オッズへの寄与であり、AI点の増減幅ではありません。参考材料によるランクの自動変更は行いません。</p></section>')
+    body.append('<p class="detail-note">数値は標準化した対数オッズへの寄与であり、AI点の増減幅ではありません。参考材料によるランクの自動変更は行いません。</p>')
     from .class_index_context import class_index_html
     body.append(class_index_html(horse))
+    body.append('</section>')
     return ''.join(body)
 
 

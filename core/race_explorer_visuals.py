@@ -279,3 +279,38 @@ def ability_html(view):
         body += '</div><div class="ability-value"><strong>' + value(number) + '</strong><small>'
         body += (str(rank) + '位' if rank is not None else '順位 未取得') + '</small></div></div>'
     return body + '</div><p class="help">棒の起点は全頭共通の0です。マイナス値は0から左側に表示します。</p></section>'
+
+
+def ai_score_html(view, cells):
+    """Show saved independent-AI points on one fixed scale, never recompute."""
+    horses = _rows(view)
+    rows = []
+    for horse in horses:
+        row = _mapping(cells.get(str(horse.get('no'))))
+        p = _number(row.get('independent_ai_sabcd_score'))
+        rank = _rank(row.get('independent_ai_rank'))
+        grade = row.get('research_sabcd')
+        if p is None or not 0 <= p <= 1 or rank is None or grade not in ('S','A','B','C','D'):
+            p, rank, grade = None, None, None
+        rows.append((horse, p, rank, grade))
+    rows.sort(key=lambda r: (r[1] is None, -r[1] if r[1] is not None else 0, r[2] or 0))
+    body = ('<section class="ability-panel" aria-labelledby="ai-score-title">'
+            '<h2 id="ai-score-title">独立AI点の見える化</h2>'
+            '<p class="help">保存済みの独立AI点を0〜100の共通尺度で表示。新統合AIではなく、未校正の3着内参考値です。'
+            'SABCDの境界は連続した点数を区分したものです。色による格差をつけず、点差を確認できます。</p>'
+            '<div class="ability-chart" role="list" aria-label="全頭の独立AI点">')
+    if not rows:
+        return body + '<p class="empty">出走馬の情報は未取得です。</p></div></section>'
+    body += ('<div class="ability-row ability-axis" aria-hidden="true"><span class="ability-label">共通の点数尺度</span>'
+             '<div class="ability-track"><span class="ability-tick ability-tick-start">0</span>'
+             '<span class="ability-tick ability-tick-end">100</span></div><span class="ability-value">点数 / 保存順位</span></div>')
+    for horse, p, rank, grade in rows:
+        body += ('<div class="ability-row" role="listitem" data-horse-no="' + plain(horse.get('no'))
+                 + '"><div class="ability-label">' + _horse_button(horse) + '</div><div class="ability-track" aria-hidden="true">')
+        if p is None:
+            body += '<span class="ability-missing">未取得</span></div><div class="ability-value"><small>未取得</small></div></div>'
+            continue
+        body += ('<span class="ability-bar" style="left:0%;width:' + f'{p*100:.6f}' + '%"></span></div>'
+                 '<div class="ability-value"><strong>' + f'{p*100:.1f}' + '</strong><small>' + plain(grade)
+                 + ' / ' + str(rank) + '位</small></div></div>')
+    return body + '</div><p class="help">点数・順位・ランクは保存値のままです。点数の近さは統計的な同等性を意味しません。</p></section>'
