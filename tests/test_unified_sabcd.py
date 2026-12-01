@@ -118,7 +118,7 @@ def test_only_visible_one_grade_source():
     assert "rank" not in visible
     assert "research_sabcd_weight_class" not in visible
     assert "unified_sabcd_rank" not in visible
-    assert next(x["label"] for x in columns(view) if x["key"]=="research_sabcd")=="独立AI評価"
+    assert next(x["label"] for x in columns(view) if x["key"]=="research_sabcd")=="独立AI/ランク"
     rows=records(view)
     assert rows["1"]["research_sabcd"] is None  # old integrated grade is not independent AI
     assert view[0]["unified_sabcd"]["grade"] in ("S", "A", "B", "C", "D")
