@@ -585,15 +585,16 @@
 #postrace-review .explorer-table .independent-ai-evaluation .research-sabcd{
  background:transparent!important;border:0!important;border-radius:0;
  width:auto;min-width:0;height:auto;min-height:0;padding:0;
- font-size:29px;font-weight:800;line-height:1.15;
+ font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
+ font-size:34px;font-weight:600;line-height:1.05;letter-spacing:0;
 }
 .race-explorer .explorer-table .independent-ai-evaluation,
 #postrace-review .explorer-table .independent-ai-evaluation{gap:5px}
 .race-explorer .explorer-table .independent-ai-evaluation .independent-ai-score-row,
 #postrace-review .explorer-table .independent-ai-evaluation .independent-ai-score-row{font-size:12px;gap:0;line-height:1.3}
-.independent-ai-evaluation .independent-ai-points{font-weight:600}
+.independent-ai-evaluation .independent-ai-points{font-weight:400}
 @media(max-width:700px){
- .race-explorer .explorer-table .independent-ai-evaluation .research-sabcd{font-size:26px}
+ .race-explorer .explorer-table .independent-ai-evaluation .research-sabcd{font-size:30px}
 }
 
 /* Keep rank-cell backgrounds above the workspace's zebra/hover styles. */
@@ -607,3 +608,11 @@
 .race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-C .independent-ai-grade-row span{color:#485968!important}
 .race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-D{background:#f8e0df!important;color:#874744!important}
 .race-explorer #lineup-workspace .explorer-table tbody tr td.col-research_sabcd.research-tier-D .independent-ai-grade-row span{color:#874744!important}
+
+/* Keep score and rank in the same clean font and color as the rank example. */
+.race-explorer .explorer-table .independent-ai-evaluation,
+#postrace-review .explorer-table .independent-ai-evaluation{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;gap:4px}
+.race-explorer .explorer-table .independent-ai-evaluation .independent-ai-score-row,
+#postrace-review .explorer-table .independent-ai-evaluation .independent-ai-score-row{font-weight:400;color:inherit}
+.race-explorer .explorer-table .independent-ai-evaluation .independent-ai-position{font-weight:400;color:inherit}
+.race-explorer .explorer-table .comparison-class-label{font-size:12px;font-weight:600;white-space:normal;overflow-wrap:anywhere}

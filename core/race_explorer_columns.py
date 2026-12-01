@@ -44,7 +44,12 @@ def _past_class(run, mode=None):
     raw = _text(run.get("class_raw"))
     race_name = _text(run.get("race_name"))
     venue = _text(run.get("venue"))
-    if not venue or not (raw or race_name):
+    if mode == "nar":
+        from .nar_past_class_display import official_class
+        label, _ = official_class(run)
+        if label:
+            return label
+    if not venue or not (raw or race_name or _text(run.get("class_grade_raw"))):
         return None
     if mode == "nar":
         from .nar_past_class_display import display_class
@@ -188,7 +193,7 @@ def columns(view):
         result.append(_spec("nar_hybrid_reason", "今回評価の根拠", "text", table_hidden=True))
     # New read-only column: no impact on existing saved marks or ranking.
     at = next(i for i, spec in enumerate(result) if spec["key"] == "ability_rank") + 1
-    result.insert(at, _spec("class_attention", "クラス・重賞注目", "text"))
+    result.insert(at, _spec("class_attention", "前走クラス", "text"))
     # One visible research grade: the weight/class shadow model.
     # The old 8-feature grade is retained only as hidden audit data.
     result.insert(at + 1, _spec("research_sabcd", "独立AI/ランク", "text"))
@@ -432,7 +437,7 @@ def records(view, *, detail=False):
             nar_body_weight_observed_at=_text(body.get("retrieved_at")) if not mode_jra else None,
             jra_body_weight_observed_at=_text(body.get("retrieved_at")) if mode_jra else None,
             ability=ability, ability_rank=ability_rank,
-            class_attention=_compact_class_attention(class_attention.get("display") or class_attention.get("label")),
+            class_attention=None,
             class_attention_reason=_text(class_attention.get("reason")),
             ai_memo=evaluation_memo(horse),
             research_sabcd=merged_tier,
@@ -521,5 +526,8 @@ def records(view, *, detail=False):
             from .nar_past_class_display import official_class
             item[key + "_class_source"] = official_class(run)[1] if horse.get("mode") == "nar" else None
             item[key + "_is_maximum"] = run.get("is_maximum") is True and item[key] is not None
+        # The summary uses the exact same class as the latest-run cell.
+        # Do not revive sponsor titles or inferred classes from old attention labels.
+        item["class_attention"] = item["run_latest_class"]
         result[no] = item
     return result

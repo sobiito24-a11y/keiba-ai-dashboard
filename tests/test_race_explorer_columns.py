@@ -257,23 +257,27 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
         assert data["nar_hybrid_reason"] == "保存研究の根拠"
 
 
-def test_only_compact_class_cell_removes_redundant_previous_word():
-    h=horse()
-    h["profile"]={"class_attention":{
-        "display":"同級好走 · 前走 C2一 3着",
-        "reason":"前走 C2一 3着｜保存された過去3走のみ（加点なし）",
-        "scoring_effect":0}}
-    before=deepcopy(h)
-    cell=records([h])["7"]
-    assert cell["class_attention"]=="同級好走 · C2一 3着"
-    assert cell["class_attention_reason"].startswith("前走 C2一 3着")
-    assert h==before
-    h["profile"]["class_attention"]["display"]="前走 C23組 5着"
-    assert records([h])["7"]["class_attention"]=="C23組 5着"
-    h["profile"]["class_attention"]["display"]="前走情報未取得"
-    assert records([h])["7"]["class_attention"]=="情報未取得"
-    h["profile"]["class_attention"]["display"]="交流Jpn3 2着 · 交流Jpn2 4着"
-    assert records([h])["7"]["class_attention"]=="交流Jpn3 2着 · 交流Jpn2 4着"
+def test_class_summary_matches_latest_run_and_never_shows_sponsor():
+    h = horse(mode="nar")
+    h["profile"] = {"class_attention": {
+        "display": "前走 ブリーダーズスタリオ 1着",
+        "reason": "保存された過去3走のみ（加点なし）",
+        "scoring_effect": 0}}
+    run = h["explorer_facts"]["runs"][0]
+    run.update(race_id="202635110810", date="2026-11-08",
+               venue="盛岡", race_name="ブリーダーズスタリオ", finish="1着")
+    before = deepcopy(h)
+    cell = records([h])["7"]
+    assert cell["class_attention"] == cell["run_latest_class"] == "C1五組"
+    assert cell["class_attention_reason"] == h["profile"]["class_attention"]["reason"]
+    assert h == before
+    run.update(race_id=None, class_raw="3歳三 四", venue="大井")
+    assert records([h])["7"]["class_attention"] == "3歳三 四"
+    run.update(class_raw="未取得", race_name="スポンサー名")
+    assert records([h])["7"]["class_attention"] is None
+    h["mode"] = "jra"
+    run.update(class_raw="3勝クラス", venue="京都", surface="芝")
+    assert records([h])["7"]["class_attention"] == "3勝"
 
 
 def test_place_observation_bounds_are_preserved_as_numeric_sort_values():

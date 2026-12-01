@@ -142,7 +142,7 @@ def _cell(horse, cells, key):
                 '<span class="independent-ai-score-row"><b class="independent-ai-points">'+f'{score*100:.1f}'+'</b>'
                 '<span class="independent-ai-position" style="margin-left:3px">('+str(rank)+'位)</span></span></span>')
     if key == 'class_attention':
-        return ('<span class="comparison-snippet">'+value(item)+'</span>'
+        return ('<span class="comparison-class-label">'+value(item)+'</span>'
                 if item is not None else '<span class="missing-cell">未取得</span>')
     if key == 'ai_memo':
         # Exactly two short factual lines. Escape model-supplied strings.
@@ -227,7 +227,7 @@ def lineup_html(view):
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
-    class_help = '<p class="help">「クラス・重賞注目」は前走の「前走」の文字だけ省略した表示です。過去3走の根拠は列の説明・馬別詳細で確認できます。加点・純能力順位・正式印は変更しません。</p>'
+    class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済みクラス・組区分のみ表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
         '<p class="help">独立AI評価は今回の出走メンバー・条件での3着以内参考モデル値を100倍して点数表示。'
         'S:70以上、A:50以上、B:30以上、C:15以上、その他D。順位・ランクは保存値のまま、点数のみ小数第1位に丸めます。'

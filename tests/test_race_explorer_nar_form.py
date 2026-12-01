@@ -47,7 +47,7 @@ def test_nar_actual_explorer_has_reference_rank_sort_and_horse_evidence():
     assert records(revised)["2"]["nar_hybrid_score"] is None
     doc = BeautifulSoup(lineup_html(revised), "html.parser")
     assert not doc.select("th.col-nar_hybrid_score,td.col-nar_hybrid_score")
-    assert doc.select_one("th.col-class_attention .column-label").text == "クラス・重賞注目"
+    assert doc.select_one("th.col-class_attention .column-label").text == "前走クラス"
     assert not doc.select("th.col-nar_form_rank, th.col-frozen_review")
     assert doc.select_one('#lineup-sort option[value="nar_hybrid_score"]') is None
     assert doc.select_one('#filter-column option[value="nar_hybrid_score"]') is not None
