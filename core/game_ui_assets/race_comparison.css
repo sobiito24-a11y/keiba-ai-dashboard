@@ -669,3 +669,33 @@
  .race-explorer #lineup-workspace .lineup-toolbar select,
  .race-explorer #lineup-workspace .lineup-toolbar button{min-height:36px;padding:5px}
 }
+
+/* Phone reading layout: reclaim horizontal space without losing horse identity.
+   The rank is first after the four pinned identity columns. */
+@media(max-width:700px){
+ .race-explorer #lineup-workspace .explorer-table-scroll{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ .race-explorer #lineup-workspace .explorer-table th.col-user,
+ .race-explorer #lineup-workspace .explorer-table td.col-user{left:0;width:28px;min-width:28px;padding:0}
+ .race-explorer #lineup-workspace .explorer-table th.col-frame,
+ .race-explorer #lineup-workspace .explorer-table td.col-frame{left:28px;width:22px;min-width:22px;padding:2px 1px}
+ .race-explorer #lineup-workspace .explorer-table th.col-number,
+ .race-explorer #lineup-workspace .explorer-table td.col-number{left:50px;width:30px;min-width:30px;padding:2px 1px}
+ .race-explorer #lineup-workspace .explorer-table th.col-name,
+ .race-explorer #lineup-workspace .explorer-table td.col-name{left:80px;width:100px;min-width:100px;padding:2px 3px}
+ .race-explorer #lineup-workspace .explorer-table .horse-name-age{flex-wrap:wrap;gap:0 2px;line-height:1.15}
+ .race-explorer #lineup-workspace .explorer-table .horse-select strong{font-size:11px;line-height:1.2}
+ .race-explorer #lineup-workspace .explorer-table .horse-age{font-size:9px;line-height:1.1}
+ .race-explorer #lineup-workspace .explorer-table .horse-select,
+ .race-explorer #lineup-workspace .explorer-table .user-check-target{min-height:36px}
+ .race-explorer #lineup-workspace .explorer-table .user-horse-check{width:20px;height:20px;min-width:20px}
+ .race-explorer #lineup-workspace .explorer-table .number-badge{width:23px;height:25px;font-size:13px}
+ .race-explorer #lineup-workspace .explorer-table .col-research_sabcd{width:66px}
+ .race-explorer #lineup-workspace .explorer-table .independent-ai-evaluation .research-sabcd{font-size:18px;line-height:1}
+ .race-explorer #lineup-workspace .explorer-table .independent-ai-evaluation .independent-ai-score-row{font-size:10px;line-height:1.15}
+ .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td{padding-top:2px;padding-bottom:2px}
+ .race-explorer #lineup-workspace .explorer-table td .run-short-review{display:none}
+ .race-explorer #lineup-workspace .explorer-table td .run-finish-class{font-size:9px;line-height:1.15;gap:0 3px;margin:0}
+ .race-explorer #lineup-workspace .explorer-table td .run-condition{font-size:9px;line-height:1.15}
+ .race-explorer #lineup-workspace .explorer-table thead th{padding:2px 1px;line-height:1.15}
+ .race-explorer #lineup-workspace .column-sort{min-height:24px;padding:1px 0}
+}
