@@ -426,8 +426,8 @@ def test_nar_bodyweight_is_two_lines_right_next_to_popularity_after_update():
     assert weights[1].select_one("strong").text == "454(+10)"
     assert weights[1].select_one("small").text == "447〜449"
     assert "発走前未確認" in weights[1]["title"]
-    assert weights[2].text == "未取得"
-    assert weights[2].select_one("strong") is None
+    assert weights[2].select_one("strong").text == "未取得"
+    assert weights[2].select_one("small").text == "-"
     specs = columns(view)
     column = next(x for x in specs if x['key'] == 'nar_body_weight')
     assert column['type'] == 'number'
@@ -450,7 +450,8 @@ def test_jra_does_not_gain_nar_bodyweight_column():
     assert all(s['key'] != 'nar_body_weight' for s in columns(view))
     html = BeautifulSoup(lineup_html(view), "html.parser")
     assert not html.select('td.col-nar_body_weight')
-    assert "馬体重" not in [x.text for x in html.select('th .column-label')]
+    assert len(html.select("th.col-jra_body_weight")) == 1
+    assert all(td.select_one("strong").text == "未取得" for td in html.select("td.col-jra_body_weight"))
 
 
 
@@ -485,7 +486,7 @@ def test_missing_finish_or_class_is_visible_without_invention():
     for run in view[0]["explorer_facts"]["runs"]:
         run.update(finish="未取得", class_raw="レースの固有名", venue="東京", surface="芝")
     html = BeautifulSoup(lineup_html(view), "html.parser")
-    for td in html.select(".col-run_old,.col-run_middle,.col-run_latest"):
+    for td in html.select("td.col-run_old,td.col-run_middle,td.col-run_latest"):
         line = td.select_one(".run-finish-class")
         assert line is not None
         assert "着順 未取得" in line.text
