@@ -65,7 +65,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert [option['value'] for option in lineup.select('#lineup-filter option')] == ['all', 'selected']
     assert lineup.select_one('#clear-user-selection').text == '選択クリア'
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
-    assert lineup.select_one('#lineup-sort option')['value'] == 'no'
+    assert [option['value'] for option in lineup.select('#lineup-sort option')][:4] == [
+        'no', 'independent_ai_rank', 'ability_rank', 'research_sabcd']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
