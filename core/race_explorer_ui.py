@@ -1,5 +1,6 @@
 """Normal A comparison workspace: typed table cells and browser-only controls."""
 import json
+import re
 
 from .prediction_table_ui import number
 from .final_candidate_selection import formal_score
@@ -216,7 +217,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-3"
+COMPARISON_UI_RELEASE = "2026.12.02-4"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -242,12 +243,32 @@ def lineup_widths():
                   style=94, training=42, distance=70, course=70,
                   run_old=116, run_middle=116, run_latest=116, average=66,
                   maximum=66, rest_days=78, weight=64, weight_delta=60,
-                  jockey_change=132, record_venue=152, record_distance=152,
-                  record_venue_distance=168, class_attention=124, ai_memo=190,
+                  jockey_change=132, record_venue=90, record_distance=90,
+                  record_venue_distance=106, class_attention=90, ai_memo=168,
                   research_sabcd=56, independent_ai_points=92, unified_trial_points=92)
     phone.update(ability=66, popularity=48, training=44, research_sabcd=52,
+                 record_venue=76, record_distance=76, record_venue_distance=90, class_attention=78,
                  independent_ai_points=76, unified_trial_points=76)
     return widths, phone
+
+
+def _lineup_cell(horse, cells, key):
+    """Compact evidence only; keep full source text in the records and tooltip."""
+    item = cells.get(key)
+    if key in ("record_venue", "record_distance", "record_venue_distance"):
+        raw = str(item or "")
+        match = re.search(r"(?<![0-9])([0-9]+-[0-9]+-[0-9]+-[0-9]+)(?![0-9])", raw)
+        if match:
+            note = '<sup class="record-incomplete" aria-label="一部未確認">※</sup>' if "未確認" in raw else ""
+            return '<span class="record-counts" title="'+plain(raw)+'">'+value(match.group(1))+note+'</span>'
+        if "確認実績なし" in raw and "未確認" not in raw:
+            return '<span class="missing-cell" title="'+plain(raw)+'">―</span>'
+        return '<span class="missing-cell" title="'+plain(raw or "未取得")+'">未取得</span>'
+    if key == "class_attention":
+        finish = cells.get("run_latest_finish")
+        return ('<span class="latest-finish-class"><strong>'+value(finish, "着順未取得")+'</strong>'
+                '<small>'+value(item, "クラス未取得")+'</small></span>')
+    return _cell(horse, cells, key)
 
 
 def lineup_html(view):
@@ -292,9 +313,9 @@ def lineup_html(view):
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
-            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
+            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+_lineup_cell(horse, row, key)+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
-    class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済みクラス・組区分のみ表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
+    class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
         '<p class="help">独立AI評価は今回の出走メンバー・条件での3着以内参考モデル値を100倍して点数表示。'
         'S:70以上、A:50以上、B:30以上、C:15以上、その他D。順位・ランクは保存値のまま、点数のみ小数第1位に丸めます。'
@@ -334,6 +355,7 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
+            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認</p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
