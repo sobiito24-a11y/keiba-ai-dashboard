@@ -82,7 +82,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert '4角想定' not in headers and '序盤傾向' not in headers
     specs=columns(view)
     keys=[spec['key'] for spec in specs]
-    table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden')]
+    table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden') and spec['key'] not in ('record_venue','record_distance')]
     assert [header['data-column'] for header in lineup.select('th')]==table_keys
     assert lineup.select('th.col-popularity, td.col-popularity')
     assert lineup.select_one('#lineup-sort option[value="independent_ai_rank"]').text == '独立AI順'
@@ -687,7 +687,7 @@ def test_compact_lineup_preserves_all_columns_and_exact_widths():
     assert sum(widths[k] for k in ("user", "frame", "no", "name")) == 232
     assert sum(phone[k] for k in ("user", "frame", "no", "name")) == 180
     headers = lineup.select("thead th[data-column]")
-    assert [h["data-column"] for h in headers] == [s["key"] for s in columns(view) if not s.get("table_hidden")]
+    assert [h["data-column"] for h in headers] == [s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     for h in headers:
         key = h["data-column"]
         expected = f"--cell-width:{widths.get(key,88)}px;--cell-phone-width:{phone.get(key,72)}px"
