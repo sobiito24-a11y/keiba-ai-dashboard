@@ -171,7 +171,7 @@ def _conditions_html(facts):
     for record in _items(facts.get("condition_records")):
         if not isinstance(record, Mapping):
             continue
-        text = record.get("text")
+        text = record.get("counts_text") or record.get("text")
         if not text:
             starts, top3 = number(record.get("starts")), number(record.get("top3"))
             label = str(record.get("label") or "条件未取得")
@@ -194,6 +194,91 @@ def _material_html(item):
         return '<ul>' + ''.join('<li>' + value(_unmarked(entry)) + '</li>'
                                for entry in item) + '</ul>' if item else '<p>未取得</p>'
     return '<p>' + value(_unmarked(item)) + '</p>'
+
+
+def _factual_observations(cells, facts):
+    """Stored observations only; no model contributions or new scoring."""
+    strengths, cautions, context = [], [], []
+    for key, label in (("ability", "純能力"), ("distance", "距離指数"), ("course", "コース指数")):
+        n, rank = cells.get(key), cells.get(key+"_rank")
+        if n is None or rank is None:
+            context.append((label, "数値または順位が未取得"))
+        elif 1 <= rank <= 3:
+            strengths.append((label+"・上位3位", f"{value(n)}（{rank}位）"))
+        else:
+            context.append((label+"の順位", f"{value(n)}（{rank}位）"))
+    keys = ("run_old", "run_middle", "run_latest")
+    finishes = []
+    for k in keys:
+        m = re.fullmatch(r"([1-9][0-9]*)(?:着)?", str(cells.get(k+"_finish") or "").strip())
+        finishes.append(int(m.group(1)) if m else None)
+    known = [f for f in finishes if f is not None]
+    seq = " → ".join(f"{f}着" if f is not None else "未取得" for f in finishes)
+    if finishes[-1] is not None and finishes[-1] <= 3:
+        strengths.append(("前走3着以内", seq))
+    elif len(known) == 3 and all(f > 3 for f in known):
+        cautions.append(("近3走に3着以内なし", seq))
+    else:
+        context.append(("近3走着順", seq))
+    prev, latest = cells.get("run_middle"), cells.get("run_latest")
+    if prev is not None and latest is not None:
+        delta = latest - prev
+        desc = f"{value(prev)} → {value(latest)}（{delta:+g}）・条件差に注意"
+        if delta < 0:
+            cautions.append(("前走タイム指数が低下", desc))
+        else:
+            context.append(("前走タイム指数の変化", desc))
+    cond = next((r for r in _items(facts.get("condition_records"))
+                 if isinstance(r, Mapping) and r.get("key") == "venue_distance"), {})
+    starts, top3, counts = cond.get("starts"), cond.get("top3"), cond.get("counts")
+    if type(starts) is int and starts > 0 and type(top3) is int and 0 <= top3 <= starts:
+        valid = (isinstance(counts, (list,tuple)) and len(counts) == 4
+                 and all(type(x) is int and x >= 0 for x in counts)
+                 and sum(counts) == starts and sum(counts[:3]) == top3)
+        desc = ("-".join(map(str, counts))+"・" if valid else "") + f"{starts}走中{top3}回3着以内（近3走）"
+        if cond.get("unknown"):
+            desc += "・一部未確認"
+        if top3:
+            strengths.append(("同場同距離の3着内実績", desc))
+        else:
+            cautions.append(("同場同距離の確認済み好走なし", desc))
+            if cells.get("distance") is not None and cells.get("distance_rank") in (1,2,3):
+                context.append(("指数と実績の違い", "距離指数は上位ですが、同場同距離の確認済み3着内実績はありません。"))
+    else:
+        context.append(("同場同距離実績", "該当なし・未確認は下欄で区別"))
+    rate, sample = cells.get("jockey_place_rate"), cells.get("jockey_sample_size")
+    context.append(("騎手複勝率", f"{rate:g}%（{sample}走）" if rate is not None and sample else "未取得"))
+    for key, label in (("rest_label","休養"), ("weight_delta_label","斤量前走比"), ("jockey_change","騎手変更")):
+        if cells.get(key):
+            context.append((label, str(cells[key])))
+    return strengths, cautions, context
+
+
+def _observation_html(cells, facts):
+    html = ['<section class="detail-factual-observations"><h4>データから確認できる特徴</h4>',
+            '<p class="detail-note">上位3位は指数の相対順位です。好走率・加減点ではありません。数値だけで判断できない材料は確認欄に分けています。</p>',
+            '<div class="detail-observation-grid">']
+    for key, label, rows in zip(("strength","caution","context"),
+                               ("強み・注目材料","不安・注意材料","その他の確認材料"), _factual_observations(cells,facts)):
+        html.append(f'<section class="detail-observation detail-observation-{key}"><h5>{label}</h5>')
+        html.append('<ul>'+''.join('<li><b>'+plain(title)+'</b><span>'+plain(desc)+'</span></li>' for title, desc in rows)+'</ul>'
+                    if rows else '<p>確認できる特筆材料なし</p>')
+        html.append('</section>')
+    return ''.join(html)+'</div></section>'
+
+
+def _index_trend_html(cells):
+    """Signed bars: no fabricated zero for missing values."""
+    values = [cells.get(k) for k in ("run_old","run_middle","run_latest")]
+    scale = max([abs(v) for v in values if v is not None]+[1])
+    out = ['<div class="detail-index-trend"><h5>近3走タイム指数の推移</h5><div class="detail-index-trend-grid">']
+    for label,n in zip(RUN_LABELS,values):
+        size = min(50, abs(n)/scale*50) if n is not None else 0
+        direction = "negative" if n is not None and n < 0 else "positive"
+        out.append('<div class="detail-trend-item"><span>'+plain(label)+'</span><b>'+value(n)+'</b>'
+                   '<div class="detail-trend-track"><i class="detail-trend-bar '+direction+
+                   '" style="--trend-size:'+f'{size:.2f}'+'%"></i></div></div>')
+    return ''.join(out)+'</div><p class="detail-note">中央線は0。負の指数は左、正の指数は右。条件差は補正していません。</p></div>'
 
 
 def detail_html(horse):
@@ -221,6 +306,20 @@ def detail_html(horse):
         ("クラス・重賞注目", cells.get("class_attention")),
         ("注目根拠", cells.get("class_attention_reason")),
     ]
+    body_key = "jra_body_weight" if horse.get("mode") == "jra" else "nar_body_weight"
+    body, delta = cells.get(body_key), cells.get(body_key+"_change_label")
+    low, high = cells.get(body_key+"_min"), cells.get(body_key+"_max")
+    rate, sample = cells.get("jockey_place_rate"), cells.get("jockey_sample_size")
+    basic.extend([
+        ("人気（観測）", f"{cells['popularity']}人気" if cells.get("popularity") is not None else None),
+        ("オッズ取得時刻", cells.get("odds_time")),
+        ("騎手複勝率・走数", f"{rate:g}%（{sample}走）" if rate is not None and sample else None),
+        ("騎手集計条件", cells.get("jockey_stat_condition")),
+        ("当日馬体重", f"{body}kg"+(f"（{delta}）" if delta else "") if body is not None else None),
+        ("連対時馬体重", f"{low}〜{high}kg" if low is not None and high is not None else None),
+        ("連対時体重の対象範囲", cells.get(body_key+"_paired_scope")),
+        ("連対時体重の対象走数", cells.get(body_key+"_paired_count")),
+    ])
     # A deliberate click and expansion is required to read betting-sounding
     # research roles. Never place these under S/A/B/C/D in the main list.
     day_check = (_mapping(horse.get("jra_race_day_check"))
@@ -349,35 +448,24 @@ def detail_html(horse):
         )
     from .research_six_dimensions import detail_html as six_factor_detail_html
     factor_html = six_factor_detail_html(horse)
+    grade = cells.get("research_sabcd")
+    grade_text = grade if grade in ("S","A","B","C","D") else "未取得"
     return (
         '<section class="explorer-detail"><header class="detail-header">' + number_badge(horse) +
-        '<div><h3>' + value(horse.get("name")) + '</h3><p>馬別詳細</p></div></header>' +
-        independent_reason_html(horse, cells) +
-        second_look_html(horse) +
-        nar_body_weight_detail_html(horse) +
-        ('<details class="detail-quick-evidence" aria-label="従来のプラス・注意材料"><summary>従来の判断材料（比較用）</summary>' +
-         '<h4>プラス・注意材料</h4><div class="detail-quick-evidence-chips">' +
-         quick_materials + '</div><p>比較用の材料です。買い推奨ではありません。全文は下の詳細欄で確認できます。</p></details>'
-         if quick_materials else '') +
-        ('<details class="detail-legacy-factors"><summary>6項目の研究評価（比較用）</summary>'+factor_html+'</details>') +
-        _definition_list(basic, "detail-basic") +
-        form_html +
-        research_html +
-        input_quality_html(horse) +
-        trial_horse_html(horse) +
-        ('<section class="detail-frozen-review"><h4>検証用チェック（2026/11/08条件固定）</h4>'
-         '<p><b>' + value(cells.get("frozen_review")) + '</b></p>'
-         '<p>' + value(cells.get("frozen_review_reason")) + '</p>'
-         '<p class="detail-note">検証用の比較材料であり、最終順位・印・購入推奨には反映しません。</p>'
-         '</section>' if horse.get("frozen_review_version") and horse.get("mode") == "jra" else '') +
+        '<div class="detail-identity"><h3>' + value(horse.get("name")) + '</h3><p>' +
+        ' ・ '.join(value(x) for x in (horse.get("age"), facts.get("weight_label"), cells.get("jockey"))) +
+        '</p></div><div class="detail-grade-neutral"><small>SABCD</small><strong>'+plain(grade_text)+'</strong></div></header>' +
         '<section class="detail-evaluation"><h4>評価・指数</h4><div class="detail-stats">' +
         ''.join(stats) + '</div>' +
         '<p class="detail-note">指数の順位は各指標ごとに独立して表示しています。総合点や最終印による順位付けは行いません。</p>' +
         ('<p class="detail-missing-metrics">未取得：' + '・'.join(plain(label) for label in missing) + '</p>' if missing else '') +
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
+        _observation_html(cells, facts) +
+        '<section class="detail-basic-section"><h4>基本情報・当日データ</h4>' +
+        _definition_list(basic, "detail-basic") + nar_body_weight_detail_html(horse) + '</section>' +
         '<section class="detail-history"><h4>過去3走・競馬新聞短評</h4>' +
-        _runs_html(facts, horse.get("jra_past_short_notes")) + '</section>' +
+        _runs_html(facts, horse.get("jra_past_short_notes")) + _index_trend_html(cells) + '</section>' +
         career_html +
         '<section class="detail-conditions"><h4>コース・距離実績</h4>' +
         _conditions_html(facts) + '</section>' +
@@ -387,6 +475,22 @@ def detail_html(horse):
         '<section class="detail-source-comment"><h4>厩舎コメント原文</h4>' +
         ('<p class="detail-comment-source">出典：' + value(source) + '</p>' if source else '') +
         '<p class="detail-comment-original">' + original + '</p></section>' +
+        '<details class="detail-model-drawer"><summary>AIの算出根拠・研究情報（任意）</summary>' +
+        independent_reason_html(horse, cells) + second_look_html(horse) +
+        ('<details class="detail-quick-evidence" aria-label="従来のプラス・注意材料"><summary>従来の判断材料（比較用）</summary>' +
+         '<h4>プラス・注意材料</h4><div class="detail-quick-evidence-chips">' +
+         quick_materials + '</div><p>比較用の材料です。買い推奨ではありません。全文は下の詳細欄で確認できます。</p></details>'
+         if quick_materials else '') +
+        ('<details class="detail-legacy-factors"><summary>6項目の研究評価（比較用）</summary>'+factor_html+'</details>') +
+        form_html +
+        research_html +
+        input_quality_html(horse) +
+        trial_horse_html(horse) +
+        ('<section class="detail-frozen-review"><h4>検証用チェック（2026/11/08条件固定）</h4>'
+         '<p><b>' + value(cells.get("frozen_review")) + '</b></p>'
+         '<p>' + value(cells.get("frozen_review_reason")) + '</p>'
+         '<p class="detail-note">検証用の比較材料であり、最終順位・印・購入推奨には反映しません。</p>'
+         '</section>' if horse.get("frozen_review_version") and horse.get("mode") == "jra" else '') +
         ('<section class="detail-research-evidence"><h4>クラス別・参考材料</h4>' +
          badge_html(research_tags) + '<ul class="research-evidence-explanations">' +
          ''.join('<li>' + value(tag['detail']) + '</li>' for tag in research_tags) + '</ul>' +
@@ -398,4 +502,4 @@ def detail_html(horse):
         '<section class="detail-caution"><h4>注意材料</h4>' +
         _material_html(facts.get("caution", metrics.get("caution"))) + '</section></div></details>' +
         '<p class="detail-note">材料は比較のための情報で、購入判断を自動確定するものではありません。</p>'
-        '</section>')
+        '</details></section>')
