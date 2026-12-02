@@ -32,8 +32,8 @@ def _assert_comparison(view):
     from core.race_explorer_columns import records
     cells = records(view)
     def expected_order(no):
-        p = cells[str(no)]["ability"]
-        return p is None, -p if p is not None else 0, int(no)
+        from core.race_explorer_ui import rank_default_order
+        return rank_default_order(cells[str(no)])
     assert [row["data-horse"] for row in rows] == sorted(
         (str(horse["no"]) for horse in view), key=expected_order)
     checks = dom.select("input[data-user-check]")
