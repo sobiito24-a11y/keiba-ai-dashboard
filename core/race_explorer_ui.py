@@ -217,7 +217,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-8"
+COMPARISON_UI_RELEASE = "2026.12.02-9"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -248,10 +248,10 @@ def lineup_widths():
                   run_old=116, run_middle=116, run_latest=116, average=66,
                   maximum=66, rest_days=78, weight=64, weight_delta=60,
                   jockey_change=132, record_venue=90, record_distance=90,
-                  record_venue_distance=106, class_attention=90, ai_memo=168,
+                  record_venue_distance=164, class_attention=90, ai_memo=168,
                   research_sabcd=56, independent_ai_points=92, unified_trial_points=92)
     phone.update(ability=66, popularity=48, training=44, research_sabcd=52,
-                 record_venue=76, record_distance=76, record_venue_distance=90, class_attention=78,
+                 record_venue=76, record_distance=76, record_venue_distance=142, class_attention=78,
                  independent_ai_points=76, unified_trial_points=76)
     return widths, phone
 
@@ -318,12 +318,30 @@ def _lineup_cell(horse, cells, key):
     return _cell(horse, cells, key)
 
 
+def _stacked_condition_html(horse, cells):
+    from .race_condition_index_display import display_facts
+    current = display_facts(horse).get("current_condition") or {}
+    venue = str(current.get("venue") or "同会場")
+    distance = current.get("distance")
+    ground = str(current.get("surface") or "")
+    dist = str(distance).removesuffix("m")+"m" if distance else "同距離"
+    labels = (venue, ground+dist if distance else dist,
+              venue+ground+dist if current.get("venue") and distance else "同会場・同距離")
+    keys = ("record_venue","record_distance","record_venue_distance")
+    return '<div class="stacked-condition-record">'+''.join(
+        '<div class="stacked-condition-line"><span class="stacked-condition-label" title="'+plain(label)+'">'+plain(label)+'</span>'
+        +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+'</div>'
+
+
 def lineup_html(view):
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     view = restore_display_indices(view)
     schema, cells = columns(view), records(view)
-    shown_schema = [spec for spec in schema if not spec.get('table_hidden')]
+    # Consolidate only the visual table; individual source fields and filters remain.
+    shown_schema = [dict(spec, label="適性実績（近3走）") if spec["key"] == "record_venue_distance" else spec
+                    for spec in schema if not spec.get("table_hidden")
+                    and spec["key"] not in ("record_venue", "record_distance")]
     widths, mobile_widths = lineup_widths()
     def cell_width(key):
         return f"--cell-width:{widths.get(key, 88)}px;--cell-phone-width:{mobile_widths.get(key, 72)}px"
@@ -337,6 +355,9 @@ def lineup_html(view):
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
         cls = 'col-'+key+(' col-number' if key == 'no' else '')+(' column-section-start' if key in _SECTION_STARTS else '')
+        if key == "record_venue_distance":
+            headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="fit" style="'+cell_width(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="同場同距離実績で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="同場同距離実績で絞り込む" title="同場同距離で絞り込む。他の2条件は列で絞り込むから指定"></button></th>')
+            continue
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
     def ability_order(horse):
@@ -360,7 +381,7 @@ def lineup_html(view):
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
-            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+_lineup_cell(horse, row, key)+'</td>')
+            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">' +(_stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key))+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
@@ -410,7 +431,7 @@ def lineup_html(view):
             +nar_help+sabcd_help+class_help+
             '<p class="help">プラス・注意材料は馬別詳細・レースピックアップで確認できます。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
-            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。会場・距離実績は1着－2着－3着－着外（近3走の確認範囲）。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
+            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離。各条件は1着－2着－3着－着外（近3走の確認範囲）。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
 
 
