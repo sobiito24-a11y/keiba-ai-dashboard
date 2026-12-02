@@ -662,7 +662,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-14" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-15" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["four", "all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["four"]
@@ -783,4 +783,17 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     assert len(lineup.select("th .four-slot-heading"))==4
     assert len(lineup.select("input[data-user-check]"))==9
     assert len(lineup.select("button[data-horse-open]"))==9
+    assert view==before
+
+def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
+    _, _, info, view = field("nar",9)
+    before=deepcopy(view)
+    soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
+    payload=json.loads(soup.select_one("#race-data").string)
+    buttons=soup.select("#lineup-workspace [data-four-rank-open]")
+    assert len(buttons)==9
+    for row,card in zip(payload["horses"],payload["cards"]):
+        assert "four-rank-explanation" in card
+        assert "現行SABCD" in card
+        assert "確率・正式採点ではありません" in card
     assert view==before
