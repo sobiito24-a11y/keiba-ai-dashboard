@@ -1006,3 +1006,12 @@
 .race-explorer #lineup-workspace .four-trial-rank small{font-size:10px}
 .race-explorer .four-rank-explanation{margin:10px 0;max-width:100%;min-width:0;padding:8px;border:1px solid #aabbd0;border-radius:7px;background:#fff}
 .race-explorer .four-rank-explanation:focus{outline:2px solid #567c9a}
+
+/* Exactly one grade model in the research view. The single trial button
+   stays under the sticky horse name on narrow screens. */
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table :is(.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .lineup-evaluation-switches{display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table{--grade-cut:56px;--grade-phone-cut:52px;--independent-cut:92px;--trial-cut:92px;--independent-phone-cut:76px;--trial-phone-cut:76px}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .lineup-detail .detail-grade-neutral{display:none}
+.race-explorer #lineup-workspace .four-trial-rank{justify-content:center;gap:3px 6px;min-height:28px}
+.race-explorer #lineup-workspace .four-trial-rank b{font-size:16px}
