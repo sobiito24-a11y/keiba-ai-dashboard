@@ -853,3 +853,57 @@
 .race-explorer #lineup-workspace .explorer-table .latest-finish-class small{color:#526374;font-size:10.5px}
 .race-explorer #lineup-workspace .explorer-table .ai-evaluation-memo strong{font-weight:600;color:#34495b}
 @media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .record-counts{font-size:12px}}
+
+/* Group related facts without rank-dependent highlighting. Preserve frame colors. */
+.race-explorer #lineup-workspace .explorer-table :is(th,td).column-section-start{border-left:1px solid #b9c6d0}
+.race-explorer #lineup-workspace .explorer-table thead :is(.col-distance,.col-course,.col-record_venue,.col-record_distance,.col-record_venue_distance){background:#eaf0f2!important}
+.race-explorer #lineup-workspace .explorer-table thead :is(.col-run_old,.col-run_middle,.col-run_latest,.col-average,.col-maximum){background:#f0eee9!important}
+.race-explorer #lineup-workspace .explorer-table thead :is(.col-ability,.col-jockey,.col-style,.col-training,.col-research_sabcd){background:#e8edf3!important}
+.race-explorer #lineup-workspace .explorer-table thead .column-label{font-weight:650}
+.race-explorer #lineup-workspace .explorer-table tbody .metric-number,
+.race-explorer #lineup-workspace .explorer-table tbody .metric-value{font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .explorer-table .comparison-metric .metric-value.missing,
+.race-explorer #lineup-workspace .explorer-table .missing-cell{font-size:10px;font-weight:400;color:#6c7884}
+.race-explorer #lineup-workspace .explorer-table .weight-provenance{font-size:9.5px;white-space:nowrap}
+.race-explorer #lineup-workspace .explorer-table .jockey-stat{color:#344c60;font-size:11px}
+.race-explorer #lineup-workspace .explorer-table .jockey-transition{font-size:10px}
+.race-explorer #lineup-workspace .explorer-table .run-finish{font-size:11px;font-weight:650}
+.race-explorer #lineup-workspace .explorer-table .run-class{font-size:10.5px}
+.race-explorer #lineup-workspace .explorer-table .run-condition{color:#4c6071}
+.race-explorer #lineup-workspace .explorer-table .record-counts{letter-spacing:.15px}
+
+/* Column colors represent information families only, never horse rank or betting value. */
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-odds,.col-popularity){background:#e9edf1!important;box-shadow:inset 0 3px 0 #8998a7;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-odds,.col-popularity){background:#fafbfc!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-odds,.col-popularity){background:#f3f5f7!important}
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-ability,.col-jockey){background:#dce8f4!important;box-shadow:inset 0 3px 0 #7298bd;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-ability,.col-jockey){background:#f7faff!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-ability,.col-jockey){background:#eef4fa!important}
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-style){background:#e3e5f3!important;box-shadow:inset 0 3px 0 #9692bb;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-style){background:#faf9fd!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-style){background:#f2f1f9!important}
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-distance,.col-course,.col-record_venue,.col-record_distance,.col-record_venue_distance){background:#dcebe4!important;box-shadow:inset 0 3px 0 #7da58e;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-distance,.col-course,.col-record_venue,.col-record_distance,.col-record_venue_distance){background:#f6fbf8!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-distance,.col-course,.col-record_venue,.col-record_distance,.col-record_venue_distance){background:#edf5f0!important}
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-run_old,.col-run_middle,.col-run_latest,.col-average,.col-maximum,.col-class_attention){background:#f2e7d6!important;box-shadow:inset 0 3px 0 #bba17c;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-run_old,.col-run_middle,.col-run_latest,.col-average,.col-maximum,.col-class_attention){background:#fffdf8!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-run_old,.col-run_middle,.col-run_latest,.col-average,.col-maximum,.col-class_attention){background:#f8f3e9!important}
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-jra_body_weight,.col-nar_body_weight,.col-training,.col-rest_days,.col-weight,.col-weight_delta){background:#e5e8ed!important;box-shadow:inset 0 3px 0 #929dad;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-jra_body_weight,.col-nar_body_weight,.col-training,.col-rest_days,.col-weight,.col-weight_delta){background:#fafbfd!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-jra_body_weight,.col-nar_body_weight,.col-training,.col-rest_days,.col-weight,.col-weight_delta){background:#f1f3f7!important}
+.race-explorer #lineup-workspace .explorer-table thead th:is(.col-ai_memo,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){background:#e8e0ee!important;box-shadow:inset 0 3px 0 #a598b5;color:#26394b}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-ai_memo,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){background:#fcf9fd!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-ai_memo,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){background:#f4eff8!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td,
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td,
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td{background:#e5eef8!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.col-ability .metric-value{font-weight:750;color:#203b58}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.col-research_sabcd .research-sabcd{font-weight:700}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .missing-cell{color:#6a7783;font-weight:400}
+.race-explorer #lineup-workspace .explorer-table thead th.column-section-start{border-left:2px solid #b6c3cf}
+
+/* Hover and explicit manual selection override all column bands. */
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td[data-view-group],
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td[data-view-group],
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td[data-view-group]{background:#e5eef8!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .comparison-metric[data-value=""] .metric-value{font-size:10px;font-weight:400;color:#6c7884}

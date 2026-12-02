@@ -217,7 +217,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-4"
+COMPARISON_UI_RELEASE = "2026.12.02-5"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -229,6 +229,10 @@ _VIEW_FIELDS = {
     "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta")),
 }
 
+
+# Presentation-only boundaries help the eye follow blocks across a long row.
+_SECTION_STARTS = frozenset(("odds", "ability", "jockey", "style", "distance",
+                            "run_old", "rest_days", "class_attention", "research_sabcd"))
 
 def _view_groups(key):
     return "common" if key in _VIEW_COMMON else " ".join(
@@ -264,6 +268,23 @@ def _lineup_cell(horse, cells, key):
         if "確認実績なし" in raw and "未確認" not in raw:
             return '<span class="missing-cell" title="'+plain(raw)+'">―</span>'
         return '<span class="missing-cell" title="'+plain(raw or "未取得")+'">未取得</span>'
+    if key in ("nar_body_weight", "jra_body_weight"):
+        # Keep all evidence in the title; only abbreviate the repeated scope.
+        html = _cell(horse, cells, key)
+        scope = cells.get(key+"_paired_scope")
+        count = cells.get(key+"_paired_count")
+        if scope and count is not None:
+            full = '<small>'+value(scope)+f'・{count}走</small>'
+            compact = "近3走" if scope == "近3走・保存実績" else "取得実績"
+            html = html.replace(full, '<small class="weight-provenance" title="'+plain(scope)+'">'+compact+'・'+str(count)+'走</small>')
+        return html
+    if key == "rest_days":
+        html = _cell(horse, cells, key)
+        label = cells.get("rest_label")
+        days = cells.get(key)
+        if days is not None and str(label or "") in (f"{days}日ぶり", f"{days}日"):
+            html = html.replace('<small>'+value(days)+'日</small>', '')
+        return html
     if key == "class_attention":
         finish = cells.get("run_latest_finish")
         return ('<span class="latest-finish-class"><strong>'+value(finish, "着順未取得")+'</strong>'
@@ -289,7 +310,7 @@ def lineup_html(view):
     headers = []
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
-        cls = 'col-'+key+(' col-number' if key == 'no' else '')
+        cls = 'col-'+key+(' col-number' if key == 'no' else '')+(' column-section-start' if key in _SECTION_STARTS else '')
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
     def ability_order(horse):
@@ -302,7 +323,7 @@ def lineup_html(view):
         content = []
         for spec in shown_schema:
             key = spec['key']
-            cls = 'col-'+key+(' col-number' if key == 'no' else '')
+            cls = 'col-'+key+(' col-number' if key == 'no' else '')+(' column-section-start' if key in _SECTION_STARTS else '')
             # Color the entire read-only grade cell, not the horse/ability row.
             tooltip = str(('今回馬体重：' + str(row.get(key)) + 'kg｜前走比：'
                              + str(row.get(key+'_change') if row.get(key+'_change') is not None else row.get(key+'_change_label') or '-')
@@ -363,7 +384,7 @@ def lineup_html(view):
             +nar_help+sabcd_help+class_help+
             '<p class="help">プラス・注意材料は馬別詳細・レースピックアップで確認できます。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
-            '<p class="help">会場・距離実績は1着－2着－3着－着外（近3走の確認範囲）。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
+            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。会場・距離実績は1着－2着－3着－着外（近3走の確認範囲）。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
 
 

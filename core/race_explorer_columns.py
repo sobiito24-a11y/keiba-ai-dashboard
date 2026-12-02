@@ -264,10 +264,9 @@ def columns(view, *, review=False):
         ("jra_body_weight" if jra else "nar_body_weight"),
         "ability", "jockey", "style",
         *(("training",) if jra else ()),
-        "distance", "course",
+        "distance", "course", "record_venue", "record_distance", "record_venue_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",
-        "rest_days", "weight", "weight_delta", "jockey_change",
-        "record_venue", "record_distance", "record_venue_distance",
+        "rest_days", "weight", "weight_delta",
         "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
     )
     visible = set(visible_keys)
