@@ -41,7 +41,7 @@ function selectHorse(no,restoring=false){
  selectedHorse=no;
  if(row.hidden&&!restoring){if(comparison)comparison.prepareOpen(no);else{const filter=document.getElementById('lineup-filter');if(filter){filter.value='all';applyManualFilter();}}}
  const detail=document.createElement('tr');detail.className='lineup-detail';detail.dataset.detailHorse=no;detail.hidden=row.hidden;
- const td=document.createElement('td');td.colSpan=row.children.length;td.innerHTML='<div class="shared-horse-detail">'+data.cards[h.index]+'</div>';detail.appendChild(td);detail.id='horse-detail-'+no;row.after(detail);
+ const td=document.createElement('td');td.colSpan=Math.max(1,[...row.children].filter(cell=>getComputedStyle(cell).display!=='none').length);td.innerHTML='<div class="shared-horse-detail">'+data.cards[h.index]+'</div>';detail.appendChild(td);detail.id='horse-detail-'+no;row.after(detail);
  document.querySelectorAll('[data-horse-open]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.horseOpen===no)));
  document.getElementById('selection-status').textContent=data.names[h.index]+'を表示中';
  if(comparison)comparison.setOpenHorse(no);
