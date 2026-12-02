@@ -178,10 +178,10 @@ def _reference_html(mode):
     except (KeyError,TypeError,ValueError,ImportError,OSError):
         return ''
     body=['<details class="detail-input-quality"><summary>評価項目・モデル内の参考比重</summary>',
-          '<p>独立AIの3着内モデルの標準化係数の絶対値を合計100%に換算した目安です。固定配点ではなく、欠損補正・純能力の追加補正・全頭整合を含まないため、各馬の点数や実際の寄与率とは異なります。</p><table><thead><tr><th>項目</th><th>参考比重</th><th>係数の符号</th></tr></thead><tbody>']
+          '<p>独立AIの3着内モデルの標準化係数の絶対値を合計100%に換算した目安です。固定配点ではなく、欠損補正・純能力の追加補正・全頭整合を含まないため、各馬の点数や実際の寄与率とは異なります。</p><dl class="unified-score-breakdown">']
     for label,share,w in rows:
-        body.append(f'<tr><td>{escape(label)}</td><td>{share:.1f}%</td><td>{"＋" if w>0 else "－" if w<0 else "0"}</td></tr>')
-    body.append('</tbody></table><p>適性・近況は純能力との差、その他も学習時の基準で標準化した入力です。符号はその入力に対する方向で、実績の良し悪しを単独で示すものではありません。クラス・組・オッズは直接の入力ではありません。</p></details>')
+        body.append(f'<dt>{escape(label)}</dt><dd>{share:.1f}%（係数 {"＋" if w>0 else "－" if w<0 else "0"}）</dd>')
+    body.append('</dl><p>適性・近況は純能力との差、その他も学習時の基準で標準化した入力です。符号はその入力に対する方向で、実績の良し悪しを単独で示すものではありません。クラス・組・オッズは直接の入力ではありません。</p></details>')
     return ''.join(body)
 
 
@@ -196,15 +196,15 @@ def _explanation_html(rows):
         if a is None:
             body.append('<p>検証済みの項目別内訳が未取得です。推測による配点は表示しません。</p></details>')
             continue
-        body.append('<table><thead><tr><th>採点項目</th><th>点数・増減</th></tr></thead><tbody>')
-        body.append(f'<tr><th>モデル基準点</th><td>{a["neutral"]:.1f}点</td></tr>')
+        body.append('<dl class="unified-score-breakdown">')
+        body.append(f'<dt><strong>モデル基準点</strong></dt><dd>{a["neutral"]:.1f}点</dd>')
         for name,amount,missing in a["factors"]:
             title=escape(name)+("（未取得・欠損処理）" if missing else "")
-            body.append(f'<tr><td>{title}</td><td>{amount:+.1f}点</td></tr>')
-        body.append(f'<tr><th>現行独立AI点</th><td>{a["baseline"]:.1f}点</td></tr>')
+            body.append(f'<dt>{title}</dt><dd>{amount:+.1f}点</dd>')
+        body.append(f'<dt><strong>現行独立AI点</strong></dt><dd>{a["baseline"]:.1f}点</dd>')
         title="純能力の追加補正"+("（未取得・欠損処理）" if a["ability_missing"] else "")
-        body.append(f'<tr><td>{title}</td><td>{a["residual"]:+.1f}点</td></tr>')
-        body.append(f'<tr><td>全頭300点への整合</td><td>{a["normalization"]:+.1f}点</td></tr>')
-        body.append(f'<tr><th>新統合AI点</th><td><strong>{a["final"]:.1f}点</strong></td></tr></tbody></table></details>')
+        body.append(f'<dt>{title}</dt><dd>{a["residual"]:+.1f}点</dd>')
+        body.append(f'<dt>全頭300点への整合</dt><dd>{a["normalization"]:+.1f}点</dd>')
+        body.append(f'<dt><strong>新統合AI点</strong></dt><dd><strong>{a["final"]:.1f}点</strong></dd></dl></details>')
     body.append('</details>')
     return ''.join(body)
