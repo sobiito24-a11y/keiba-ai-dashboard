@@ -89,16 +89,25 @@ def official_class(run):
 def saved_class(run):
     if not run.get("venue") or run.get("venue") == "未取得":
         return None
-    for key in ("class_raw", "race_name"):
-        raw = unicodedata.normalize("NFKC", str(run.get(key) or ""))
-        # Accept explicit OP markers, not arbitrary words inside sponsor titles.
-        if re.fullmatch(r"OP", raw.strip()) or re.search(r"\(\s*OP\s*\)\s*$", raw):
+    def explicit(value):
+        raw = unicodedata.normalize("NFKC", str(value or "")).strip()
+        if re.fullmatch(r"OP", raw) or re.search(r"\(\s*OP\s*\)\s*$", raw):
             return "OP"
+        if re.fullmatch(r"[ABC](?:級)?", raw):
+            return raw
         for pattern in (_CLASS_RE, _AGE_RE, _OP_RE):
             found = pattern.search(raw)
             if found:
                 return found.group(0).strip()
-    return None
+        return None
+    raw = explicit(run.get("class_raw"))
+    title = explicit(run.get("race_name"))
+    # Do not let a broad saved label swallow a more specific explicitly
+    # saved race title, but do not interpret C15 as a numerical class.
+    if raw and title and re.fullmatch(r"[ABC][1-9]?", raw) and title != raw:
+        if title.startswith(raw) and re.match(r"^(?:組|級|[一二三四五六七八九十百]|[0-9]|[-ー－\s])", title[len(raw):]):
+            return title
+    return raw or title
 
 
 def display_class(run):
