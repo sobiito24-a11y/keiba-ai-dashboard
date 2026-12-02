@@ -357,12 +357,18 @@ def _four_trial_data(view,cells):
     valid={no:x for no,x in axes.items() if not cells[no].get("withdrawn")}
     return axes,evaluate_four_trial(valid)
 
+def four_trial_order(no, trials):
+    row = trials.get(str(no)) or {}
+    grade = {"S":0,"A":1,"B":2,"C":3,"D":4}.get(row.get("grade"),5)
+    score = row.get("score")
+    return (grade, score is None, -score if score is not None else 0, int(no))
+
 def _four_trial_button(no, trial):
     grade=(trial or {}).get("grade") or "未算出"
     status="暫定 " if (trial or {}).get("status")=="provisional" else ""
     return ('<button type="button" class="four-trial-rank" data-four-rank-open="'+plain(no)
-            +'" aria-label="4能力試験ランクの根拠を表示"><small>4能力試験</small><b>'
-            +plain(status+grade)+'</b><small>根拠を見る</small></button>')
+            +'" aria-label="4能力試験ランク '+plain(status+grade)+' の根拠を表示"><b>'
+            +plain(status+grade)+'</b><small>根拠 ›</small></button>')
 
 def lineup_html(view):
     # Final presentation boundary: preserve the last full-field overlay.
@@ -395,7 +401,7 @@ def lineup_html(view):
                      '<span class="four-slot-heading">基礎能力</span>' if key == "ability" else '')
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none">'+alternate+'<button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
-    for horse in sorted(view, key=lambda h: rank_default_order(cells[str(h.get('no', ''))])):
+    for horse in sorted(view, key=lambda h: four_trial_order(h.get('no'), four_trials)):
         no = str(horse.get('no', ''))
         row = cells[no]
         content = []
@@ -447,7 +453,7 @@ def lineup_html(view):
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-four" value="four" checked><span>4能力比較</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-four" value="four" checked><span>4能力ランク（試験）</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all"><span>全項目</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
@@ -464,7 +470,7 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="four-view-note">4能力試験ランクを押すと、各能力の相対点と配点を確認できます。未検証の研究値で、現行SABCD・並び順・採点は変更しません。条件・クラスは最大5走、安定性は近3走。クラス基準差は未算出。</p>'
+            '<p class="four-view-note">4能力試験ランク（馬名の下）を押すと評価根拠を表示します。このタブでは試験ランク順・試験ランクで絞り込み。未算出は末尾。現行SABCDは「全項目」等で確認できます。未検証の研究値で正式採点は不変。条件・クラス最大5走、安定性近3走。</p>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認</p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
@@ -496,6 +502,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
         sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses,
+                   four_trials=four_trials,
                    names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[detail_html(h, four_trial=four_trials.get(str(h.get('no','')))) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
