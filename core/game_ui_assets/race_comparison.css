@@ -713,13 +713,13 @@
 /* Factual comparison: independent visual switches, no change to other panels. */
 .race-explorer #lineup-workspace .lineup-evaluation-switches{display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 8px;font-size:12px}
 .race-explorer #lineup-workspace .explorer-table .col-jockey{width:160px}
-.race-explorer #lineup-workspace .explorer-table .col-independent_ai_sabcd_score,
+.race-explorer #lineup-workspace .explorer-table .col-independent_ai_points,
 .race-explorer #lineup-workspace .explorer-table .col-unified_trial_points{width:108px}
 .race-explorer #lineup-workspace .col-research_sabcd .independent-ai-score-row{display:none}
 .race-explorer #lineup-workspace .col-research_sabcd .research-sabcd{color:inherit!important;background:transparent!important}
 .race-explorer #lineup-workspace .explorer-table{--hidden-desktop:216px;--hidden-phone:152px;width:calc(var(--comparison-width) - var(--hidden-desktop));min-width:calc(var(--comparison-width) - var(--hidden-desktop))}
 .race-explorer #lineup-workspace:not(:has(#lineup-grade-visible:checked)) .col-research_sabcd,
-.race-explorer #lineup-workspace:not(:has(#lineup-independent-visible:checked)) .col-independent_ai_sabcd_score,
+.race-explorer #lineup-workspace:not(:has(#lineup-independent-visible:checked)) .col-independent_ai_points,
 .race-explorer #lineup-workspace:not(:has(#lineup-trial-visible:checked)) .col-unified_trial_points{display:none!important}
 .race-explorer #lineup-workspace .explorer-table{--grade-cut:0px;--independent-cut:108px;--trial-cut:108px;--grade-phone-cut:0px;--independent-phone-cut:76px;--trial-phone-cut:76px;--hidden-desktop:calc(var(--grade-cut) + var(--independent-cut) + var(--trial-cut));--hidden-phone:calc(var(--grade-phone-cut) + var(--independent-phone-cut) + var(--trial-phone-cut))}
 .race-explorer #lineup-workspace:not(:has(#lineup-grade-visible:checked)) .explorer-table{--grade-cut:108px;--grade-phone-cut:66px}
@@ -727,7 +727,7 @@
 .race-explorer #lineup-workspace:has(#lineup-trial-visible:checked) .explorer-table{--trial-cut:0px;--trial-phone-cut:0px}
 @media(max-width:700px){
  .race-explorer #lineup-workspace .explorer-table .col-jockey{width:132px}
- .race-explorer #lineup-workspace .explorer-table .col-independent_ai_sabcd_score,
+ .race-explorer #lineup-workspace .explorer-table .col-independent_ai_points,
  .race-explorer #lineup-workspace .explorer-table .col-unified_trial_points{width:76px}
  .race-explorer #lineup-workspace .explorer-table{width:calc(var(--comparison-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-mobile-width) - var(--hidden-phone))}
 }
