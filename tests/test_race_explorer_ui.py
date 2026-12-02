@@ -647,3 +647,21 @@ def test_phone_header_uses_native_sticky_without_host_scroll_translation():
     assert "if (!window.matchMedia('(max-width:700px)').matches) scheduleHeader();" in js
     assert ".explorer-table thead th{top:0!important}" in css
     assert "86svh" in css
+
+
+@pytest.mark.parametrize('mode', ['jra','nar'])
+def test_previous_class_summary_also_shows_saved_finish(mode):
+    _, _, info, view = field(mode)
+    h = view[0]
+    latest = next(r for r in h['explorer_facts']['runs'] if r['label'] == '前走')
+    latest.update(venue='東京' if mode == 'jra' else '大井',
+                  race_name='3勝' if mode == 'jra' else 'C2九',
+                  class_raw='3勝' if mode == 'jra' else 'C2九',
+                  finish='2着')
+    saved = deepcopy(view)
+    doc = BeautifulSoup(document(view, info['race_id']), 'html.parser')
+    cell = doc.select_one('tr[data-horse="1"] td[data-label="前走クラス・着順"]')
+    assert cell is not None
+    assert '2着' in cell.text
+    assert cell.select_one('.comparison-class-label')
+    assert view == saved

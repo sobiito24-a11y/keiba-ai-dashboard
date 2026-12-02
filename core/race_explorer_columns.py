@@ -193,7 +193,7 @@ def columns(view, *, review=False):
         result.append(_spec("nar_hybrid_reason", "今回評価の根拠", "text", table_hidden=True))
     # New read-only column: no impact on existing saved marks or ranking.
     at = next(i for i, spec in enumerate(result) if spec["key"] == "ability_rank") + 1
-    result.insert(at, _spec("class_attention", "前走クラス", "text"))
+    result.insert(at, _spec("class_attention", "前走クラス・着順", "text"))
     # One visible research grade: the weight/class shadow model.
     # The old 8-feature grade is retained only as hidden audit data.
     result.insert(at + 1, _spec("research_sabcd", "独立AI/ランク", "text"))
@@ -529,6 +529,7 @@ def records(view, *, detail=False):
             item[key + "_is_maximum"] = run.get("is_maximum") is True and item[key] is not None
         # The summary uses the exact same class as the latest-run cell.
         # Do not revive sponsor titles or inferred classes from old attention labels.
-        item["class_attention"] = item["run_latest_class"]
+        item["class_attention"] = (" / ".join((item["run_latest_class"] or "クラス未取得", item["run_latest_finish"] or "着順未取得"))
+                                   if item["run_latest_class"] or item["run_latest_finish"] else None)
         result[no] = item
     return result
