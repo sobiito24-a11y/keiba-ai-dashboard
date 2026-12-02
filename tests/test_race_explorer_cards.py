@@ -203,3 +203,18 @@ def test_factual_observations_do_not_invent_strength_or_caution_from_missing():
         {"condition_records":[{"key":"venue_distance","starts":0,"top3":0,"unknown":3}]})
     assert not strengths and not cautions
     assert any("未取得" in desc for _,desc in context)
+
+def test_past_run_review_flags_only_observed_declines_and_explicit_status():
+    from core.race_explorer_cards import run_review_flags, _past_run_review_html
+    cells = {"run_old":-4,"run_middle":14,"run_latest":-51}
+    flags = run_review_flags(cells)
+    assert list(flags) == ["run_latest"] and "-65" in flags["run_latest"]
+    assert run_review_flags({"run_latest":-51}) == {}
+    assert "run_latest" in run_review_flags({"run_latest_finish":"競走中止"})
+    h = {"race_context":{"race_date":"2026-12-02"}}
+    facts = {"runs":[{"label":"前走","date":"2026-11-05","race_id":"202650110504","passing_order":"6-6-10-10"}]}
+    html = BeautifulSoup(_past_run_review_html(h,cells,facts),"html.parser")
+    assert "原因未確認" in html.text and "6-6-10-10" in html.text
+    assert html.a["href"].endswith("202650110504/")
+    facts["runs"][0]["date"]="2026-12-02"
+    assert BeautifulSoup(_past_run_review_html(h,cells,facts),"html.parser").a is None
