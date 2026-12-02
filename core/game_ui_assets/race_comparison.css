@@ -836,3 +836,20 @@
  .race-explorer #lineup-workspace .explorer-table .horse-select strong{font-size:11px}
  .race-explorer #lineup-workspace .explorer-table td small{font-size:9.5px}
 }
+
+/* Factual comparison: quiet neutral grid, compact numeric history. */
+.race-explorer #lineup-workspace .lineup-record-legend{font-size:10px;color:#526374;margin:3px 1px 5px;line-height:1.4}
+.race-explorer #lineup-workspace .explorer-table thead th[data-view-group]{background:#eef1f4!important;color:#354657;border-bottom-color:#c9d2db}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td{border-right-color:#e9edf0;border-bottom-color:#dce3e9}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td{background:#f7f8fa!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td,
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td,
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td{background:#eaf2f8!important}
+.race-explorer #lineup-workspace .explorer-table :is(.col-record_venue,.col-record_distance,.col-record_venue_distance,.col-class_attention){text-align:center}
+.race-explorer #lineup-workspace .explorer-table .record-counts{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:#26394b;white-space:nowrap}
+.race-explorer #lineup-workspace .explorer-table .record-incomplete{font-size:9px;color:#64748b;margin-left:1px}
+.race-explorer #lineup-workspace .explorer-table .latest-finish-class{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2}
+.race-explorer #lineup-workspace .explorer-table .latest-finish-class strong{font-size:13px;font-weight:650}
+.race-explorer #lineup-workspace .explorer-table .latest-finish-class small{color:#526374;font-size:10.5px}
+.race-explorer #lineup-workspace .explorer-table .ai-evaluation-memo strong{font-weight:600;color:#34495b}
+@media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .record-counts{font-size:12px}}
