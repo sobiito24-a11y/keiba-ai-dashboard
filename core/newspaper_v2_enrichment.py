@@ -98,7 +98,7 @@ def saved_runs(row):
     return output
 
 
-def newspaper_runs(html):
+def newspaper_runs(html, limit=3):
     output={}
     for horse in BeautifulSoup(html or '', 'lxml').select('dl.HorseList'):
         node=horse.select_one('.Waku_Horse');no=horse_no({'horse_no':node.get_text(strip=True) if node else None})
@@ -106,7 +106,7 @@ def newspaper_runs(html):
         output[no]=[]
         hl=horse.select_one('a[href*="/horse/"]')
         hm=re.search(r'/horse/(\d+)',hl.get('href','')) if hl else None
-        for label,past in zip(('前走','2走前','3走前'),horse.select('.Past_Wrapper li.Past')[:3]):
+        for label,past in zip(('前走','2走前','3走前','4走前','5走前')[:limit],horse.select('.Past_Wrapper li.Past')[:limit]):
             def t(selector):
                 n=past.select_one(selector)
                 return text(n.get_text(' ',strip=True)) if n else ''

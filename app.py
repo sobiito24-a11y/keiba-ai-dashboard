@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.02-10"
+    release = "2026.12.02-11"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "race_explorer_facts",
                      "race_explorer_columns", "race_explorer_cards",
@@ -1768,6 +1768,21 @@ def render_game_prediction(result, *, show_header=False):
             st.caption(f"新聞から照合済み：{len(frames)}頭")
             for message in dict.fromkeys(audit): st.caption(message)
     view = build_view(rows, records, sources, result.race_mode, result.race_info, saved_materials(result), frames)
+    # Older .keiba snapshots may only contain three starts. A matching original
+    # newspaper can supply additional display history, never scoring inputs.
+    if any(len((h.get("explorer_facts") or {}).get("saved_class_history") or []) < 5 for h in view):
+        with st.expander("過去5走の履歴補完（競馬新聞HTML）", expanded=False):
+            st.caption("保存時の同一レースの競馬新聞HTMLに4・5走前が含まれる場合のみ補完できます。採点・保存済み予想は変更しません。")
+            extra_html = st.file_uploader("過去走を含む競馬新聞HTML", type=["html","htm"], key="class_history_"+rid)
+            if extra_html is not None:
+                from core.game_ui_frames import newspaper_class_history, merge_class_history
+                date = pick(result.race_info or {}, "race_date", "date", "開催日")
+                histories, messages = newspaper_class_history(extra_html.getvalue(), rid, names, date)
+                for h in view:
+                    facts = h.get("explorer_facts") or {}
+                    facts["saved_class_history"] = merge_class_history(facts.get("saved_class_history"), histories.get(str(h.get("no"))), date)
+                st.caption(f"新聞照合：{len(histories)}頭（新聞内にない履歴は追加されません）")
+                for message in messages: st.caption(message)
     if result_race_mode(result) == "nar":
         # Read-only hybrid shadow, using the exact saved pre-race race
         # snapshot, not reconstructed scores or current results.
