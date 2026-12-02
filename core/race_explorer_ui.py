@@ -122,12 +122,15 @@ def _cell(horse, cells, key):
         sign = f'({int(delta):+d})' if delta is not None else ('('+plain(label)+')' if label else '')
         low, high = cells.get(key + '_min'), cells.get(key + '_max')
         paired = (f'{int(low)}〜{int(high)}' if low is not None and high is not None
-                  else '-')
+                  else '未取得')
+        scope = cells.get(key+'_paired_scope')
+        count = cells.get(key+'_paired_count')
+        scope_note = ('<small>'+value(scope)+(f'・{count}走' if count is not None else '')+'</small>') if scope else ''
         current = (value(int(item)) + '<span class="nar-bodyweight-change">' + plain(sign) + '</span>'
                    if item is not None else '<span class="missing-cell">未取得</span>')
         return ('<span class="nar-bodyweight-inline">'
                 '<strong>' + current + '</strong>'
-                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small></span>')
+                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+'</span>')
     if key == 'rest_days':
         # Keep the saved interval text/day count. This extra small annotation
         # is visual guidance only, never a new score or a forecast probability.
@@ -143,6 +146,12 @@ def _cell(horse, cells, key):
         return value(item)+'kg' if item is not None else '<span class="missing-cell">未取得</span>'
     if key == 'weight_delta':
         return value(cells.get('weight_delta_label'))
+    if key in ('independent_ai_sabcd_score', 'unified_trial_points'):
+        if item is None:
+            return '<span class="missing-cell">未取得</span>'
+        points = item * 100 if key == 'independent_ai_sabcd_score' else item
+        rank = cells.get('independent_ai_rank' if key == 'independent_ai_sabcd_score' else 'unified_trial_rank')
+        return '<b class="metric-number">'+f'{points:.1f}'+'</b>'+('<small>'+value(rank)+'位</small>' if rank is not None else '')
     if key == 'research_sabcd':
         score = cells.get('independent_ai_sabcd_score')
         rank = cells.get('independent_ai_rank')
@@ -183,9 +192,9 @@ def _cell(horse, cells, key):
 def _options(schema, first=None):
     # The sort menu is deliberately compact; all other visible columns
     # remain sortable through their headers, and filters remain unchanged.
-    priority = (first, 'independent_ai_rank', 'ability_rank', 'research_sabcd') if first else ()
+    priority = (first, 'ability', 'ability_rank', 'independent_ai_rank', 'research_sabcd', 'unified_trial_points', 'jockey_place_rate') if first else ()
     ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
-    return ''.join('<option value="'+plain(spec['key'])+'">'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
+    return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']=='ability' else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
 
 
 def comparison_widths():
@@ -200,6 +209,8 @@ def comparison_widths():
                          run_latest=108, jockey_change=128, record_venue=156,
                          record_distance=156, record_venue_distance=156, materials=176)
     widths['reference_score'] = 120
+    widths.update(independent_ai_sabcd_score=108, unified_trial_points=108)
+    mobile_widths.update(independent_ai_sabcd_score=76, unified_trial_points=76)
     return widths, mobile_widths
 
 
@@ -218,7 +229,11 @@ def lineup_html(view):
         cls = 'col-'+key+(' col-number' if key == 'no' else '')
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
-    for horse in sorted(view, key=lambda h: (number(h.get('no')) is None, number(h.get('no')) or 0)):
+    def ability_order(horse):
+        raw = cells[str(horse.get('no', ''))].get('ability')
+        no = number(horse.get('no'))
+        return (raw is None, -raw if raw is not None else 0, no is None, no or 0)
+    for horse in sorted(view, key=ability_order):
         no = str(horse.get('no', ''))
         row = cells[no]
         content = []
@@ -259,8 +274,11 @@ def lineup_html(view):
             '<p class="help">プラス・注意材料は馬名を選択すると表示される馬別詳細で確認できます。レースピックアップにも表示しています。</p>'
             '<div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, 'no')+'</select></label>'
-            '<label>方向 <select id="lineup-direction"><option value="asc">昇順</option><option value="desc">降順</option></select></label>'
+            '<label>方向 <select id="lineup-direction"><option value="asc">昇順</option><option value="desc" selected>降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
+            '<div class="lineup-evaluation-switches"><label><input type="checkbox" id="lineup-grade-visible" checked> SABCD表示</label>'
+            '<label><input type="checkbox" id="lineup-independent-visible"> 独立AI点表示</label>'
+            '<label><input type="checkbox" id="lineup-trial-visible"> 新統合AI点表示</label></div>'
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'
@@ -274,6 +292,7 @@ def lineup_html(view):
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +class_help+
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
+            '<p class="help">会場・距離実績は1着－2着－3着－着外（近3走の確認範囲）。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></section>')
 
 
