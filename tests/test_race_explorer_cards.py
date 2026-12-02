@@ -163,3 +163,43 @@ def test_fully_missing_detail_has_one_small_summary_and_keeps_formal_rank_out_of
     missing = doc.select(".detail-missing-metrics")
     assert len(missing) == 1
     assert missing[0].text == "未取得：純能力・距離・コース・3走平均・★最高・4角想定"
+
+def test_factual_detail_keeps_distance_strength_independent_from_model_contribution():
+    from core.race_explorer_cards import _factual_observations, _index_trend_html
+    cells = dict(ability=4.9, ability_rank=9, distance=60, distance_rank=2,
+                 course=16, course_rank=9, run_old=-4, run_middle=14, run_latest=-51,
+                 run_old_finish="9着", run_middle_finish="7着", run_latest_finish="10着")
+    facts = dict(condition_records=[dict(key="venue_distance", starts=3, top3=0,
+        counts=[0,0,0,3], unknown=0)])
+    before = deepcopy((cells, facts))
+    strengths, cautions, context = _factual_observations(cells, facts)
+    assert ("距離指数・上位3位", "60（2位）") in strengths
+    assert any("9着 → 7着 → 10着" in v for _,v in cautions)
+    assert any("14 → -51（-65）" in v for _,v in cautions)
+    assert any("0-0-0-3" in v for _,v in cautions)
+    assert any(k == "指数と実績の違い" for k,_ in context)
+    soup = BeautifulSoup(_index_trend_html(cells), "html.parser")
+    assert [x.b.text for x in soup.select(".detail-trend-item")] == ["-4","14","-51"]
+    assert (cells,facts) == before
+
+
+@pytest.mark.parametrize("mode", ["jra","nar"])
+def test_factual_detail_precedes_collapsed_model_drawer(mode):
+    h = horse(mode=mode)
+    before = deepcopy(h)
+    soup = BeautifulSoup(detail_html(h), "html.parser")
+    drawer = soup.select_one("details.detail-model-drawer")
+    assert not drawer.has_attr("open")
+    assert drawer.select_one(".detail-independent-reasons")
+    assert not soup.select_one(".detail-factual-observations").find_parent("details")
+    assert not soup.select_one(".detail-history").find_parent("details")
+    assert h == before
+
+
+def test_factual_observations_do_not_invent_strength_or_caution_from_missing():
+    from core.race_explorer_cards import _factual_observations
+    strengths, cautions, context = _factual_observations(
+        {"distance":None,"distance_rank":2,"run_old_finish":None,"run_latest":0},
+        {"condition_records":[{"key":"venue_distance","starts":0,"top3":0,"unknown":3}]})
+    assert not strengths and not cautions
+    assert any("未取得" in desc for _,desc in context)

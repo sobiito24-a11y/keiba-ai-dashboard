@@ -60,8 +60,12 @@ def test_selected_horse_immediately_shows_positive_and_caution_with_full_source(
     section=doc.select_one(".detail-quick-evidence")
     assert section
     headline = doc.select_one('.detail-independent-reasons')
-    assert headline.find_previous_sibling() is doc.select_one('.detail-header')
-    assert headline.find_next_sibling() is section
+    assert doc.select_one('.detail-header').find_next_sibling() is doc.select_one('.detail-evaluation')
+    assert doc.select_one('.detail-evaluation').find_next_sibling() is doc.select_one('.detail-factual-observations')
+    drawer = doc.select_one('details.detail-model-drawer')
+    assert drawer and not drawer.has_attr('open')
+    assert headline.find_parent('details') is drawer
+    assert section.find_parent('details') is drawer
     assert section.name == 'details' and not section.has_attr('open')
     assert '判定保留' in headline.get_text()
     assert section.select_one(".evidence-support")
