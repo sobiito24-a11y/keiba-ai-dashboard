@@ -212,7 +212,7 @@ def test_combined_refresh_has_no_separate_class_button(monkeypatch):
     from core import race_class_history_ui as ui
     st = OnlyButtons()
     monkeypatch.setitem(sys.modules, "streamlit", st)
-    result = SimpleNamespace(race_mode="nar", race_info={"race_id":"202644120212","race_date":"2026-12-02"})
+    result = SimpleNamespace(race_mode="nar", race_info={"race_id":"202644120211","race_date":"2026-12-02"})
     view = [dict(no="10",name="ライペニング",mode="nar",explorer_facts=dict(runs=[],saved_class_history=[]))]
     assert ui.render(result,view,update_requested=False) == view
     assert not st.buttons
