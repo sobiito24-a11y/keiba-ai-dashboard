@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-3" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-4" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -699,3 +699,24 @@ def test_compact_lineup_preserves_all_columns_and_exact_widths():
     assert lineup.select(".jockey-evidence .jockey-stat")
     assert lineup.select(".jockey-evidence .jockey-transition")
     assert view == before
+
+def test_compact_record_counts_and_latest_finish_preserve_source_and_missing():
+    from core.race_explorer_ui import _lineup_cell
+    cases = [
+        ("東京：0-0-0-1（1走・近3走）", "0-0-0-1"),
+        ("東京：0-1-2-0（3走・近3走）・未確認1走", "0-1-2-0※"),
+        ("東京：近3走内の確認実績なし", "―"),
+        ("東京：近3走内の確認実績なし・未確認1走", "未取得"),
+        ("東京：今回条件未取得", "未取得"),
+        (None, "未取得"),
+    ]
+    for raw, expected in cases:
+        cells = {"record_venue": raw}
+        before = deepcopy(cells)
+        html = _lineup_cell({}, cells, "record_venue")
+        assert BeautifulSoup(html, "html.parser").get_text(strip=True) == expected
+        assert cells == before
+    cells = {"class_attention": "3勝", "run_latest_finish": "3着"}
+    soup = BeautifulSoup(_lineup_cell({}, cells, "class_attention"), "html.parser")
+    assert soup.strong.text == "3着" and soup.small.text == "3勝"
+    assert "着順未取得" in _lineup_cell({}, {"class_attention": "3勝"}, "class_attention")
