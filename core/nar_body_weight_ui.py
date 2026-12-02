@@ -104,7 +104,7 @@ def _summary_display(st, book):
         st.caption(gate["message"] + " 結果が一度良くても、ランク補正を採用する証明にはなりません。")
 
 
-def render(result, view, *, compact=False):
+def render(result, view, *, compact=False, update_requested=None):
     """Streamlit panel; always returns a display-only copy of the input view."""
     import streamlit as st
 
@@ -138,8 +138,8 @@ def render(result, view, *, compact=False):
         st.caption(f"[楽天競馬・対象出走表]({url}) ｜ {day}｜取得時刻はアプリ受信時刻（JST）。"
                    " 発走前と確認できない観測は研究用集計から除外します。")
 
-    if st.button("当日馬体重を更新", key=rid+"_weight_fetch",
-                 disabled=not is_today):
+    if (st.button("当日馬体重を更新", key=rid+"_weight_fetch", disabled=not is_today)
+        if update_requested is None else bool(update_requested) and is_today):
         last = st.session_state.get("_nar_weight_last_global")
         previous = st.session_state.get(rid+"_weight_last")
         if last and (now-last).total_seconds() < 30:

@@ -196,3 +196,23 @@ def test_nar_official_class_fallback_uses_exact_name_and_past_date(monkeypatch):
         assert ui._past_class(run,"nar") == "C1四五六"
         assert run["time_index"] == 60
     assert view == before and st.notices[-1][0] == "success"
+
+
+def test_official_history_with_colspan_and_real_host():
+    from core import nar_class_history_official as official
+    from datetime import date
+    assert official.BASE == "https://sp.keiba.go.jp"
+    html = '<h4>ライペニング</h4><table><tr><th>年月日</th><th>競馬場</th><th>R</th><th>競走名</th><th>格組</th><th>距離</th><th colspan="3">天候・馬場</th><th>頭数</th><th>枠</th><th>馬番</th><th>人気</th><th>着順</th></tr>'
+    html += '<tr><td>2026/11/20</td><td>大井</td><td>10</td><td>黄葉特別</td><td>Ｃ１四五六</td><td>1200</td><td>晴</td><td>稍重</td><td>ナ</td><td>13</td><td>7</td><td>10</td><td>1</td><td>1</td></tr></table>'
+    runs = official.parse_history(html,"ライペニング",date(2026,12,2))
+    assert len(runs) == 1 and runs[0]["finish"] == 1 and runs[0]["official_class_label"] == "C1四五六"
+
+
+def test_combined_refresh_has_no_separate_class_button(monkeypatch):
+    from core import race_class_history_ui as ui
+    st = OnlyButtons()
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    result = SimpleNamespace(race_mode="nar", race_info={"race_id":"202644120212","race_date":"2026-12-02"})
+    view = [dict(no="10",name="ライペニング",mode="nar",explorer_facts=dict(runs=[],saved_class_history=[]))]
+    assert ui.render(result,view,update_requested=False) == view
+    assert not st.buttons

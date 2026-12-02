@@ -24,7 +24,7 @@ def _overlay(view, histories, date):
     return shown
 
 
-def render(result, view, *, headers=None, timeout=20):
+def render(result, view, *, headers=None, timeout=20, update_requested=None):
     import streamlit as st
     mode = str(getattr(result, "race_mode", "") or "").lower()
     rid = race_id(result)
@@ -35,14 +35,14 @@ def render(result, view, *, headers=None, timeout=20):
              and all(re.fullmatch(r"[1-9]\d*", no) and normalize_name(name)
                      for no, name in names.items()))
     # Cache only within the current browser session and exact field identity.
-    key = ("class_history_oneclick_v2", mode, rid, str(date),
+    key = ("class_history_oneclick_v3", mode, rid, str(date),
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
     shown = _overlay(view, histories, date) if histories else view
     before, _ = _counts(shown, mode)
-    if st.button("過去走クラスを更新", key="class_refresh_"+rid, disabled=not valid,
-                 use_container_width=True):
+    if (st.button("過去走クラスを更新", key="class_refresh_"+rid, disabled=not valid, use_container_width=True)
+        if update_requested is None else bool(update_requested) and valid):
         host = "nar.netkeiba.com" if mode == "nar" else "race.netkeiba.com"
         url = f"https://{host}/race/newspaper.html?race_id={rid}"
         fresh, messages = {}, []

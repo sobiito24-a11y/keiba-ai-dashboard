@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.02-21"
+    release = "2026.12.02-22"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_explorer_columns", "race_explorer_cards",
@@ -1821,12 +1821,13 @@ def render_game_prediction(result, *, show_header=False):
     render_prices = importlib.reload(odds_ui_module).render
     # Two normal-use odds buttons only; the underlying historical/current
     # acquisition, provenance checks and overlay are preserved.
-    with st.expander("📡 オッズ", expanded=True):
-        view = render_prices(result, view, compact=True)
+    with st.expander("レース情報更新", expanded=True):
+        update_all = st.button("当日オッズ・馬体重・過去走を一括更新", key="race_update_all_"+rid, use_container_width=True)
+        view = render_prices(result, view, compact=True, live_requested=update_all)
     # Same one-click, read-only bodyweight panel for JRA and NAR.
     # Refresh the module on warm Streamlit workers (avoids cached signatures).
     if result_race_mode(result) in ("jra", "nar"):
-        with st.expander("⚖️ 馬体重", expanded=True):
+        with st.container():
             if result_race_mode(result) == "jra":
                 # Warm Streamlit workers also cache the underlying JRA parser.
                 # Reload it before the UI so updates to acquisition logic
@@ -1842,12 +1843,12 @@ def render_game_prediction(result, *, show_header=False):
                 from core import jra_body_weight_ui as body_weight_ui_module
             else:
                 from core import nar_body_weight_ui as body_weight_ui_module
-            view = importlib.reload(body_weight_ui_module).render(result, view, compact=True)
+            view = importlib.reload(body_weight_ui_module).render(result, view, compact=True, update_requested=update_all)
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
-    with st.expander("過去走クラス・組", expanded=True):
+    with st.container():
         view = importlib.reload(race_class_history_ui).render(
-            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS)
+            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=update_all)
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)

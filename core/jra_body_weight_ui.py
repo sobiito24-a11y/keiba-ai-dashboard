@@ -8,7 +8,7 @@ from . import jra_body_weight as bw
 from . import race_odds
 
 
-def render(result, view, *, compact=False):
+def render(result, view, *, compact=False, update_requested=None):
     import streamlit as st
     if getattr(result, "race_mode", None) != "jra":
         return view
@@ -31,7 +31,8 @@ def render(result, view, *, compact=False):
 
     note_key = "jra_body_weight_note_" + rid
     now = datetime.now(race_odds.JST)
-    if st.button("当日馬体重を更新", key=rid + "_jra_weight_fetch", disabled=not today):
+    if (st.button("当日馬体重を更新", key=rid + "_jra_weight_fetch", disabled=not today)
+        if update_requested is None else bool(update_requested) and today):
         previous = st.session_state.get(rid + "_jra_weight_last")
         if previous and (now - previous).total_seconds() < 30:
             st.session_state[note_key] = ("warning", "JRA公式への再確認は30秒間隔でお願いします。")

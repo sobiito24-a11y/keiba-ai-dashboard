@@ -8,7 +8,7 @@ import json
 from . import race_odds as odds
 
 
-def render(result, view, *, compact=False):
+def render(result, view, *, compact=False, live_requested=None):
     import streamlit as st
     def caption(value):
         st.caption(str(value))
@@ -46,7 +46,11 @@ def render(result, view, *, compact=False):
     if not compact:
         st.markdown('#### オッズ')
         st.caption('単勝・複勝｜保存済みの評価・順位は変更しません。')
-    past_col, live_col = st.columns(2) if compact else (st, st)
+    past_col, live_col = st.columns(2) if compact and live_requested is None else (st, st)
+    def live_action(key, disabled):
+        if live_requested is not None:
+            return bool(live_requested) and not disabled
+        return live_col.button('当日リアルオッズ取得', key=key, disabled=disabled)
     is_nar = identity['mode'] == 'nar'
     if not is_nar:
         jra_id = identity['race_id']
@@ -197,8 +201,7 @@ def render(result, view, *, compact=False):
             is_today = _date.fromisoformat(date_text) == now_live.date()
         except ValueError:
             is_today = False
-        if live_col.button('当日リアルオッズ取得',
-                     key=key+'_live_fetch', disabled=not is_today):
+        if live_action(key+'_live_fetch', not is_today):
             last = st.session_state.get(key+'_live_last_request')
             global_last = st.session_state.get('_jra_free_odds_global_request')
             if last and (now_live-last).total_seconds() < 180:
@@ -354,8 +357,7 @@ def render(result, view, *, compact=False):
                 st.markdown('[当日のNAR公式](https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/TodayRaceInfoTop)')
 
     if getattr(result, '_race_odds_error', None): st.warning(result._race_odds_error)
-    if is_nar and live_col.button('当日リアルオッズ取得', key=key+'_fetch',
-                            disabled=not nar_is_today):
+    if is_nar and live_action(key+'_fetch', not nar_is_today):
         now = datetime.now(odds.JST)
         from .nar_official_odds import fetch_daily, parse_daily_zip, locator
         try:

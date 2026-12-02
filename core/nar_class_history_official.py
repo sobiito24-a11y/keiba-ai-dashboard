@@ -18,7 +18,7 @@ VENUES = {
     "48": ("24", "名古屋"), "50": ("27", "園田"), "51": ("28", "姫路"),
     "54": ("31", "高知"), "55": ("32", "佐賀"),
 }
-BASE = "https://www.keiba.go.jp"
+BASE = "https://sp.keiba.go.jp"
 HISTORY = "https://sp.keiba.go.jp/KeibaWeb_IPAT/DataRoom/HorseMarkInfo_ipat"
 
 
@@ -42,7 +42,8 @@ def horse_links(html, names, day, venue, race_no):
     soup = BeautifulSoup(html, "html.parser")
     page = _compact(soup.get_text(" ", strip=True))
     day_jp = f"{day.year}年{day.month}月{day.day}日"
-    if not (day_jp in page or day.isoformat() in page or day.strftime("%Y/%m/%d") in page):
+    day_jp_padded = day.strftime("%Y年%m月%d日")
+    if not (day_jp in page or day_jp_padded in page or day.isoformat() in page or day.strftime("%Y/%m/%d") in page):
         return {}
     if venue not in page or f"{race_no}R" not in page:
         return {}
@@ -82,7 +83,7 @@ def parse_history(html, expected_name, cutoff):
     """Read only the official 格組 table; exclude current/future starts."""
     soup = BeautifulSoup(html, "html.parser")
     if not any(normalize_name(h.get_text(" ", strip=True)) == normalize_name(expected_name)
-               for h in soup.select("h1,h2,h3,h4,h5,caption")):
+               for h in soup.select("h1,h2,h3,h4,h5,caption,li,span") if not h.find("table")):
         return []
     result = []
     for table in soup.select("table"):
@@ -90,7 +91,15 @@ def parse_history(html, expected_name, cutoff):
         indices = None
         for tr in rows:
             cells = tr.find_all(["td","th"], recursive=False)
-            vals = [_compact(c.get_text(" ", strip=True)) for c in cells]
+            # Expand colspan to preserve the physical column offsets (the
+            # official weather/going header covers multiple data cells).
+            vals = []
+            for cell in cells:
+                try:
+                    span = max(1, min(20, int(cell.get("colspan", 1))))
+                except (ValueError, TypeError):
+                    span = 1
+                vals.extend([_compact(cell.get_text(" ", strip=True))] * span)
             required = ("年月日", "競馬場", "R", "競走名", "格組", "距離", "着順")
             if all(k in vals for k in required):
                 indices = {k: vals.index(k) for k in required}
