@@ -69,7 +69,8 @@ def horse_links(html, names, day, venue, race_no):
                 # The mobile entry link includes sex, trainer and weight after
                 # the name. The leading visible text must match the horse.
                 raw = _norm(a.get_text(" ", strip=True))
-                first = next(iter(a.stripped_strings), "")
+                explicit_name = a.select_one(".name-overflow, .name-width")
+                first = explicit_name.get_text(" ", strip=True) if explicit_name else next(iter(a.stripped_strings), "")
                 if normalize_name(first) != expected and not re.match(
                     r"^"+re.escape(expected)+r"(?=\s|[牡牝セ]|$)", raw):
                     continue
@@ -110,15 +111,20 @@ def parse_history(html, expected_name, cutoff):
             when = _date(v("年月日"))
             if not when or when >= cutoff:
                 continue
-            if not all(re.fullmatch(r"\d+", v(k)) for k in ("R","距離","着順")):
+            distance = re.fullmatch(r"(?:芝|ダ|障)?(\d+)", v("距離"))
+            if not distance or not all(re.fullmatch(r"\d+", v(k)) for k in ("R","着順")):
                 continue
-            if not 1 <= int(v("R")) <= 12 or int(v("着順")) < 1 or int(v("距離")) < 600:
+            if not 1 <= int(v("R")) <= 12 or int(v("着順")) < 1 or int(distance[1]) < 600:
                 continue
             klass = v("格組")
             if not klass or klass in ("-", "―", "未取得", "不明"):
-                continue
+                # Central starts have a blank 格組; the explicit race title is evidence.
+                if v("競馬場").startswith("J") and re.search(r"新馬|未勝利|[123]勝クラス|オープン|OP|G[123]", v("競走名")):
+                    klass = v("競走名")
+                else:
+                    continue
             result.append(dict(date=when.isoformat(), venue=v("競馬場").removeprefix("J"),
-                distance=int(v("距離")), finish=int(v("着順")), race_name=v("競走名"),
+                distance=int(distance[1]), finish=int(v("着順")), race_name=v("競走名"),
                 class_raw=klass, official_class_label=klass, source="nar_official_horse_history",
                 time_index=None))
     result.sort(key=lambda r:r["date"], reverse=True)
@@ -136,6 +142,11 @@ def fetch_histories(rid, names, target_date, *, headers=None, timeout=12):
     def get(url, params):
         response = requests.get(url, params=params, headers=headers, timeout=min(timeout, 12))
         response.raise_for_status()
+        # Official pages can declare their Japanese encoding in the HTML.
+        # Use bytes/BeautifulSoup to honor that declaration instead of an
+        # unreliable HTTP default or short-page encoding guess.
+        if getattr(response, "content", None):
+            return str(BeautifulSoup(response.content, "html.parser"))
         if response.apparent_encoding:
             response.encoding = response.apparent_encoding
         return response.text

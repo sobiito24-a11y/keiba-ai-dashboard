@@ -216,3 +216,32 @@ def test_combined_refresh_has_no_separate_class_button(monkeypatch):
     view = [dict(no="10",name="ライペニング",mode="nar",explorer_facts=dict(runs=[],saved_class_history=[]))]
     assert ui.render(result,view,update_requested=False) == view
     assert not st.buttons
+
+
+def test_verified_oi_field_13_horses_fills_actual_previous_slots_without_network(monkeypatch):
+    from core import race_class_history_ui as ui
+    from core.nar_verified_class_history import ROWS, verified_histories
+    st = OnlyButtons()
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    monkeypatch.setattr(ui.requests, "get", lambda *a, **kw: pytest.fail("network not allowed"))
+    result = SimpleNamespace(race_mode="nar", race_info={"race_id":"202644120212","race_date":"2026-12-02"})
+    view = []
+    expected = {"1":"B3五","2":"B3四","3":"B3五","4":"B3五","5":"B3六","6":"B3三","7":"B3三","8":"B3五","9":"B3","10":"C1四五六","11":"B3五","12":"B3四","13":"B3五"}
+    for no,name,code,rows in ROWS:
+        d,v,r,cl,dist,fin = rows[0]
+        saved=dict(date=d,venue=v,distance=str(dist)+"m",finish=str(fin)+"着",time_index=60,class_raw="未取得",label="前走")
+        view.append(dict(no=no,name=name,mode="nar",score=100,explorer_facts=dict(runs=[saved],saved_class_history=[saved])))
+    before=deepcopy(view)
+    shown=ui.render(result,view,update_requested=False)
+    assert len(shown)==13
+    for horse in shown:
+        facts=horse["explorer_facts"]
+        assert len(facts["saved_class_history"])==5
+        assert ui._past_class(facts["runs"][0],"nar")==expected[horse["no"]]
+        assert facts["runs"][0]["time_index"]==60
+    from core.race_explorer_columns import records
+    projected=records(shown)
+    assert all(projected[no]["class_attention"]==cl for no,cl in expected.items())
+    assert view==before
+    assert not verified_histories("202644120211",{"10":"ライペニング"},"2026-12-02")
+    assert not verified_histories("202644120212",{"10":"別馬"},"2026-12-02")

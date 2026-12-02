@@ -35,10 +35,15 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
              and all(re.fullmatch(r"[1-9]\d*", no) and normalize_name(name)
                      for no, name in names.items()))
     # Cache only within the current browser session and exact field identity.
-    key = ("class_history_oneclick_v3", mode, rid, str(date),
+    key = ("class_history_oneclick_v4", mode, rid, str(date),
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
+    if valid and mode == "nar":
+        from .nar_verified_class_history import verified_histories
+        from .game_ui_frames import merge_class_history
+        for no, runs in verified_histories(rid, names, date).items():
+            histories = {**histories, no: merge_class_history(histories.get(no, []), runs, date)}
     shown = _overlay(view, histories, date) if histories else view
     before, _ = _counts(shown, mode)
     if (st.button("過去走クラスを更新", key="class_refresh_"+rid, disabled=not valid, use_container_width=True)
@@ -55,7 +60,9 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
         except requests.RequestException:
             messages = ["netkeiba：接続できません"]
         if fresh:
-            histories = {**histories, **fresh}
+            from .game_ui_frames import merge_class_history
+            for no, runs in fresh.items():
+                histories[no] = merge_class_history(histories.get(no, []), runs, date)
         shown = _overlay(view, histories, date) if histories else view
         known, total = _counts(shown, mode)
         official = {}
@@ -72,10 +79,11 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
             known, total = _counts(shown, mode)
         if histories:
             st.session_state[cache_key] = histories
+        previous_known = sum(bool(_past_class(r, mode)) for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("label") == "前走")
         if known > before or (total and known == total):
-            st.success(f"クラス確認済み：{known}/{total}走（新聞 {len(fresh)}頭・NAR公式 {len(official)}頭）")
+            st.success(f"前走クラス：{previous_known}/{len(names)}頭・過去走：{known}/{total}走（新聞 {len(fresh)}頭・NAR公式 {len(official)}頭）")
         else:
-            st.warning(f"追加補完なし：{known}/{total}走。"+ "・".join(messages or ["照合できるクラスなし"]))
+            st.warning(f"追加補完なし：前走 {previous_known}/{len(names)}頭・過去走 {known}/{total}走。"+ "・".join(messages or ["照合できるクラスなし"]))
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
     return shown
