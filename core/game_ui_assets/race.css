@@ -236,3 +236,9 @@ body{color:var(--ink)}th{background:#e7edf5;color:#233952}td,tbody tr:nth-child(
 .race-explorer .detail-past-review-item a{color:#285579;text-decoration:underline}
 .race-explorer #lineup-workspace .explorer-table .run-review-flag{display:block;color:#855d2e;font-weight:600;font-size:10px}
 .race-explorer #lineup-workspace .explorer-table .run-blank{display:block;min-height:1px}
+
+.race-explorer .detail-class-history-scroll{overflow-x:auto}
+.race-explorer .detail-class-history table{width:100%;border-collapse:collapse;font-size:12px}
+.race-explorer .detail-class-history th{background:#eadbc5;color:#34495b;text-align:left}
+.race-explorer .detail-class-history :is(th,td){padding:5px 8px;border:1px solid #dedfdc;white-space:nowrap}
+.race-explorer .detail-class-history tbody tr:nth-child(even){background:#faf6ee}

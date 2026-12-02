@@ -313,6 +313,20 @@ def project(horse, source=None, race_info=None):
                     and _finish(run.get("finish")) in (1,2,3)):
                 earlier.append({k: _present(run.get(k)) for k in ("date","finish","class_raw","venue","surface","distance")})
     earlier.sort(key=lambda r: r["date"], reverse=True)
+    # Display the five most recent dated actual starts available in this
+    # horse's original snapshot. Keep the existing near-three scoring intact.
+    class_history = {}
+    if current_day:
+        for run in list(runs)+list(profile.get("extended_history") or []):
+            if not isinstance(run, Mapping):
+                continue
+            when = day(run.get("date"))
+            if when is None or when >= current_day or not _started(run):
+                continue
+            if when in class_history:
+                continue
+            class_history[when] = dict(run, date=when.isoformat())
+    class_history = [class_history[d] for d in sorted(class_history, reverse=True)[:5]]
     changes, feature_changes = [], []
     dated = [r for r in runs if day(r.get("date")) and _started(r)]
     latest = max(dated, key=lambda r: day(r["date"])) if dated else {}
@@ -357,6 +371,7 @@ def project(horse, source=None, race_info=None):
                 weight_delta=weight_delta, weight_label=weight_label, weight_delta_label=weight_delta_label,
                 training=grade, runs=runs, condition_records=records,
                 earlier_same_condition_top3=earlier[:9],
+                saved_class_history=class_history,
                 saved_paired_weights=saved_paired_weights,
                 features=list(dict.fromkeys(features))[:3], changes=list(dict.fromkeys(changes)),
                 stable_comment_raw=comment, stable_comment_source=comment_source,

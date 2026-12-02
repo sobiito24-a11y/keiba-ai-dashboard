@@ -154,12 +154,14 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     # Review keeps every original column but moves pure ability directly
     # beside the horse name so three columns can be pinned on phones.
     expected_headers = list(original_headers)
+    i = expected_headers.index('適性実績（近3走）')
+    expected_headers[i:i+1] = ['同競馬場実績','同距離実績','同競馬場・同距離実績']
     assert "純能力指数" in original_headers
     ability_label = "純能力指数"
     expected_headers.remove(ability_label)
     expected_headers.insert(expected_headers.index("馬名・性齢") + 1, ability_label)
     assert review_headers[:len(expected_headers)] == expected_headers
-    assert len(review_headers[:len(expected_headers)]) == len(original_headers)
+    assert len(review_headers[:len(expected_headers)]) == len(original_headers) + 2
     assert review_headers[len(expected_headers):] == [
         "実着順", "最終単勝", "最終人気", "実4角", "単勝払戻", "複勝払戻"
     ]
