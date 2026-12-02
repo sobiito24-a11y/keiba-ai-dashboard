@@ -149,7 +149,7 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     content = review_html(view, clean)
     soup = BeautifulSoup(content, "html.parser")
     main = BeautifulSoup(lineup_html(view), "html.parser")
-    original_headers = [h.text.strip() for h in main.select("table.explorer-table thead th")]
+    original_headers = [h.select_one(".column-label").get_text(" ", strip=True) for h in main.select("table.explorer-table thead th")]
     review_headers = [h.text.strip() for h in soup.select(".postrace-review-scroll thead th")]
     # Review keeps every original column but moves pure ability directly
     # beside the horse name so three columns can be pinned on phones.
