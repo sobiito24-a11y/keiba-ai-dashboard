@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-4" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-5" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -720,3 +720,29 @@ def test_compact_record_counts_and_latest_finish_preserve_source_and_missing():
     soup = BeautifulSoup(_lineup_cell({}, cells, "class_attention"), "html.parser")
     assert soup.strong.text == "3着" and soup.small.text == "3勝"
     assert "着順未取得" in _lineup_cell({}, {"class_attention": "3勝"}, "class_attention")
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_next_to_indices(mode):
+    _, _, info, view = field(mode, 4)
+    before = deepcopy(view)
+    lineup = BeautifulSoup(document(view, info["race_id"]), "html.parser").select_one("#lineup-workspace")
+    keys = [x["data-column"] for x in lineup.select("thead th")]
+    assert "jockey_change" not in keys
+    assert lineup.select_one('#filter-column option[value="jockey_change"]')
+    assert lineup.select(".jockey-evidence .jockey-transition")
+    assert keys[keys.index("distance"):keys.index("distance")+5] == [
+        "distance", "course", "record_venue", "record_distance", "record_venue_distance"]
+    assert lineup.select_one("th.col-distance.column-section-start")
+    assert lineup.select_one("th.col-run_old.column-section-start")
+    assert view == before
+
+
+def test_compact_scope_and_interval_keep_data():
+    from core.race_explorer_ui import _lineup_cell
+    cells = {"nar_body_weight": None, "nar_body_weight_min": 472, "nar_body_weight_max": 472,
+             "nar_body_weight_paired_scope": "近3走・保存実績", "nar_body_weight_paired_count": 1}
+    html = BeautifulSoup(_lineup_cell({"mode":"nar"}, cells, "nar_body_weight"), "html.parser")
+    assert html.select_one(".nar-bodyweight-paired").text == "連対時 472〜472"
+    assert html.select_one(".weight-provenance").text == "近3走・1走"
+    assert html.select_one(".weight-provenance")["title"] == "近3走・保存実績"
+    assert BeautifulSoup(_lineup_cell({"mode":"nar"}, {"rest_days":13,"rest_label":"13日ぶり"}, "rest_days"), "html.parser").get_text(strip=True) == "13日ぶり"
