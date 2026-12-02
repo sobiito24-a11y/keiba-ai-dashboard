@@ -35,7 +35,7 @@ def render(result, view, *, headers=None, timeout=20):
              and all(re.fullmatch(r"[1-9]\d*", no) and normalize_name(name)
                      for no, name in names.items()))
     # Cache only within the current browser session and exact field identity.
-    key = ("class_history_oneclick_v1", mode, rid, str(date),
+    key = ("class_history_oneclick_v2", mode, rid, str(date),
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
@@ -45,26 +45,37 @@ def render(result, view, *, headers=None, timeout=20):
                  use_container_width=True):
         host = "nar.netkeiba.com" if mode == "nar" else "race.netkeiba.com"
         url = f"https://{host}/race/newspaper.html?race_id={rid}"
+        fresh, messages = {}, []
         try:
             response = requests.get(url, headers=headers, timeout=timeout)
             response.raise_for_status()
             if response.apparent_encoding:
                 response.encoding = response.apparent_encoding
             fresh, messages = newspaper_class_history(response.text, rid, names, date)
-            if fresh:
-                # Preserve previously verified horses on a partial refresh.
-                histories = {**histories, **fresh}
-                st.session_state[cache_key] = histories
-                shown = _overlay(view, histories, date)
-                known, total = _counts(shown, mode)
-                if known > before or (total and known == total):
-                    st.success(f"クラス確認済み：{known}/{total}走（新聞照合 {len(fresh)}/{len(names)}頭）")
-                else:
-                    st.warning(f"新聞照合 {len(fresh)}/{len(names)}頭。クラス確認済み {known}/{total}走。追加確認できたクラスはありません。")
-            else:
-                st.warning("クラスを補完できませんでした：" + "・".join(messages or ["新聞の過去走を確認できません"]))
         except requests.RequestException:
-            st.warning("競馬新聞に接続できませんでした。保存済みのクラスは維持しています。")
+            messages = ["netkeiba：接続できません"]
+        if fresh:
+            histories = {**histories, **fresh}
+        shown = _overlay(view, histories, date) if histories else view
+        known, total = _counts(shown, mode)
+        official = {}
+        # If the newspaper cannot resolve all horses, try the official
+        # horse histories under the same button, using exact field identity.
+        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names)):
+            from .nar_class_history_official import fetch_histories
+            from .game_ui_frames import merge_class_history
+            official, audit = fetch_histories(rid, names, date, headers=headers, timeout=timeout)
+            messages.extend(audit)
+            for no, runs in official.items():
+                histories[no] = merge_class_history(histories.get(no, []), runs, date)
+            shown = _overlay(view, histories, date) if histories else view
+            known, total = _counts(shown, mode)
+        if histories:
+            st.session_state[cache_key] = histories
+        if known > before or (total and known == total):
+            st.success(f"クラス確認済み：{known}/{total}走（新聞 {len(fresh)}頭・NAR公式 {len(official)}頭）")
+        else:
+            st.warning(f"追加補完なし：{known}/{total}走。"+ "・".join(messages or ["照合できるクラスなし"]))
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
     return shown

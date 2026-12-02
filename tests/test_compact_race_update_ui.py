@@ -167,3 +167,32 @@ def test_class_history_compact_button_updates_all_matching_horses(monkeypatch):
     changed = deepcopy(view)
     changed[0]["name"] = "別馬"
     assert ui.render(result, changed) == changed
+
+
+def test_nar_official_class_fallback_uses_exact_name_and_past_date(monkeypatch):
+    from core import race_class_history_ui as ui
+    from core import nar_class_history_official as official
+    from datetime import date
+    card = '<h2>大井競馬場 2026年12月2日（水）</h2><p>12R</p><table><tr><td>7</td><td>10</td><td><a href="/KeibaWebSP/DataRoom/S_RaceHorseInfo?k_lineageLoginCode=30083405886">ライペニング<br>牡5</a></td></tr></table>'
+    assert official.horse_links(card, {"10":"ライペニング"}, date(2026,12,2),"大井",12) == {"10":"30083405886"}
+    assert not official.horse_links(card, {"10":"別馬"}, date(2026,12,2),"大井",12)
+    html = '<h4>ライペニング</h4><table><tr><th>年月日</th><th>競馬場</th><th>R</th><th>競走名</th><th>格組</th><th>距離</th><th>着順</th></tr>'
+    html += '<tr><td>2026/12/02</td><td>大井</td><td>12</td><td>当日</td><td>B3五</td><td>1200</td><td>1</td></tr>'
+    html += '<tr><td>2026/11/20</td><td>大井</td><td>10</td><td>黄葉特別</td><td>Ｃ１四五六</td><td>1200</td><td>1</td></tr></table>'
+    runs = official.parse_history(html, "ライペニング", date(2026,12,2))
+    assert len(runs) == 1 and runs[0]["official_class_label"] == "C1四五六"
+    assert not official.parse_history(html, "別馬", date(2026,12,2))
+    st = OnlyButtons(active="過去走クラスを更新")
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    result = SimpleNamespace(race_mode="nar", race_info={"race_id":"202644120212","race_date":"2026-12-02"})
+    saved = dict(date="2026-11-20", venue="大井", distance="1200m", surface="ダ", finish="1着", time_index=60)
+    view = [dict(no="10",name="ライペニング",mode="nar",score=100,explorer_facts=dict(runs=[dict(saved,label="前走")],saved_class_history=[saved]))]
+    before = deepcopy(view)
+    monkeypatch.setattr(ui.requests,"get",lambda *a,**kw: SimpleNamespace(text="",apparent_encoding=None,raise_for_status=lambda:None))
+    monkeypatch.setattr(ui,"newspaper_class_history",lambda *a: ({},["照合済みの過去走なし"]))
+    monkeypatch.setattr(official,"fetch_histories",lambda *a,**kw: ({"10":runs},[]))
+    shown = ui.render(result,view)
+    for run in (shown[0]["explorer_facts"]["runs"][0],shown[0]["explorer_facts"]["saved_class_history"][0]):
+        assert ui._past_class(run,"nar") == "C1四五六"
+        assert run["time_index"] == 60
+    assert view == before and st.notices[-1][0] == "success"

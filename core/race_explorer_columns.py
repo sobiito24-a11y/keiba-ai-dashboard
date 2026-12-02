@@ -45,6 +45,8 @@ def _past_class(run, mode=None):
     race_name = _text(run.get("race_name"))
     venue = _text(run.get("venue"))
     if mode == "nar":
+        if (run.get("official_class_source") == "nar_official_horse_history" or run.get("source") == "nar_official_horse_history") and _text(run.get("official_class_label")):
+            return _text(run.get("official_class_label"))
         from .nar_past_class_display import official_class
         label, _ = official_class(run)
         if label:

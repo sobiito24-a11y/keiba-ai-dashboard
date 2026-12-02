@@ -172,6 +172,9 @@ def _fill_class_fields(saved, extra):
     if not _same_start(saved, extra):
         return out
     # Keep scores, dates, conditions and finishes exactly as saved.
+    if extra.get("official_class_label") and (extra.get("source") == "nar_official_horse_history" or extra.get("official_class_source") == "nar_official_horse_history"):
+        out["official_class_label"] = extra["official_class_label"]
+        out["official_class_source"] = "nar_official_horse_history"
     for key in ("race_id", "class_raw", "class_grade_raw", "race_name"):
         if not _known(out.get(key)) and _known(extra.get(key)):
             out[key] = extra[key]
