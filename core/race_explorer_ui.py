@@ -77,6 +77,16 @@ def _cell(horse, cells, key):
                 +history_line+
                 '<small class="run-condition">'+value(cells.get(key+'_condition'))+'</small>'
                 '<small>'+value(cells.get(key+'_date'))+'</small>'+note_html)
+    if key == 'jockey':
+        rate, n = cells.get('jockey_place_rate'), cells.get('jockey_sample_size')
+        stats = ('複勝率 '+value(rate)+'%（'+value(n)+'走）'
+                 if rate is not None and n else ('複勝率未取得（0走）' if n == 0 else '複勝率・走数未取得'))
+        previous, current = cells.get('previous_jockey'), item
+        change = cells.get('jockey_change') or ''
+        if previous and current and previous != current:
+            change = previous+' → '+current
+        return ('<span class="comparison-snippet" title="'+plain(cells.get('jockey_stat_condition') or '対象条件未取得')+'"><strong>'+value(item)+'</strong>'
+                '<small>'+stats+'</small><small>'+value(change)+'</small></span>')
     if key == 'odds':
         # Visible win/place is combined; the hidden place field remains sortable.
         withdrawn = cells.get('withdrawn') is True
@@ -117,7 +127,7 @@ def _cell(horse, cells, key):
                    if item is not None else '<span class="missing-cell">未取得</span>')
         return ('<span class="nar-bodyweight-inline">'
                 '<strong>' + current + '</strong>'
-                '<small class="nar-bodyweight-paired">' + plain(paired) + '</small></span>')
+                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small></span>')
     if key == 'rest_days':
         # Keep the saved interval text/day count. This extra small annotation
         # is visual guidance only, never a new score or a forecast probability.
@@ -180,11 +190,11 @@ def _options(schema, first=None):
 
 def comparison_widths():
     """One width map shared by the normal and mirrored post-race table."""
-    widths = dict(user=42, frame=36, no=44, name=190, jockey=85, odds=104, place_odds=98, score=120, nar_hybrid_score=108, frozen_review=128, class_attention=178, ai_memo=218, career_course=142,
+    widths = dict(user=42, frame=36, no=44, name=190, jockey=160, odds=104, place_odds=98, score=120, nar_hybrid_score=108, frozen_review=128, class_attention=178, ai_memo=218, career_course=142,
                   research_sabcd=108, rank=70, popularity=70, nar_body_weight=104, jra_body_weight=104, style=102, corner=82, training=60,
                   run_old=134, run_middle=134, run_latest=134, jockey_change=160,
                   record_venue=190, record_distance=190, record_venue_distance=190, materials=220)
-    mobile_widths = dict(user=28, frame=22, no=30, name=100, research_sabcd=66, jockey=68, odds=94, place_odds=83, nar_body_weight=91, jra_body_weight=91,
+    mobile_widths = dict(user=28, frame=22, no=30, name=100, research_sabcd=66, jockey=132, odds=94, place_odds=83, nar_body_weight=91, jra_body_weight=91,
                          score=100, reference_score=110, nar_hybrid_score=93, frozen_review=104, class_attention=148, ai_memo=184, career_course=112, popularity=56, style=94,
                          corner=77, training=48, run_old=108, run_middle=108,
                          run_latest=108, jockey_change=128, record_venue=156,
@@ -216,8 +226,6 @@ def lineup_html(view):
             key = spec['key']
             cls = 'col-'+key+(' col-number' if key == 'no' else '')
             # Color the entire read-only grade cell, not the horse/ability row.
-            if key == 'research_sabcd' and row.get(key) in ('S', 'A', 'B', 'C', 'D'):
-                cls += ' research-tier-'+row[key]
             tooltip = str(('今回馬体重：' + str(row.get(key)) + 'kg｜前走比：'
                              + str(row.get(key+'_change') if row.get(key+'_change') is not None else row.get(key+'_change_label') or '-')
                              + '｜連対時：' + (str(row.get(key+'_min')) + '〜' + str(row.get(key+'_max')) + 'kg'
@@ -245,7 +253,7 @@ def lineup_html(view):
     nar_help = ('<p class="help">研究用の「今回評価」は横一覧から非表示にしました。'
                 '馬名の詳細で根拠を確認できます。印・正式順位・純能力は変更しません。</p>'
                 if view and view[0].get("mode") == "nar" else '')
-    return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭予想・比較一覧</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
+    return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +nar_help+sabcd_help+retro_note+
             '<p class="help">プラス・注意材料は馬名を選択すると表示される馬別詳細で確認できます。レースピックアップにも表示しています。</p>'
