@@ -109,13 +109,13 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
-  const layoutRevision = '2026.12.02-2';
+  const layoutRevision = '2026.12.02-12';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
     view: ['all','fit','recent','position'].includes(saved.view) ? saved.view : 'all',
-    sort: preserveSort ? saved.sort : (specs.has('ability') ? 'ability' : 'no'),
-    direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : (specs.has('ability') ? 'desc' : 'asc'),
+    sort: preserveSort ? saved.sort : (specs.has('research_sabcd') ? 'research_sabcd' : 'no'),
+    direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
     selectedOnly: saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},
