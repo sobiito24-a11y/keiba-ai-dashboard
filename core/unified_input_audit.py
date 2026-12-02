@@ -25,8 +25,8 @@ def unified_input_audit_html(view):
     total=sum(r["indexed"] for r in rows)
     known=sum(r["classified"] for r in rows)
     body=['<details class="detail-input-quality" data-experimental="unified-input-audit" id="unified-input-audit">',
-          '<summary>統合AI Trial V1：入力監査（未接続）</summary>',
-          '<p><strong>統合AI点は未表示です。</strong> 固定済み研究モデルと同じクラス別基準分布を再現できていません。未接続を欠損値に置き換えて計算しません。</p>',
+          '<summary>クラス別指数の入力監査（旧クラスモデルは未接続）</summary>',
+          '<p><strong>旧クラス補正モデルの点数は表示しません。</strong> 上段の新統合AI（クラス補正なし）とは別の旧研究です。旧研究と同じクラス別基準分布を再現できていません。未接続を欠損値に置き換えて計算しません。</p>',
           '<p>現行AI点・順位・SABCDは変更しません。以下は保存された過去走のクラスと指数の確認状況で、学習時の4特徴量の算出結果ではありません。</p>',
           f'<p>今回の全{len(rows)}頭：日付と指数がある過去走 {total}件／クラス解析済み {known}件。</p>',
           '<p>過去学習明細4,742頭：クラス差3,036頭、組差165頭、クラス別基準指数1,006頭。組一致の参照がある14頭の参照件数は各1〜2件。学習時の参照母集団・集計コードは未復元。</p>',
