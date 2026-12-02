@@ -200,7 +200,7 @@ def columns(view, *, review=False):
     # One visible research grade: the weight/class shadow model.
     # The old 8-feature grade is retained only as hidden audit data.
     result.insert(at + 1, _spec("research_sabcd", "SABCD", "grade", options=["S", "A", "B", "C", "D"]))
-    result.append(_spec("independent_ai_sabcd_score", "独立AI点（研究）", "number"))
+    result.append(_spec("independent_ai_points", "独立AI点（研究）", "number"))
     result.append(_spec("unified_trial_points", "新統合AI点（試験）", "number"))
     result.append(_spec("unified_trial_rank", "新統合AI順位（試験）", "rank", table_hidden=True))
     result.append(_spec("research_sabcd_old", "旧研究SABCD", "text", table_hidden=True))
@@ -268,7 +268,7 @@ def columns(view, *, review=False):
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta", "jockey_change",
         "record_venue", "record_distance", "record_venue_distance",
-        "class_attention", "ai_memo", "research_sabcd", "independent_ai_sabcd_score", "unified_trial_points",
+        "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
     )
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}
@@ -372,6 +372,7 @@ def records(view, *, detail=False):
         rank = _integer(t.get("rank"))
         no = _integer(h.get("no"))
         if (t.get("version") != "unified-no-class-trial-20261202-v1"
+                or t.get("status") != "research_only_uncalibrated"
                 or p is None or not 0 <= p <= 1 or rank is None or no is None or no in trial_rows):
             trial_rows = {}
             break
@@ -505,6 +506,7 @@ def records(view, *, detail=False):
             unified_sabcd_rank=_integer(unified.get("rank")),
             independent_ai_rank=ai_rank,
             independent_ai_sabcd_score=ai_score,
+            independent_ai_points=ai_score * 100 if ai_score is not None else None,
             unified_trial_points=(trial_rows[_integer(horse.get("no"))][0] * 100
                                   if _integer(horse.get("no")) in trial_rows else None),
             unified_trial_rank=(trial_rows[_integer(horse.get("no"))][1]
