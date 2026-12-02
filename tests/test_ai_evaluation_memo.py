@@ -44,7 +44,8 @@ def test_last_visible_column_and_record_use_same_evidence_for_both_modes():
         specs = columns([horse])
         visible = [col["key"] for col in specs if not col.get("table_hidden")]
         assert visible.index("class_attention") + 1 == visible.index("ai_memo")
-        assert visible[-3:] == ["research_sabcd", "independent_ai_points", "unified_trial_points"]
+        assert visible[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
+        assert visible.index("research_sabcd") + 1 == visible.index("ability")
         assert next(col["label"] for col in specs if col["key"] == "ai_memo") == "AI評価メモ"
         before = deepcopy(horse)
         data = records([horse])["8"]

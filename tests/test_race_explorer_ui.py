@@ -237,7 +237,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     headers=[s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     assert "ability" in headers
     assert headers[headers.index("name")+1] == "odds"
-    assert headers.index("research_sabcd") > headers.index("jockey")
+    assert headers.index("research_sabcd") + 1 == headers.index("ability")
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
@@ -372,7 +372,7 @@ def test_paper_running_style_four_boxes_and_saved_positions(mode):
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     heads = [cell.get("data-column") for cell in doc.select("#lineup-workspace th")]
     assert "ability" in heads
-    assert heads.index("research_sabcd") > heads.index("style")
+    assert heads.index("research_sabcd") + 1 == heads.index("ability")
     assert "star" not in heads and "away" not in heads
     assert "place_odds" not in heads and "corner" not in heads
     for no, idx, position in ((1, 0, "序盤2 / 4角4"),
@@ -434,8 +434,8 @@ def test_nar_bodyweight_is_two_lines_right_next_to_odds_after_update():
     html = lineup_html(view)
     parsed = BeautifulSoup(html, "html.parser")
     names = [x.text for x in parsed.select('th .column-label')]
-    assert names[names.index('オッズ単複') + 1] == '人気'
-    assert names[names.index('人気') + 1] == '馬体重'
+    assert '人気' not in names
+    assert names[names.index('オッズ単複') + 1] == '馬体重'
     weights = parsed.select('td.col-nar_body_weight')
     assert len(weights) == 3
     assert weights[0].select_one("strong").text == "423(-4)"
