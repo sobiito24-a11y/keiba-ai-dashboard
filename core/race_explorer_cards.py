@@ -396,6 +396,47 @@ def _four_ability_detail_html(horse,cells,facts):
             +'走。クラス別能力はクラス表記の一致のみ。基準指数・相手関係補正は未実装です。</p></section>')
 
 
+def four_rank_reason_html(trial, old_grade=None):
+    if not trial:
+        return ""
+    from .four_ability_trial import AXES, LABELS
+    score=trial.get("score")
+    grade=trial.get("grade") or "未算出"
+    status="（暫定）" if trial["status"]=="provisional" else ""
+    descriptions=dict(base="現行純能力", condition="同場同馬場同距離の中央値（2走以上）",
+        **{"class":"同会場同馬場・同クラス表記の平均（2走以上）"},
+        stability="近3走の中央値 − 標準偏差×0.5（2走以上）")
+    parts=['<section class="four-rank-explanation" tabindex="-1"><h4>4能力試験ランクの根拠</h4>',
+           '<p><strong>'+plain(grade+status)+'</strong> ／ 取得 '+str(trial["coverage"])+'/4項目'
+           + (' ／ 相対点 '+f'{score:.1f}' if score is not None else '')+'</p>',
+           '<p class="detail-note">現行SABCD：'+value(old_grade)+'。新ランクは試験用の相対評価であり、確率・正式採点ではありません。</p>',
+           '<div class="four-ability-grid">']
+    known_axes = [key for key in AXES if trial["axes"][key]["percentile"] is not None]
+    if score is not None:
+        ordered=sorted(known_axes,key=lambda k:trial["axes"][k]["percentile"],reverse=True)
+        strongest=LABELS[ordered[0]]
+        weakest=LABELS[ordered[-1]]
+        lower={"S":80,"A":65,"B":45,"C":25,"D":0}[grade]
+        upper={"S":100,"A":80,"B":65,"C":45,"D":25}[grade]
+        parts.insert(3,'<p class="four-rank-summary">'+plain(
+            grade+status+'：相対点 '+f'{score:.1f}'+'。'+str(lower)+'〜'+str(upper)
+            +'の判定帯。比較できた項目では'+strongest+'が最も高く、'+weakest+'が最も低い。'
+            +(' 未確認1項目は中立補完。' if trial["coverage"]==3 else ''))+'</p>')
+    else:
+        parts.insert(3,'<p class="four-rank-summary">比較できる項目が3つ未満のためランク未算出。能力が低いという意味ではありません。</p>')
+    for key in AXES:
+        row=trial["axes"][key]
+        pct=row["percentile"]
+        known=pct is not None
+        rows=[("使用指標",descriptions[key]),("実測・算出値",f'{row["raw"]:.1f}' if row["raw"] is not None else "未取得・不足"),
+              ("比較対象",f'{row["peers"]}頭'),("相対水準",f'{pct:.1f}/100' if known else "比較不能"),
+              ("配点",f'{row["contribution"]:.1f}/25' if known else "中立補完12.5（実績ではない）")]
+        parts.append('<section class="four-ability-panel four-'+key+'"><h5>'+LABELS[key]+'</h5>'
+                     +_definition_list(rows,"four-ability-values")+'</section>')
+    parts.append('</div><p class="detail-note">4項目各25点、出走馬内の相対位置を等配分。各項目の比較対象3頭以上。3項目は暫定、2項目以下は未算出。S≥80、A≥65、B≥45、C≥25、その他D。閾値・係数は未検証。クラス基準補正は未実装。</p></section>')
+    return ''.join(parts)
+
+
 def four_ability_overview_html(view,cells):
     """One compact read-only research panel alongside the normal lineup."""
     from .race_explorer_ui import rank_default_order
@@ -591,7 +632,7 @@ def _index_trend_html(cells):
     return ''.join(out)+'</div><p class="detail-note">中央線は0。負の指数は左、正の指数は右。条件差は補正していません。</p></div>'
 
 
-def detail_html(horse):
+def detail_html(horse, four_trial=None):
     """Render the one shared detail body for pickup and all-runner navigation."""
     from .race_explorer_second_look import second_look_html, input_quality_html
     from .race_explorer_trial_audit import horse_html as trial_horse_html, independent_reason_html
@@ -772,6 +813,7 @@ def detail_html(horse):
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
         _observation_html(cells, facts) +
+        four_rank_reason_html(four_trial,cells.get('research_sabcd')) +
         _four_ability_detail_html(horse,cells,facts) +
         _condition_review_html(cells, facts, horse) +
         _past_run_review_html(horse, cells, facts) +

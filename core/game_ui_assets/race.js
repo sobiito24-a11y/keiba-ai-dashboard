@@ -51,6 +51,12 @@ function selectHorse(no,restoring=false){
 function select(index){const h=data.horses[index];if(h)selectHorse(h.no);}
 buttons.forEach(btn=>btn.addEventListener('click',()=>selectHorse(btn.dataset.select)));
 document.querySelectorAll('[data-horse-open]').forEach(btn=>btn.addEventListener('click',()=>selectHorse(btn.dataset.horseOpen)));
+document.querySelectorAll('[data-four-rank-open]').forEach(btn=>btn.addEventListener('click',()=>{
+ const no=btn.dataset.fourRankOpen;
+ if(selectedHorse!==no||!document.querySelector('.lineup-detail')) selectHorse(no);
+ const panel=document.querySelector('.lineup-detail .four-rank-explanation');
+ if(panel){panel.focus({preventScroll:true});panel.scrollIntoView({block:'nearest'});}
+}));
 document.querySelectorAll('[data-row]').forEach(row=>row.addEventListener('click',e=>{if(!e.target.closest('button,input,label,a,summary'))selectHorse(row.dataset.horse);}));
 if(!comparison){
 document.querySelectorAll('[data-user-check]').forEach(input=>input.addEventListener('change',()=>{

@@ -37,6 +37,13 @@
       || compareValues(no(a), no(b), 'number', 'asc');
   }
 
+  function compareFourTrial(a, b, trials, direction = 'asc') {
+    const av = trials[String(a.no)] || {}, bv = trials[String(b.no)] || {};
+    return compareValues(tierOrder(av.grade), tierOrder(bv.grade), 'number', direction)
+      || compareValues(av.score, bv.score, 'number', 'desc')
+      || compareValues(Number(a.no), Number(b.no), 'number', 'asc');
+  }
+
   function cleanFilter(raw, spec) {
     if (!raw || typeof raw !== 'object' || !spec) return null;
     const result = {presence: ['known', 'missing'].includes(raw.presence) ? raw.presence : 'all'};
@@ -86,7 +93,7 @@
 
   // The pure comparison/filter rules can also be checked without a browser.
   if (typeof module !== 'undefined' && module.exports)
-    module.exports = {compareValues, compareHorses, cleanFilter, matchesFilter, missing, headerInset};
+    module.exports = {compareValues, compareHorses, compareFourTrial, cleanFilter, matchesFilter, missing, headerInset};
   if (typeof document === 'undefined') return;
   const data = JSON.parse(document.getElementById('race-data').textContent);
   if (data.experience !== 'race-comparison' || !Array.isArray(data.columns)) return;
@@ -109,8 +116,8 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
-  const layoutRevision = '2026.12.02-14';
-  const preserveSort = [layoutRevision, '2026.12.02-12'].includes(saved.layoutRevision) && specs.has(saved.sort);
+  const layoutRevision = '2026.12.02-15';
+  const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
     view: saved.layoutRevision === layoutRevision && ['four','all','fit','recent','position'].includes(saved.view) ? saved.view : 'four',
@@ -126,6 +133,7 @@
   if (saved.filters && typeof saved.filters === 'object') {
     for (const [key, filter] of Object.entries(saved.filters)) {
       if (!specs.has(key)) continue;
+      if (key === 'research_sabcd' && saved.layoutRevision !== layoutRevision) continue;
       try {
         const clean = cleanFilter(filter, specs.get(key));
         if (clean) state.filters[key] = clean;
@@ -253,6 +261,8 @@
     } catch (error) { /* Keep all controls working when browser storage is unavailable. */ }
   }
   function fieldValue(horse, key) {
+    if (key === 'research_sabcd' && state.view === 'four')
+      return (data.four_trials?.[String(horse.no)] || {}).grade ?? null;
     return key === 'user' ? selection.has(String(horse.no)) : (horse.values || {})[key];
   }
   function passes(horse, key, filter) {
@@ -296,7 +306,8 @@
       // All normal columns retain their previous behavior. Only research
       // SABCD gets the saved pure-ability rank as its secondary sort key.
       if (state.sort === 'research_sabcd')
-        return compareHorses(ah, bh, state.sort, spec.type, state.direction);
+        return state.view === 'four' ? compareFourTrial(ah, bh, data.four_trials || {}, state.direction)
+          : compareHorses(ah, bh, state.sort, spec.type, state.direction);
       return compareValues(fieldValue(ah, state.sort), fieldValue(bh, state.sort),
                            spec.type, state.direction)
         || compareValues(fieldValue(ah, 'no'), fieldValue(bh, 'no'), 'number', 'asc');
@@ -329,6 +340,10 @@
       option.hidden = true;
       sortMenu.appendChild(option);
     }
+    const rankOption = sortMenu.querySelector('option[value="research_sabcd"]');
+    if (rankOption) rankOption.textContent = state.view === 'four' ? '4能力ランク順（試験）' : 'SABCD順';
+    const filterRank = byId('filter-column').querySelector('option[value="research_sabcd"]');
+    if (filterRank) filterRank.textContent = state.view === 'four' ? '4能力ランク（試験）' : 'SABCD';
     sortMenu.value = state.sort;
     byId('lineup-direction').value = state.direction;
     document.querySelectorAll('th[data-column]').forEach(header => {
@@ -392,11 +407,17 @@
     input.checked = state.view === input.value;
     input.addEventListener('change', () => {
       if (!input.checked) return;
+      const changedRankModel = (state.view === 'four') !== (input.value === 'four');
       state.view = input.value;
+      if (changedRankModel) {
+        delete state.filters.research_sabcd;
+        state.sort = 'research_sabcd';
+        state.direction = 'asc';
+        renderEditor();
+      }
       tableScroll.scrollLeft = 0;
       state.scrollLeft = 0;
-      persist();
-      resize();
+      refresh();
     });
   }
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));

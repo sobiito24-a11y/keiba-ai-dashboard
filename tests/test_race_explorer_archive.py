@@ -32,8 +32,8 @@ def _assert_comparison(view):
     from core.race_explorer_columns import records
     cells = records(view)
     def expected_order(no):
-        from core.race_explorer_ui import rank_default_order
-        return rank_default_order(cells[str(no)])
+        from core.race_explorer_ui import four_trial_order
+        return four_trial_order(no,data["four_trials"])
     assert [row["data-horse"] for row in rows] == sorted(
         (str(horse["no"]) for horse in view), key=expected_order)
     checks = dom.select("input[data-user-check]")
@@ -59,7 +59,19 @@ def _assert_comparison(view):
     assert sum(not view[index]["formal_member"] for index in select_indices(view)) <= 1
     assert all(not any(mark in card.text for mark in "◎○▲✔✓△") for card in pickup)
 
-    assert data["cards"] == [detail_html(horse) for horse in view]
+    from core.race_condition_index_display import restore_display_indices
+    from core.race_explorer_ui import _four_trial_data
+    display_view = restore_display_indices(view)
+    _, trials = _four_trial_data(display_view, records(display_view))
+    assert data["cards"] == [detail_html(horse, four_trial=trials.get(str(horse["no"])))
+                              for horse in display_view]
+    # Apart from the new research explanation, preserve the exact old card.
+    for horse, card in zip(view, data["cards"]):
+        parsed = BeautifulSoup(card, "html.parser")
+        explanation = parsed.select_one(".four-rank-explanation")
+        if explanation:
+            explanation.decompose()
+        assert parsed == BeautifulSoup(detail_html(horse), "html.parser")
     cards_by_no = dict(zip((horse["no"] for horse in view), data["cards"]))
     assert {horse["no"] for horse in data["horses"]} == set(cards_by_no)
     for horse in view:
