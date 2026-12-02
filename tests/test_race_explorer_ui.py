@@ -662,7 +662,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-12" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-13" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -769,3 +769,14 @@ def test_rank_default_order_groups_then_pure_rank_and_missing_last():
             dict(no=6,research_sabcd="A",ability_rank=None),
             dict(no=7,research_sabcd="S",ability_rank=9)]
     assert [r["no"] for r in sorted(rows,key=rank_default_order)] == [7,4,2,6,3,1,5]
+
+def test_four_ability_overview_keeps_lineup_and_current_grades():
+    rows,records_,info,view=field("nar",9)
+    before=deepcopy(view)
+    soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
+    panel=soup.select_one(".four-ability-overview")
+    assert panel and not panel.has_attr("open")
+    assert len(panel.select(".four-ability-overview-row"))==9
+    assert len(panel.select(".four-ability-panel"))==36
+    assert len(soup.select("#lineup-workspace tr[data-horse]"))==9
+    assert view==before

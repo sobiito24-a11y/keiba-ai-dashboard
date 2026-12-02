@@ -256,3 +256,41 @@ def test_condition_review_preserves_zero_and_negative_indices_and_excludes_futur
     assert x["class_n"] == 2 and x["class_top3"] == 2
     assert _condition_review({},facts,{})["all_n"]==0
     assert (h,facts)==before
+
+def test_four_ability_facts_dated_sample_sizes_and_negative_values():
+    from core.race_explorer_cards import four_ability_facts, _four_ability_detail_html
+    h=dict(mode="nar",race_context=dict(race_date="2026-12-02",race_name="C3二"))
+    def run(date,index,dist=1400,klass="C3二",finish=2):
+        return dict(date=date,venue="園田",surface="ダ",distance=dist,
+                    class_raw=klass,finish=finish,time_index=index)
+    runs=[run("2026-11-25",-50,1800,"C3一"),run("2026-11-10",60),run("2026-11-01",65)]
+    facts=dict(current_condition=dict(venue="園田",surface="ダ",distance=1400),
+        runs=runs,saved_class_history=runs+[run("2026-10-15",0),run("2026-10-01",None),run("2026-12-02",999)])
+    cells=dict(ability=0,ability_rank=9,research_sabcd="D")
+    before=deepcopy((h,cells,facts))
+    x=four_ability_facts(h,cells,facts)
+    assert x["base"]==0 and x["grade"]=="D"
+    assert x["recent"]["mean"]==25 and x["recent"]["median"]==60
+    assert x["same"]["n"]==3 and x["same"]["starts"]==4
+    assert x["same"]["median"]==60 and x["same"]["maximum"]==65
+    assert x["same_class"]["n"]==3 and x["same_condition_class"]["n"]==3
+    assert x["class_baseline"] is None and x["history"]["starts"]==5
+    assert (h,cells,facts)==before
+    soup=BeautifulSoup(_four_ability_detail_html(h,cells,facts),"html.parser")
+    assert len(soup.select(".four-ability-panel"))==4
+    assert "未算出" in soup.text
+    missing=four_ability_facts({}, {}, facts)
+    assert missing["history"]["n"]==0 and missing["recent"]["mean"] is None
+
+
+def test_four_ability_single_run_is_not_stability_and_cancelled_not_counted():
+    from core.race_explorer_cards import four_ability_facts
+    h=dict(mode="jra",race_context=dict(race_date="2026-12-02",race_name="1勝クラス"))
+    facts=dict(current_condition=dict(venue="東京",surface="ダ",distance=1600),
+        runs=[dict(date="2026-11-01",venue="東京",surface="ダ",distance=1600,
+                   finish=1,time_index=0,class_raw="1勝クラス"),
+              dict(date="2026-11-10",venue="東京",surface="ダ",distance=1600,
+                   finish="取消",time_index=99,class_raw="1勝クラス")])
+    x=four_ability_facts(h,{},facts)
+    assert x["same"]["n"]==1 and x["same"]["mean"]==0
+    assert x["recent"]["sd"] is None

@@ -265,6 +265,154 @@ def _class_history_html(horse, facts):
     return ''.join(parts)+'</tbody></table></div><p class="detail-note">保存範囲：'+str(len(runs))+'走／最大5走。保存または照合済みの履歴のみ。4・5走前がない場合は、競馬新聞HTMLの補完欄を確認してください。</p></section>'
 
 
+def four_ability_facts(horse, cells, facts=None):
+    """Separate descriptive axes. No fitted score, ranking or recommendations."""
+    from math import isfinite
+    from statistics import mean, median, pstdev
+    from .candidate_profile import day
+    from .condition_fit import _distance_int, _venue_key, _turn_key
+    from .recent_condition_facts import surface
+    from .race_explorer_columns import _past_class, _past_finish
+    facts = _facts(horse) if facts is None else facts
+    current = _mapping(facts.get("current_condition"))
+    context = _mapping(horse.get("race_context"))
+    profile = _mapping(horse.get("profile"))
+    target = day(context.get("race_date") or context.get("date") or context.get("開催日"))
+
+    def venue(v):
+        return _venue_key(v) if v and str(v).strip() not in ("未取得","不明","—","-","nan") else ""
+
+    def cond(r):
+        return venue(r.get("venue")), surface(r.get("surface")), _distance_int(r.get("distance"))
+
+    v, s, d = cond(current)
+    turn = _turn_key(context.get("turn") or context.get("direction") or current.get("turn"))
+    def stats(seq):
+        values = []
+        for r in seq:
+            x = r.get("time_index")
+            if isinstance(x, bool):
+                continue
+            try:
+                n = float(x)
+                if isfinite(n):
+                    values.append(n)
+            except (ValueError, TypeError, OverflowError):
+                pass
+        return dict(n=len(values), starts=len(seq), mean=mean(values) if values else None,
+                    median=median(values) if values else None,
+                    maximum=max(values) if values else None,
+                    minimum=min(values) if values else None,
+                    sd=pstdev(values) if len(values)>=2 else None)
+
+    # Prefer original dated observations. Supplemental history does not
+    # overwrite any existing value. Future/current races and cancellations
+    # are excluded; missing indices never turn into zero.
+    def dated(seq):
+        by_date = {}
+        for r in seq:
+            if not isinstance(r,Mapping):
+                continue
+            when = day(r.get("date"))
+            finish = _past_finish(r.get("finish"))
+            if target and when and when < target and finish and re.fullmatch(r"[1-9]\d*着",finish):
+                by_date.setdefault(when,r)
+        return [by_date[k] for k in sorted(by_date,reverse=True)]
+
+    recent = dated(_items(facts.get("runs")))[:3]
+    history = dated(recent + list(_items(facts.get("saved_class_history"))))[:5]
+    same_distance = [r for r in history if s and d and cond(r)[1:] == (s,d)]
+    def same_course(r):
+        if not v or cond(r)[0] != v:
+            return False
+        previous_turn = _turn_key(r.get("turn"))
+        return not (turn in ("左","右","直") and previous_turn in ("左","右","直") and turn != previous_turn)
+    same = [r for r in same_distance if same_course(r)]
+
+    def cls(r):
+        label = _past_class(r,horse.get("mode"))
+        # Do not allow a misclassified local A/B/C label in central racing,
+        # or an unspecified '重賞' to imply an identical class.
+        if horse.get("mode") == "jra":
+            return label if label and re.fullmatch(r"(?:[123]勝(?:クラス)?|新馬|未勝利|OP|オープン|L|G[123])",label) else None
+        return label if label and re.fullmatch(r"(?:[ABC](?:[1-9][0-9]?(?:[一二三四五六七八九十百\d組\s\-ー－]*)?|級)?|[23]歳[一二三四五六七八九十百\d組\s\-ー－新馬未勝利]+)",label) else None
+    current_class = cls(dict(venue=v,date=target.isoformat() if target else None,
+        race_id=context.get("race_id"),race_name=context.get("race_name") or context.get("レース名"),
+        class_raw=profile.get("current_class") or context.get("raw_class_text") or context.get("race_data2"),
+        class_grade_raw=context.get("race_grade"),surface=s))
+    class_runs = [r for r in history if current_class and v and s
+                  and cond(r)[:2] == (v,s) and cls(r)==current_class]
+    joint = [r for r in same if any(r is p for p in class_runs)]
+    return dict(base=cells.get("ability"),base_rank=cells.get("ability_rank"),
+                grade=cells.get("research_sabcd"),distance_index=cells.get("distance"),
+                course_index=cells.get("course"),current_class=current_class,
+                prior_class=cls(recent[0]) if recent else None,
+                recent=stats(recent),history=stats(history),
+                same_distance=stats(same_distance),same=stats(same),
+                same_class=stats(class_runs),same_condition_class=stats(joint),
+                class_top3=sum(_past_finish(r.get("finish")) in ("1着","2着","3着") for r in class_runs),
+                class_baseline=None)
+
+
+def _four_stat(stats, key):
+    v=stats.get(key)
+    return f"{v:.1f}（{stats['n']}走）" if v is not None else "未取得"
+
+
+def _four_groups(x, compact=False):
+    base = value(x["base"]) if x["base"] is not None else "未取得"
+    if x["base_rank"] is not None:
+        base += f"（{x['base_rank']}位）"
+    same=x["same"]; recent=x["recent"]; cl=x["same_class"]
+    def spread(z):
+        return f"{z['minimum']:.1f} ～ {z['maximum']:.1f}" if z["n"] else "未取得"
+    groups=[
+        ("base","基礎能力",[("現行純能力",base)]),
+        ("condition","条件別能力",[("同場・同馬場・同距離 平均",_four_stat(same,"mean")),
+            ("中央値",_four_stat(same,"median")),("最高",_four_stat(same,"maximum")),
+            ("同馬場・同距離 平均",_four_stat(x["same_distance"],"mean"))]),
+        ("class","クラス別能力",[("今回クラス・組",x["current_class"] or "未確認"),
+            ("同会場・同馬場・同クラス 平均",_four_stat(cl,"mean")),
+            ("同条件かつ同クラス 平均",_four_stat(x["same_condition_class"],"mean")),
+            ("クラス基準との差","未算出")]),
+        ("stability","能力の安定性",[("近3走平均",_four_stat(recent,"mean")),
+            ("中央値",_four_stat(recent,"median")),("指数範囲",spread(recent)),
+            ("標準偏差",_four_stat(recent,"sd"))])]
+    if compact:
+        return [(key,title, [rows[i] for i in indices])
+                for (key,title,rows),indices in zip(groups,((0,),(0,1),(0,1),(0,2,3)))]
+    return groups
+
+
+def _four_ability_detail_html(horse,cells,facts):
+    x=four_ability_facts(horse,cells,facts)
+    return ('<section class="four-ability-detail"><h4>4つの能力比較（研究）</h4>'
+            '<p class="detail-note">保存済みの開催日前履歴から独立した実績を表示。条件・クラスは最大5走、安定性は近3走。新評価点ではありません。1走のみの指数は参考値です。</p>'
+            '<div class="four-ability-grid">'
+            + ''.join('<section class="four-ability-panel four-'+key+'"><h5>'+plain(title)+'</h5>'
+                      +_definition_list(rows,"four-ability-values")+'</section>'
+                      for key,title,rows in _four_groups(x))
+            +'</div><p class="detail-note">保存実出走 '+str(x["history"]["starts"])+'走・指数あり '+str(x["history"]["n"])
+            +'走。クラス別能力はクラス表記の一致のみ。基準指数・相手関係補正は未実装です。</p></section>')
+
+
+def four_ability_overview_html(view,cells):
+    """One compact read-only research panel alongside the normal lineup."""
+    from .race_explorer_ui import rank_default_order
+    ordered=sorted(view,key=lambda h:rank_default_order(cells[str(h.get("no",""))]))
+    out=['<details class="four-ability-overview"><summary>4能力を全頭比較（研究）</summary>'
+         '<p class="detail-note">現行SABCD順・同ランク内は純能力順。馬ごとの指数は独立した観測値で、新しい総合点や選出は行いません。条件・クラス最大5走、安定性近3走。クラス基準補正は未算出。</p>']
+    for h in ordered:
+        row=cells[str(h.get("no",""))]
+        x=four_ability_facts(h,row)
+        out.append('<article class="four-ability-overview-row"><div class="four-ability-horse"><b>'
+                   +plain(h.get("no"))+' '+plain(h.get("name"))+'</b><small>SABCD '+value(x["grade"])+'</small></div>'
+                   +''.join('<section class="four-ability-panel four-'+key+'"><h5>'+plain(title)+'</h5>'
+                            +_definition_list(rows,"four-ability-values")+'</section>'
+                            for key,title,rows in _four_groups(x,compact=True))+'</article>')
+    return ''.join(out)+'</details>'
+
+
 def _condition_review(cells, facts, horse):
     """Five factual comparison axes; no new rank, score, or outcome inference."""
     from math import isfinite
@@ -624,6 +772,7 @@ def detail_html(horse):
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
         _observation_html(cells, facts) +
+        _four_ability_detail_html(horse,cells,facts) +
         _condition_review_html(cells, facts, horse) +
         _past_run_review_html(horse, cells, facts) +
         _class_history_html(horse, facts) +
