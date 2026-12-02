@@ -995,3 +995,14 @@
  .race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table{width:max(100%,calc(1040px - var(--hidden-phone)));min-width:calc(1040px - var(--hidden-phone))}
  .race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table :is(.col-distance,.col-course,.col-average){width:150px;min-width:150px;max-width:150px}
 }
+
+.race-explorer #lineup-workspace .four-trial-rank{display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .four-trial-rank{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 4px;
+ width:100%;margin:3px 0 0;padding:3px 5px;border:1px solid #aabbd0;background:#eaf1f8;color:#27435c;
+ border-radius:5px;white-space:normal;text-align:left;cursor:pointer
+}
+.race-explorer #lineup-workspace .four-trial-rank b{font-size:14px}
+.race-explorer #lineup-workspace .four-trial-rank small{font-size:10px}
+.race-explorer .four-rank-explanation{margin:10px 0;max-width:100%;min-width:0;padding:8px;border:1px solid #aabbd0;border-radius:7px;background:#fff}
+.race-explorer .four-rank-explanation:focus{outline:2px solid #567c9a}
