@@ -662,10 +662,10 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-15" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-16" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["four", "all", "fit", "recent", "position"]
-    assert [r["value"] for r in radios if r.has_attr("checked")] == ["four"]
+    assert [r["value"] for r in radios] == ["compact", "all", "fit", "recent", "position"]
+    assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
     for key in ("no", "name", "odds", "popularity", "ability", "research_sabcd",
                 "independent_ai_points", "unified_trial_points"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
@@ -775,12 +775,10 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     before=deepcopy(view)
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
     lineup=soup.select_one("#lineup-workspace")
-    assert lineup.select_one("#lineup-view-four").has_attr("checked")
-    assert lineup.select_one("#lineup-view-all")
+    assert lineup.select_one("#lineup-view-compact")
+    assert lineup.select_one("#lineup-view-all").has_attr("checked")
     assert len(lineup.select("tr[data-horse]"))==9
-    assert len(lineup.select(".four-slot-cell"))==27
-    assert len(lineup.select(".four-original-cell"))==27
-    assert len(lineup.select("th .four-slot-heading"))==4
+    assert not lineup.select(".four-slot-cell,.four-original-cell,.four-slot-heading")
     assert len(lineup.select("input[data-user-check]"))==9
     assert len(lineup.select("button[data-horse-open]"))==9
     assert view==before
@@ -791,15 +789,14 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
     payload=json.loads(soup.select_one("#race-data").string)
     buttons=soup.select("#lineup-workspace [data-four-rank-open]")
-    assert len(buttons)==9
-    assert "four_trials" in payload
-    assert soup.select_one("#lineup-view-four").has_attr("checked")
-    assert all(b.find_parent("td",class_="col-name") for b in buttons)
-    from core.race_explorer_ui import four_trial_order
+    assert not buttons and "four_trials" not in payload
+    assert not soup.select_one("#lineup-view-four")
+    assert soup.select_one("#lineup-view-all").has_attr("checked")
+    from core.race_explorer_ui import rank_default_order
+    by_no={str(h["no"]):h["values"] for h in payload["horses"]}
     assert [r["data-horse"] for r in soup.select("#lineup-workspace tr[data-horse]")] == sorted(
-        (str(h["no"]) for h in view),key=lambda n:four_trial_order(n,payload["four_trials"]))
-    for row,card in zip(payload["horses"],payload["cards"]):
-        assert "four-rank-explanation" in card
-        assert "現行SABCD" in card
-        assert "確率・正式採点ではありません" in card
+        by_no,key=lambda n:rank_default_order(by_no[n]))
+    for card in payload["cards"]:
+        assert "four-rank-explanation" not in card
+        assert "four-ability-detail" in card
     assert view==before
