@@ -901,3 +901,9 @@
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.col-research_sabcd .research-sabcd{font-weight:700}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .missing-cell{color:#6a7783;font-weight:400}
 .race-explorer #lineup-workspace .explorer-table thead th.column-section-start{border-left:2px solid #b6c3cf}
+
+/* Hover and explicit manual selection override all column bands. */
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td[data-view-group],
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td[data-view-group],
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td[data-view-group]{background:#e5eef8!important}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .comparison-metric[data-value=""] .metric-value{font-size:10px;font-weight:400;color:#6c7884}
