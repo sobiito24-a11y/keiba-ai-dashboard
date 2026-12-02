@@ -42,19 +42,19 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     specs=columns(view)
     keys=[item["key"] for item in specs]
     assert len(keys)==len(set(keys))
-    assert next(s for s in specs if s["key"] == "popularity")["table_hidden"] is True
+    assert not next(s for s in specs if s["key"] == "popularity").get("table_hidden")
     assert next(s for s in specs if s["key"] == "independent_ai_rank")["label"] == "独立AI順"
     visible = [spec["key"] for spec in specs if not spec.get("table_hidden")]
     assert visible == [
-        "user", "frame", "no", "name", "research_sabcd", "jockey", "odds",
+        "user", "frame", "no", "name", "odds", "popularity",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
-        "style",
+        "ability", "jockey", "style",
         *(['training'] if mode == 'jra' else []),
         "distance", "course",
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta", "jockey_change",
         "record_venue", "record_distance", "record_venue_distance",
-        "class_attention", "ai_memo",
+        "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
     ]
     if mode == "nar":
         assert "nar_hybrid_score" in keys and "nar_hybrid_rank" in keys
@@ -239,11 +239,9 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     visible=[item["key"] for item in specs if not item.get("table_hidden")]
     assert hidden not in visible
     assert "class_attention" in visible
-    assert visible.index("class_attention") == len(visible)-2
-    assert visible[-1] == "ai_memo"
-    assert "ability" not in visible
-    assert visible.index("research_sabcd") == visible.index("name")+1
-    assert visible.index("style") > visible.index("research_sabcd")
+    assert visible[-5:] == ["class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points"]
+    assert "ability" in visible
+    assert visible.index("research_sabcd") > visible.index("style")
     if mode=="nar":
         assert "nar_hybrid_rank" not in visible
     else:
@@ -451,3 +449,52 @@ def test_official_class_in_history_is_display_only():
     assert row["run_latest_class_source"].startswith("https://www.keiba.go.jp/")
     assert row["run_latest_finish"] == "1着"
     assert h == before
+
+def test_factual_jockey_and_historical_paired_weight_do_not_invent_missing_rates():
+    h = horse()
+    h["explorer_facts"].update(previous_jockey="前走騎手",
+        saved_paired_weights=dict(low=480, high=490, count=2, known_paired=2, scope="近3走・保存実績"))
+    h["candidate_evidence"] = dict(audit=dict(jockey=dict(
+        current_jockey_name="今回騎手", current_jockey_place_rate=31.2,
+        current_jockey_sample_size=25, jockey_stat_condition="東京ダ1600")))
+    before = deepcopy(h)
+    row = records([h])["7"]
+    assert (row["jockey_place_rate"], row["jockey_sample_size"], row["previous_jockey"]) == (31.2, 25, "前走騎手")
+    assert row["jra_body_weight"] is None
+    assert (row["jra_body_weight_min"], row["jra_body_weight_max"], row["jra_body_weight_paired_count"]) == (480, 490, 2)
+    assert row["jra_body_weight_paired_scope"] == "近3走・保存実績"
+    assert h == before
+    h["candidate_evidence"]["audit"]["jockey"]["current_jockey_sample_size"] = 0
+    assert records([h])["7"]["jockey_place_rate"] is None
+    h["candidate_evidence"]["audit"]["jockey"].update(current_jockey_name="別人", current_jockey_sample_size=25)
+    assert records([h])["7"]["jockey_place_rate"] is None
+
+
+def test_factual_condition_counts_exclude_unknown_and_withdrawn():
+    from core.race_explorer_facts import _records
+    current = dict(venue="東京", surface="ダ", distance=1600)
+    runs = [dict(date="2026-11-01", venue="東京", surface="ダート", distance="1600m", finish=1),
+            dict(date="2026-10-10", venue="東京", surface="ダート", distance="1600m", finish=3),
+            dict(date="2026-09-10", venue="東京", surface="ダート", distance="1600m", finish="取消")]
+    rec = next(x for x in _records(current, runs) if x["key"] == "venue_distance")
+    assert rec["counts"] == [1,0,1,0]
+    assert rec["starts"] == 2 and "1-0-1-0" in rec["counts_text"]
+
+
+def test_factual_class_prefers_explicit_group_not_sponsor_title():
+    from core.nar_past_class_display import display_class
+    assert display_class(dict(venue="名古屋", class_raw="C1", race_name="C15組"))[0] == "C15組"
+    assert display_class(dict(venue="盛岡", class_raw="C2", race_name="C2九組"))[0] == "C2九組"
+    assert display_class(dict(venue="大井", class_raw="未取得", race_name="スポンサー名"))[0] is None
+
+
+def test_trial_score_requires_complete_verified_version_and_field_total():
+    view = [horse(str(n)) for n in range(1,5)]
+    for n, h in enumerate(view, 1):
+        h["unified_no_class_trial"] = dict(version="unified-no-class-trial-20261202-v1",
+            score=(.9,.8,.7,.6)[n-1], rank=n, status="research_only_uncalibrated")
+    before = deepcopy(view)
+    assert records(view)["1"]["unified_trial_points"] == 90
+    assert view == before
+    view[0]["unified_no_class_trial"]["version"] = "other"
+    assert all(x["unified_trial_points"] is None for x in records(view).values())
