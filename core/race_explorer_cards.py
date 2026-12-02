@@ -265,6 +265,99 @@ def _class_history_html(horse, facts):
     return ''.join(parts)+'</tbody></table></div><p class="detail-note">保存範囲：'+str(len(runs))+'走／最大5走。保存または照合済みの履歴のみ。4・5走前がない場合は、競馬新聞HTMLの補完欄を確認してください。</p></section>'
 
 
+def _condition_review(cells, facts, horse):
+    """Five factual comparison axes; no new rank, score, or outcome inference."""
+    from math import isfinite
+    from .candidate_profile import day
+    from .condition_fit import _distance_int, _venue_key
+    from .recent_condition_facts import surface
+    from .race_explorer_columns import _past_class, _past_finish
+    current = _mapping(facts.get("current_condition"))
+    context = _mapping(horse.get("race_context"))
+    target = day(context.get("race_date") or context.get("date") or context.get("開催日"))
+    venue = _venue_key(current.get("venue"))
+    ground = surface(current.get("surface"))
+    dist = _distance_int(current.get("distance"))
+    def finite(v):
+        if isinstance(v,bool):
+            return None
+        try:
+            x=float(v)
+            return x if isfinite(x) else None
+        except (TypeError,ValueError):
+            return None
+    def condition(r):
+        return (_venue_key(r.get("venue")),surface(r.get("surface")),_distance_int(r.get("distance")))
+    def dated_starts(seq):
+        by_date={}
+        for r in seq:
+            if not isinstance(r,Mapping):
+                continue
+            when=day(r.get("date"))
+            finish=_past_finish(r.get("finish"))
+            if target and when and when < target and finish and re.fullmatch(r"[1-9]\d*着",finish):
+                by_date.setdefault(when,r)
+        return [by_date[d] for d in sorted(by_date,reverse=True)]
+    recent=dated_starts(_items(facts.get("runs")))
+    history=dated_starts(list(recent)+list(_items(facts.get("saved_class_history"))))[:5]
+    def index_mean(runs):
+        vals=[x for r in runs if (x:=finite(r.get("time_index"))) is not None]
+        return (sum(vals)/len(vals) if vals else None,len(vals))
+    same_distance=[r for r in recent if ground and dist and condition(r)[1:]==(ground,dist)]
+    same_course=[r for r in same_distance if venue and condition(r)[0]==venue]
+    all_avg,all_n=index_mean(recent)
+    dist_avg,dist_n=index_mean(same_distance)
+    course_avg,course_n=index_mean(same_course)
+    previous=recent[0] if recent else {}
+    prev_dist=condition(previous)[2]
+    profile=_mapping(horse.get("profile"))
+    current_class=_past_class(dict(venue=venue,date=target.isoformat() if target else None,
+        race_id=context.get("race_id"),class_raw=profile.get("current_class") or context.get("raw_class_text"),
+        race_name=context.get("race_name") or context.get("レース名"),
+        class_grade_raw=context.get("race_grade")),horse.get("mode"))
+    def class_label(r):
+        return _past_class(r,horse.get("mode"))
+    # Compare the explicit label literally within the same venue/surface.
+    # Never infer that numbered groups are interchangeable or ordinal.
+    class_matches=[r for r in history if venue and ground and current_class and condition(r)[:2]==(venue,ground)
+                   and class_label(r)==current_class]
+    class_top3=sum(_past_finish(r.get("finish")) in ("1着","2着","3着") for r in class_matches)
+    prior_positions=[(r.get("label") or r.get("date"),r.get("passing_order")) for r in recent
+                     if re.fullmatch(r"\d+(?:\s*[-→,・ ]\s*\d+)+",str(r.get("passing_order") or ""))]
+    return dict(all_avg=all_avg,all_n=all_n,dist_avg=dist_avg,dist_n=dist_n,course_avg=course_avg,course_n=course_n,
+                current_dist=dist,previous_dist=prev_dist,current_class=current_class,
+                previous_class=class_label(previous),class_n=len(class_matches),class_top3=class_top3,
+                class_shift=profile.get("class_shift"),previous_finish=_past_finish(previous.get("finish")),
+                positions=prior_positions,pace=profile.get("pace"),corner=cells.get("corner"))
+
+
+def _condition_review_html(cells, facts, horse):
+    x=_condition_review(cells,facts,horse)
+    def avg(key):
+        n=x[key+"_n"]; v=x[key+"_avg"]
+        return f"{v:.1f}（{n}走）" if v is not None else "未取得・該当なし"
+    def index(key):
+        v,r=cells.get(key),cells.get(key+"_rank")
+        return f"{value(v)}（{r}位）" if v is not None and r is not None else "未取得"
+    groups=[
+        ("① 適性を個別に確認",[("距離指数",index("distance")),("コース指数",index("course"))]),
+        ("② 今回条件での近走指数",[("近3走平均",avg("all")),("同馬場同距離平均",avg("dist")),
+            ("同場同馬場同距離平均",avg("course")),("距離の変化",
+             f"{x['previous_dist']}m → {x['current_dist']}m" if x["previous_dist"] and x["current_dist"] else "未取得")]),
+        ("③ クラス・組の照合",[("前走 → 今回",f"{value(x['previous_class'])} → {value(x['current_class'])}"),
+            ("既存のクラス比較",x["class_shift"] or "比較不能"),
+            ("同じ表記・会場・馬場の確認実績",f"{x['class_n']}走中{x['class_top3']}回3着以内" if x["class_n"] else "該当なし・未確認")]),
+        ("④ 前走着順",[("前走",x["previous_finish"] or "未取得")]),
+        ("⑤ 位置取り・ペースの確認",[("4角想定",value(x["corner"])),("提供元ペース",x["pace"] or "未取得"),
+            ("過去の実通過順"," / ".join(f"{k}：{v}" for k,v in x["positions"]) or "未取得"),
+            ("想定の信頼性","未検証（想定と実績は別）")])
+    ]
+    return ('<details class="detail-condition-review"><summary>5項目の比較研究（採点とは独立）</summary>'
+            '<p class="detail-note">開催日前の保存実出走のみ。条件別平均は近3走、クラス照合は最大5走。少数例や欠損を自動評価しません。</p>'
+            + ''.join('<section><h5>'+plain(title)+'</h5>'+_definition_list(rows,"detail-basic")+'</section>' for title,rows in groups)
+            +'</details>')
+
+
 def _factual_observations(cells, facts):
     """Stored observations only; no model contributions or new scoring."""
     strengths, cautions, context = [], [], []
@@ -531,6 +624,7 @@ def detail_html(horse):
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
         _observation_html(cells, facts) +
+        _condition_review_html(cells, facts, horse) +
         _past_run_review_html(horse, cells, facts) +
         _class_history_html(horse, facts) +
         '<section class="detail-basic-section"><h4>基本情報・当日データ</h4>' +
