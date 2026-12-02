@@ -55,7 +55,7 @@
     if (spec.type === 'text' || spec.text_key) {
       if (typeof raw.text === 'string' && raw.text.trim()) result.text = raw.text.trim();
     }
-    if (spec.type === 'grade' && ['A', 'B', 'C', 'D'].includes(raw.choice)) result.choice = raw.choice;
+    if (spec.type === 'grade' && (spec.options || ['A', 'B', 'C', 'D']).includes(raw.choice)) result.choice = raw.choice;
     if (spec.type === 'boolean' && ['selected', 'unselected'].includes(raw.choice)) result.choice = raw.choice;
     return Object.keys(result).length > 1 || result.presence !== 'all' ? result : null;
   }
@@ -110,8 +110,8 @@
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
   const state = {
-    sort: specs.has(saved.sort) ? saved.sort : 'no',
-    direction: saved.direction === 'desc' ? 'desc' : 'asc',
+    sort: specs.has(saved.sort) ? saved.sort : (specs.has('ability') ? 'ability' : 'no'),
+    direction: specs.has(saved.sort) ? (saved.direction === 'desc' ? 'desc' : 'asc') : (specs.has('ability') ? 'desc' : 'asc'),
     selectedOnly: saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},
@@ -344,7 +344,7 @@
     persist();
     resize();
   }
-  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum'].includes(key) ? 'desc' : 'asc';
+  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'unified_trial_points', 'independent_ai_sabcd_score', 'jockey_place_rate'].includes(key) ? 'desc' : 'asc';
   function sortBy(key, toggle = false) {
     if (!specs.has(key)) return;
     state.direction = toggle && state.sort === key ? state.direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);
@@ -364,13 +364,20 @@
     byId('filter-text').value = filter.text || '';
     const choice = byId('filter-choice');
     choice.replaceChildren();
-    const options = [['', '指定なし'], ...(spec.type === 'grade' ? ['A', 'B', 'C', 'D'].map(grade => [grade, grade])
+    const options = [['', '指定なし'], ...(spec.type === 'grade' ? (spec.options || ['A', 'B', 'C', 'D']).map(grade => [grade, grade])
       : [['selected', 'チェック済み'], ['unselected', '未チェック']])];
     for (const [value, label] of options) {
       const option = document.createElement('option'); option.value = value; option.textContent = label; choice.appendChild(option);
     }
     choice.value = filter.choice || '';
     if (byId('column-filter-error')) byId('column-filter-error').textContent = '';
+  }
+  for (const [id, key, initial] of [['lineup-grade-visible','gradeVisible',true],['lineup-independent-visible','independentVisible',false],['lineup-trial-visible','trialVisible',false]]) {
+    const input = byId(id);
+    if (!input) continue;
+    state[key] = typeof saved[key] === 'boolean' ? saved[key] : initial;
+    input.checked = state[key];
+    input.addEventListener('change', () => {state[key] = input.checked; persist(); resize();});
   }
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
