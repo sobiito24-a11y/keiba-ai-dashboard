@@ -247,3 +247,24 @@ body{color:var(--ink)}th{background:#e7edf5;color:#233952}td,tbody tr:nth-child(
 .race-explorer .detail-condition-review>summary{cursor:pointer;color:#294b64;font-weight:650;font-size:13px}
 .race-explorer .detail-condition-review section{border-top:1px solid #dce4e9;padding:5px 0}
 .race-explorer .detail-condition-review h5{margin:4px 0;font-size:12px;color:#344c60}
+
+/* Four independent factual axes. No wide inherited table layout. */
+.race-explorer .four-ability-detail{margin:10px 0;max-width:100%;min-width:0}
+.race-explorer .four-ability-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.race-explorer .four-ability-panel{min-width:0;padding:8px;border-radius:6px;box-sizing:border-box;color:#294256}
+.race-explorer .four-base{background:#e3ebf5}
+.race-explorer .four-condition{background:#e1eee6}
+.race-explorer .four-class{background:#f2e9d8}
+.race-explorer .four-stability{background:#ece5f1}
+.race-explorer .four-ability-panel h5{font-size:12px;margin:0 0 5px;font-weight:700;color:#294256}
+.race-explorer .four-ability-values{margin:0;display:grid;gap:3px}
+.race-explorer .four-ability-values>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px}
+.race-explorer .four-ability-values dt{font-size:10px;overflow-wrap:anywhere}
+.race-explorer .four-ability-values dd{margin:0;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.race-explorer .four-ability-overview{margin:8px 0;padding:8px;border:1px solid #d9e0e7;border-radius:7px;min-width:0}
+.race-explorer .four-ability-overview>summary{cursor:pointer;font-weight:650;color:#294256}
+.race-explorer .four-ability-overview-row{display:grid;grid-template-columns:minmax(85px,1fr) repeat(4,minmax(0,1.4fr));gap:5px;margin:5px 0;align-items:stretch}
+.race-explorer .four-ability-horse{display:flex;flex-direction:column;justify-content:center;font-size:12px;overflow-wrap:anywhere;min-width:0}
+.race-explorer .four-ability-horse small{font-size:10px;color:#567086}
+@media(max-width:900px){.race-explorer .four-ability-overview-row{grid-template-columns:repeat(2,minmax(0,1fr))}.race-explorer .four-ability-horse{grid-column:1/-1}}
+@media(max-width:380px){.race-explorer .four-ability-grid,.race-explorer .four-ability-overview-row{grid-template-columns:minmax(0,1fr)}}
