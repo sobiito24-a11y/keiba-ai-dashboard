@@ -5,7 +5,7 @@ import re
 from .prediction_table_ui import number
 from .final_candidate_selection import formal_score
 from .race_explorer_common import comparison_index_html, number_badge, plain, value
-from .race_explorer_cards import detail_html, pickup_html, run_review_flags, four_ability_overview_html
+from .race_explorer_cards import detail_html, pickup_html, run_review_flags, four_ability_facts, _four_groups, _definition_list
 from .race_explorer_columns import columns, records
 from .race_explorer_visuals import ability_html, development_html, ai_score_html
 from .unified_input_audit import unified_input_audit_html
@@ -217,7 +217,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-13"
+COMPARISON_UI_RELEASE = "2026.12.02-14"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -343,6 +343,13 @@ def rank_default_order(row):
     return (tier, rank is None, rank or 0, no is None, no or 0)
 
 
+# The research view uses the same rows and controls as the original comparison.
+# These slots have alternate read-only content; original filter values remain
+# untouched and the alternate headers do not advertise the old column sorts.
+_FOUR_SLOTS = {"distance": ("condition", "条件別能力"),
+               "course": ("class", "クラス別能力"),
+               "average": ("stability", "能力の安定性")}
+
 def lineup_html(view):
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
@@ -368,12 +375,16 @@ def lineup_html(view):
         if key == "record_venue_distance":
             headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="fit" style="'+cell_width(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="同場同距離実績で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="同場同距離実績で絞り込む" title="同場同距離で絞り込む。他の2条件は列で絞り込むから指定"></button></th>')
             continue
-        headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
+        alternate = ('<span class="four-slot-heading">'+plain(_FOUR_SLOTS[key][1])+'</span>'
+                     if key in _FOUR_SLOTS else
+                     '<span class="four-slot-heading">基礎能力</span>' if key == "ability" else '')
+        headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none">'+alternate+'<button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
     for horse in sorted(view, key=lambda h: rank_default_order(cells[str(h.get('no', ''))])):
         no = str(horse.get('no', ''))
         row = cells[no]
         content = []
+        axes = {key: values for key, _, values in _four_groups(four_ability_facts(horse,row))}
         for spec in shown_schema:
             key = spec['key']
             cls = 'col-'+key+(' col-number' if key == 'no' else '')+(' column-section-start' if key in _SECTION_STARTS else '')
@@ -387,7 +398,13 @@ def lineup_html(view):
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
-            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">' +(_stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key))+'</td>')
+            body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
+            if key in _FOUR_SLOTS:
+                axis, title = _FOUR_SLOTS[key]
+                body = ('<div class="four-original-cell">'+body+'</div>'
+                        +'<div class="four-slot-cell four-'+axis+'">'
+                        +_definition_list(axes[axis],"four-ability-values")+'</div>')
+            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+body+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
@@ -413,7 +430,8 @@ def lineup_html(view):
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-four" value="four" checked><span>4能力比較</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all"><span>全項目</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>脚質・位置</span></label></fieldset>'
@@ -429,6 +447,7 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
+            '<p class="four-view-note">4能力は独立した保存実績です。条件・クラスは最大5走、安定性は近3走。クラス基準差は未算出。絞り込みは従来の元データに適用されます。馬名から詳細を確認できます。</p>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認</p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
@@ -467,7 +486,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
             +_accordion('race-pickup', 'レースピックアップ', '既存候補の状態・特徴を必要なときに確認できます。', pickup_html(view))
             +_accordion('race-development', 'レース展開予想', '保存されたペース・脚質・4角想定を確認できます。', development_html(view, context).replace('レース展開予測', 'レース展開予想'))
-            +_accordion('race-ability', 'AI評価の見える化', '点数の差と4つの能力実績を個別に確認できます。', four_ability_overview_html(view,cells)+unified_no_class_trial_html(view)+'<details class="detail-input-quality"><summary>現行独立AI点（参考）</summary>'+ai_score_html(view, cells)+'</details>'+unified_input_audit_html(view)+'<details class="detail-input-quality"><summary>純能力の見える化（参考）</summary>'+ability_html(view)+'</details>'+'<details class="detail-input-quality" data-experimental="race-audit-panel"><summary>試験表示：展開注意・能力拮抗度</summary>'+trial_race_html(view, context)+'</details>')
+            +_accordion('race-ability', 'AI評価の見える化', '点数の差を共通尺度で確認できます。4能力は全頭比較から確認できます。', unified_no_class_trial_html(view)+'<details class="detail-input-quality"><summary>現行独立AI点（参考）</summary>'+ai_score_html(view, cells)+'</details>'+unified_input_audit_html(view)+'<details class="detail-input-quality"><summary>純能力の見える化（参考）</summary>'+ability_html(view)+'</details>'+'<details class="detail-input-quality" data-experimental="race-audit-panel"><summary>試験表示：展開注意・能力拮抗度</summary>'+trial_race_html(view, context)+'</details>')
             +odds_status(view)+lineup_html(view)+board_html(view, race_info=context, race_key=race_key)
             +(review_html(view, postrace) if postrace else '')
             +'<details class="detail-analysis" id="detail-analysis" data-persist-panel><summary>詳細分析・研究機能 <span>独立指標10項目</span></summary>'+comparison_html(view, view[0].get('mode', 'jra') if view else 'jra')+'</details>'
