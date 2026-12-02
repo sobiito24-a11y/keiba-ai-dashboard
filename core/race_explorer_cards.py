@@ -256,7 +256,7 @@ def _class_history_html(horse, facts):
              '<p class="detail-note">発走前の保存履歴から確認できた実出走のみ。組区分は元の表記を維持し、クラスの上下関係は推測しません。</p>']
     if not runs:
         return ''.join(parts)+'<p>追加履歴未取得</p></section>'
-    parts.append('<div class="detail-class-history-scroll"><table><thead><tr><th>開催日</th><th>条件</th><th>クラス・組</th><th>着順</th><th>指数</th></tr></thead><tbody>')
+    parts.append('<div class="detail-class-history-scroll"><table class="detail-class-history-table" aria-label="クラス別の過去実績"><colgroup><col class="history-date"><col class="history-condition"><col class="history-class"><col class="history-finish"><col class="history-index"></colgroup><thead><tr><th scope="col">開催日</th><th scope="col">条件</th><th scope="col">クラス・組</th><th scope="col">着順</th><th scope="col">指数</th></tr></thead><tbody>')
     for run in runs:
         if not isinstance(run, Mapping):
             continue

@@ -227,3 +227,16 @@ def test_class_history_display_keeps_explicit_dates_and_zero_index():
     assert "2026-09-17" in soup.text and "2着" in soup.text
     assert soup.select_one("tbody tr td:last-child").text == "0"
     assert facts == before
+
+def test_class_history_compact_columns_have_all_five_fields():
+    from core.race_explorer_cards import _class_history_html
+    facts = {"saved_class_history":[dict(date="2026-11-19",venue="大井",
+        surface="ダ",distance="1200m",class_raw="2歳五 六",finish="2着",time_index=0)]}
+    before = deepcopy(facts)
+    soup = BeautifulSoup(_class_history_html({"mode":"nar"},facts),"html.parser")
+    table = soup.select_one(".detail-class-history-table")
+    assert table and len(table.select("colgroup col")) == 5
+    assert [h.text for h in table.select("thead th")] == ["開催日","条件","クラス・組","着順","指数"]
+    assert len(table.select("tbody tr td")) == 5
+    assert table.select_one("tbody td:last-child").text == "0"
+    assert facts == before
