@@ -156,7 +156,10 @@ def columns(view, *, review=False):
         _spec("user", "自分の✓", "boolean"),
         _spec("frame", "枠番", "number"), _spec("no", "馬番", "number"),
         _spec("name", "馬名・性齢", "text"), _spec("age", "性齢", "text", table_hidden=True),
-        _spec("jockey", "騎手", "text"), _spec("odds", "オッズ単複", "number"),
+        _spec("jockey", "騎手・複勝率", "text"),
+        _spec("jockey_place_rate", "騎手複勝率", "number", table_hidden=True),
+        _spec("jockey_sample_size", "騎手対象走数", "number", table_hidden=True),
+        _spec("odds", "オッズ単複", "number"),
         _spec("place_odds", "複勝", "number"),
         _spec("popularity", "人気", "rank", table_hidden=True),
         # Formal pre-race rank, not research SABCD and not pure ability.
@@ -254,16 +257,15 @@ def columns(view, *, review=False):
     # The separate place-odds field stays filterable while the table presents
     # win/place in a single column.
     visible_keys = (
-        "user", "frame", "no", "name", "research_sabcd",
-        *(("ability",) if review else ()), "jockey", "odds",
+        "user", "frame", "no", "name", "odds", "popularity",
         ("jra_body_weight" if jra else "nar_body_weight"),
-        "style",
+        "ability", "jockey", "style",
         *(("training",) if jra else ()),
         "distance", "course",
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta", "jockey_change",
         "record_venue", "record_distance", "record_venue_distance",
-        "class_attention", "ai_memo",
+        "class_attention", "ai_memo", "research_sabcd",
     )
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}
@@ -416,11 +418,24 @@ def records(view, *, detail=False):
         merged_tier, ai_rank, ai_score = _verified_independent(
             independent, unified, maximum=None if detail else len(view))
         tier = sabcd.get("grade") if sabcd.get("grade") in ("S", "A", "B", "C", "D") else None
+        # Use the existing saved, horse-matched jockey audit, never a new estimate.
+        jockey_audit = _mapping(_mapping(_mapping(horse.get("candidate_evidence")).get("audit")).get("jockey"))
+        jockey_name = _text(facts.get("current_jockey", horse.get("jockey")))
+        previous_jockey = _text(facts.get("previous_jockey"))
+        from .jockey_positive import identity
+        matched_jockey = (bool(jockey_name) and identity(jockey_name) ==
+                          identity(jockey_audit.get("current_jockey_name")))
+        jockey_n = _integer(jockey_audit.get("current_jockey_sample_size"), minimum=0) if matched_jockey else None
+        jockey_rate = _number(jockey_audit.get("current_jockey_place_rate")) if matched_jockey else None
+        if jockey_n is None or jockey_n == 0 or jockey_rate is None or not 0 <= jockey_rate <= 100:
+            jockey_rate = None
         item = dict(
             user=False, frame=_integer(horse.get("frame"), maximum=8),
             no=_integer(horse.get("no")), name=_text(horse.get("name")),
             age=_text(horse.get("age")),
-            jockey=_text(facts.get("current_jockey", horse.get("jockey"))),
+            jockey=jockey_name, previous_jockey=previous_jockey,
+            jockey_place_rate=jockey_rate, jockey_sample_size=jockey_n,
+            jockey_stat_condition=_text(jockey_audit.get("jockey_stat_condition")) if matched_jockey else None,
             odds=odds, place_odds=place_low, place_odds_high=place_high,
             popularity=popularity, score=score, rank=rank,
             nar_body_weight=body_kg if not mode_jra else None,
