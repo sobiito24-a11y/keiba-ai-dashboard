@@ -73,6 +73,8 @@ def annotate_view(view, prediction, *, race_id=None):
     horses = list(view or ())
     if not horses or not all(isinstance(h, dict) for h in horses):
         return view
+    for h in horses:
+        h.pop("unified_no_class_trial", None)
     modes = {h.get("mode") for h in horses}
     if len(modes) != 1:
         return view
@@ -141,6 +143,8 @@ def annotate_view(view, prediction, *, race_id=None):
 
     from .race_explorer_trial_audit import verified_place_audit
     trial_audit = verified_place_audit(prediction, verified_inputs, source)
+    from .unified_no_class_trial import from_verified_prediction
+    no_class_trial = from_verified_prediction(prediction, verified_inputs, source, trial_audit)
     ordered = sorted(source, key=lambda no: (-source[no][1], int(no)))
     ranks = {no: index for index, no in enumerate(ordered, 1)}
     # Commit to the temporary projection only after ALL guards pass.
@@ -180,6 +184,7 @@ def annotate_view(view, prediction, *, race_id=None):
             "source_model_id": MODEL_ID,
         }
         horse['experimental_place_audit'] = trial_audit.get(no, {})
+        horse['unified_no_class_trial'] = no_class_trial.get(no, {})
         input_row = verified_inputs.get(no)
         if input_row is None:
             horse["independent_ai_input_quality"] = {"verified": False}
