@@ -218,7 +218,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-17"
+COMPARISON_UI_RELEASE = "2026.12.02-18"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -251,8 +251,10 @@ def lineup_widths():
                   jockey_change=132, record_venue=90, record_distance=90,
                   record_venue_distance=164, class_attention=90, ai_memo=168,
                   research_sabcd=56, independent_ai_points=92, unified_trial_points=92)
-    phone.update(ability=66, popularity=48, training=44, research_sabcd=52,
+    phone.update(user=26, no=28, name=88, odds=78, nar_body_weight=78, jra_body_weight=78,
+                 ability=60, popularity=48, training=44, research_sabcd=44,
                  record_venue=76, record_distance=76, record_venue_distance=142, class_attention=78,
+                 distance=66, course=66, average=64, maximum=64, rest_days=70, weight=64, weight_delta=60,
                  independent_ai_points=76, unified_trial_points=76)
     return widths, phone
 
@@ -383,10 +385,10 @@ def lineup_html(view):
     def cell_width(key):
         return f"--cell-width:{widths.get(key, 88)}px;--cell-phone-width:{mobile_widths.get(key, 72)}px"
     table_width = sum(widths.get(spec['key'], 88) for spec in shown_schema)
-    mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema)
+    mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame')
     group_widths = "".join(
         f";--comparison-{group}-width:{sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in fields or spec['key'] in _VIEW_COMMON)}px"
-        f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in fields or spec['key'] in _VIEW_COMMON)}px"
+        f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
     headers = []
     for spec in shown_schema:

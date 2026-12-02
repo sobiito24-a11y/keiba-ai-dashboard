@@ -663,7 +663,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-17" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-18" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -687,7 +687,9 @@ def test_compact_lineup_preserves_all_columns_and_exact_widths():
     lineup = doc.select_one("#lineup-workspace")
     widths, phone = lineup_widths()
     assert sum(widths[k] for k in ("user", "frame", "no", "name")) == 232
-    assert sum(phone[k] for k in ("user", "frame", "no", "name")) == 180
+    assert sum(phone[k] for k in ("user", "frame", "no", "name")) == 164
+    assert sum(phone[k] for k in ("user", "no", "name", "odds", "jra_body_weight", "research_sabcd")) == 342
+    assert phone["jra_body_weight"] == phone["nar_body_weight"] == 78
     headers = lineup.select("thead th[data-column]")
     assert [h["data-column"] for h in headers] == [s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     for h in headers:
