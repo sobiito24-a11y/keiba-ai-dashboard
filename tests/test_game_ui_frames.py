@@ -75,3 +75,21 @@ def test_five_run_history_is_separate_and_dated(monkeypatch):
     saved=[dict(date="2026-07-25",finish=2,time_index=0)]
     merged=merge_class_history(saved,history["1"],"2026-08-04")
     assert len(merged)==5 and merged[0]["time_index"]==0 and saved[0]["time_index"]==0
+
+def test_five_run_actual_html_parser_keeps_three_run_default():
+    from core.game_ui_frames import newspaper_class_history
+    from core.newspaper_v2_enrichment import newspaper_runs
+    blocks = []
+    for d in (25,20,15,10,5):
+        blocks.append(f'<li class="Past"><div class="Data01">07/{d:02} 大井 4R</div>'
+                      f'<a href="https://db.netkeiba.com/race/20264407{d:02}04/">結果</a>'
+                      '<div class="Data03">C3二</div><div class="Data04"><span class="Num">2</span></div>'
+                      '<div class="Data09">ダ1400</div></li>')
+    entry = horse(1,1).replace('</dl>','<dd><ul class="Past_Wrapper">'+''.join(blocks)+'</ul></dd></dl>')
+    html = page(entry)
+    assert len(newspaper_runs(html)["1"]) == 3
+    hist, _ = newspaper_class_history(html,"202608040511",{1:"テスト"},"2026-08-04")
+    assert len(hist["1"]) == 5
+    assert hist["1"][-1]["date"] == "2026-07-05"
+    assert hist["1"][-1]["class_raw"] == "C3二"
+    assert hist["1"][-1]["finish"] == 2 and hist["1"][-1]["time_index"] is None
