@@ -5,7 +5,7 @@ import re
 from .prediction_table_ui import number
 from .final_candidate_selection import formal_score
 from .race_explorer_common import comparison_index_html, number_badge, plain, value
-from .race_explorer_cards import detail_html, pickup_html
+from .race_explorer_cards import detail_html, pickup_html, run_review_flags
 from .race_explorer_columns import columns, records
 from .race_explorer_visuals import ability_html, development_html, ai_score_html
 from .unified_input_audit import unified_input_audit_html
@@ -217,7 +217,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-7"
+COMPARISON_UI_RELEASE = "2026.12.02-8"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -259,6 +259,27 @@ def lineup_widths():
 def _lineup_cell(horse, cells, key):
     """Compact evidence only; keep full source text in the records and tooltip."""
     item = cells.get(key)
+    if key in ("run_old", "run_middle", "run_latest"):
+        def present(v):
+            return v is not None and str(v).strip() not in ("","未取得","—","―","-","不明")
+        star = ' <span class="maximum-match">★</span>' if item is not None and cells.get(key+"_is_maximum") else ''
+        parts = ['<b class="metric-number">'+value(item)+star+'</b>'] if present(item) else []
+        finish, klass = cells.get(key+"_finish"), cells.get(key+"_class")
+        fields = []
+        if present(finish):
+            fields.append('<span class="run-finish">着順 '+value(finish)+'</span>')
+        if present(klass):
+            fields.append('<span class="run-class">クラス '+value(klass)+'</span>')
+        if fields:
+            parts.append('<small class="run-finish-class">'+''.join(fields)+'</small>')
+        for suffix, cls in (("_condition","run-condition"),("_date","run-date")):
+            v = cells.get(key+suffix)
+            if present(v):
+                parts.append('<small class="'+cls+'">'+value(v)+'</small>')
+        flag = run_review_flags(cells).get(key)
+        if flag:
+            parts.append('<small class="run-review-flag" title="'+plain(flag)+'">要因確認</small>')
+        return ''.join(parts) or '<span class="run-blank" aria-label="過去走データ未取得" title="過去走データ未取得"></span>'
     if key in ("record_venue", "record_distance", "record_venue_distance"):
         raw = str(item or "")
         match = re.search(r"(?<![0-9])([0-9]+-[0-9]+-[0-9]+-[0-9]+)(?![0-9])", raw)
