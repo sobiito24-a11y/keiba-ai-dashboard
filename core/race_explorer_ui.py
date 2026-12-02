@@ -146,11 +146,11 @@ def _cell(horse, cells, key):
         return value(item)+'kg' if item is not None else '<span class="missing-cell">未取得</span>'
     if key == 'weight_delta':
         return value(cells.get('weight_delta_label'))
-    if key in ('independent_ai_sabcd_score', 'unified_trial_points'):
+    if key in ('independent_ai_points', 'unified_trial_points'):
         if item is None:
             return '<span class="missing-cell">未取得</span>'
-        points = item * 100 if key == 'independent_ai_sabcd_score' else item
-        rank = cells.get('independent_ai_rank' if key == 'independent_ai_sabcd_score' else 'unified_trial_rank')
+        points = item
+        rank = cells.get('independent_ai_rank' if key == 'independent_ai_points' else 'unified_trial_rank')
         return '<b class="metric-number">'+f'{points:.1f}'+'</b>'+('<small>'+value(rank)+'位</small>' if rank is not None else '')
     if key == 'research_sabcd':
         score = cells.get('independent_ai_sabcd_score')
@@ -209,8 +209,8 @@ def comparison_widths():
                          run_latest=108, jockey_change=128, record_venue=156,
                          record_distance=156, record_venue_distance=156, materials=176)
     widths['reference_score'] = 120
-    widths.update(independent_ai_sabcd_score=108, unified_trial_points=108)
-    mobile_widths.update(independent_ai_sabcd_score=76, unified_trial_points=76)
+    widths.update(independent_ai_points=108, unified_trial_points=108)
+    mobile_widths.update(independent_ai_points=76, unified_trial_points=76)
     return widths, mobile_widths
 
 
