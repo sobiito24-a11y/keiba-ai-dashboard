@@ -83,7 +83,7 @@ def _runs(profile, metrics, race_info):
         item = dict(label=label, **{
             key: _present(run.get(key)) or MISSING
             for key in ("date", "finish", "venue", "surface", "distance", "turn",
-                        "class_raw", "class_grade_raw", "race_name", "race_id")
+                        "class_raw", "class_grade_raw", "race_name", "race_id", "passing_order")
         })
         index = number(run.get("time_index"))
         item.update(time_index=index, condition=_condition(run),
@@ -296,6 +296,23 @@ def project(horse, source=None, race_info=None):
              or training_grade(source) or MISSING) if horse.get("mode") == "jra" else "対象外"
     current = _current(source, profile, race_info)
     records = _records(current, runs)
+    # Preserve only explicitly dated prior history from this horse snapshot.
+    earlier = []
+    recent_dates = {day(r.get("date")) for r in runs}
+    if current_day:
+        for run in profile.get("extended_history", []) or []:
+            if not isinstance(run, Mapping):
+                continue
+            when = day(run.get("date"))
+            if when is None or when >= current_day or when in recent_dates:
+                continue
+            if (_venue_key(_present(run.get("venue"))) == current.get("venue")
+                    and surface(_present(run.get("surface"))) == current.get("surface")
+                    and _distance_int(_present(run.get("distance"))) == current.get("distance")
+                    and all(current.get(k) for k in ("venue","surface","distance"))
+                    and _finish(run.get("finish")) in (1,2,3)):
+                earlier.append({k: _present(run.get(k)) for k in ("date","finish","class_raw","venue","surface","distance")})
+    earlier.sort(key=lambda r: r["date"], reverse=True)
     changes, feature_changes = [], []
     dated = [r for r in runs if day(r.get("date")) and _started(r)]
     latest = max(dated, key=lambda r: day(r["date"])) if dated else {}
@@ -339,6 +356,7 @@ def project(horse, source=None, race_info=None):
                 current_weight=current_weight, previous_weight=previous_weight,
                 weight_delta=weight_delta, weight_label=weight_label, weight_delta_label=weight_delta_label,
                 training=grade, runs=runs, condition_records=records,
+                earlier_same_condition_top3=earlier[:9],
                 saved_paired_weights=saved_paired_weights,
                 features=list(dict.fromkeys(features))[:3], changes=list(dict.fromkeys(changes)),
                 stable_comment_raw=comment, stable_comment_source=comment_source,

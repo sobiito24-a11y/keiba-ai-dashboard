@@ -196,6 +196,59 @@ def _material_html(item):
     return '<p>' + value(_unmarked(item)) + '</p>'
 
 
+# Provisional observation threshold, not a learned cutoff or score adjustment.
+INDEX_DROP_REVIEW = 30
+
+def run_review_flags(cells):
+    flags = {}
+    for previous, current in (("run_old","run_middle"),("run_middle","run_latest")):
+        a, b = cells.get(previous), cells.get(current)
+        if a is not None and b is not None and a-b >= INDEX_DROP_REVIEW:
+            flags[current] = f"指数急落 {value(a)} → {value(b)}（{b-a:+g}）"
+    for key in ("run_old","run_middle","run_latest"):
+        finish = str(cells.get(key+"_finish") or "")
+        if finish in ("中止","競走中止","失格","取消","除外"):
+            flags[key] = (flags[key]+"／" if key in flags else "")+"保存着順："+finish
+    return flags
+
+
+def _past_run_review_html(horse, cells, facts):
+    from .candidate_profile import day
+    ctx = _mapping(horse.get("race_context"))
+    current = day(ctx.get("race_date") or ctx.get("date"))
+    runs = {r.get("label"):r for r in _items(facts.get("runs")) if isinstance(r,Mapping)}
+    flags = run_review_flags(cells)
+    parts = ['<section class="detail-past-review"><h4>過去走の要因確認</h4>',
+             '<p class="detail-note">指数30以上の低下は暫定の確認対象です。異常の原因や能力低下は断定せず、指数・採点は変更しません。</p>']
+    if not flags:
+        parts.append('<p>急落・競走異常の保存記録による確認対象なし（原因の有無を保証するものではありません）。</p>')
+    for key,label in zip(("run_old","run_middle","run_latest"),RUN_LABELS):
+        if key not in flags:
+            continue
+        run = runs.get(label,{})
+        parts.append('<article class="detail-past-review-item"><b>'+plain(label+"："+flags[key])+'</b>')
+        passing = str(run.get("passing_order") or "").strip()
+        parts.append('<p>通過順：'+value(passing if passing not in ("未取得","—","-") else None)+'</p>')
+        note = cells.get(key+"_note")
+        if note:
+            parts.append('<p>保存短評：'+value(note)+'</p>')
+        parts.append('<p>着差・裁決・疾病等：原因未確認（成績原文を確認してください）</p>')
+        rid = str(run.get("race_id") or "")
+        when = day(run.get("date"))
+        if current and when and when < current and re.fullmatch(r"20[0-9]{10}",rid):
+            parts.append('<a href="https://db.netkeiba.com/race/'+rid+'/" target="_blank" rel="noopener noreferrer">過去レース成績を確認（netkeiba）</a>')
+        else:
+            parts.append('<p>過去レースへのリンク未取得</p>')
+        parts.append('</article>')
+    earlier = _items(facts.get("earlier_same_condition_top3"))
+    parts.append('<h5>近3走より前の同場同距離3着内実績</h5>')
+    if earlier:
+        parts.append('<ul>'+''.join('<li>'+value(r.get("date"))+' ・ '+value(r.get("finish"))+' ・ '+value(r.get("class_raw"))+'</li>' for r in earlier if isinstance(r,Mapping))+'</ul>')
+    else:
+        parts.append('<p>保存履歴から確認できる追加実績なし（未取得を含む）</p>')
+    return ''.join(parts)+'</section>'
+
+
 def _factual_observations(cells, facts):
     """Stored observations only; no model contributions or new scoring."""
     strengths, cautions, context = [], [], []
@@ -462,6 +515,7 @@ def detail_html(horse):
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
         _observation_html(cells, facts) +
+        _past_run_review_html(horse, cells, facts) +
         '<section class="detail-basic-section"><h4>基本情報・当日データ</h4>' +
         _definition_list(basic, "detail-basic") + nar_body_weight_detail_html(horse) + '</section>' +
         '<section class="detail-history"><h4>過去3走・競馬新聞短評</h4>' +

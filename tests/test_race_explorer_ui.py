@@ -503,9 +503,9 @@ def test_missing_finish_or_class_is_visible_without_invention():
     html = BeautifulSoup(lineup_html(view), "html.parser")
     for td in html.select("td.col-run_old,td.col-run_middle,td.col-run_latest"):
         line = td.select_one(".run-finish-class")
-        assert line is not None
-        assert "着順 未取得" in line.text
-        assert "クラス 未取得" in line.text
+        assert line is None
+        assert "着順 未取得" not in td.text
+        assert "クラス 未取得" not in td.text
 
 
 def test_saved_dated_same_course_index_restores_star_without_changing_prediction():
@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-7" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-8" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -746,3 +746,11 @@ def test_compact_scope_and_interval_keep_data():
     assert html.select_one(".weight-provenance").text == "近3走・1走"
     assert html.select_one(".weight-provenance")["title"] == "近3走・保存実績"
     assert BeautifulSoup(_lineup_cell({"mode":"nar"}, {"rest_days":13,"rest_label":"13日ぶり"}, "rest_days"), "html.parser").get_text(strip=True) == "13日ぶり"
+
+def test_blank_past_run_display_preserves_zero_and_known_fields():
+    from core.race_explorer_ui import _lineup_cell
+    assert "run-blank" in _lineup_cell({}, {}, "run_latest")
+    html = _lineup_cell({}, {"run_latest":0,"run_latest_finish":"2着"}, "run_latest")
+    soup = BeautifulSoup(html,"html.parser")
+    assert soup.select_one(".metric-number").text == "0"
+    assert "2着" in soup.text and "未取得" not in soup.text
