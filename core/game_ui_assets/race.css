@@ -242,3 +242,8 @@ body{color:var(--ink)}th{background:#e7edf5;color:#233952}td,tbody tr:nth-child(
 .race-explorer .detail-class-history th{background:#eadbc5;color:#34495b;text-align:left}
 .race-explorer .detail-class-history :is(th,td){padding:5px 8px;border:1px solid #dedfdc;white-space:nowrap}
 .race-explorer .detail-class-history tbody tr:nth-child(even){background:#faf6ee}
+
+.race-explorer .detail-condition-review{margin:10px 0;padding:9px 12px;border:1px solid #ccd9e3;border-radius:7px;background:#f6f8fa}
+.race-explorer .detail-condition-review>summary{cursor:pointer;color:#294b64;font-weight:650;font-size:13px}
+.race-explorer .detail-condition-review section{border-top:1px solid #dce4e9;padding:5px 0}
+.race-explorer .detail-condition-review h5{margin:4px 0;font-size:12px;color:#344c60}

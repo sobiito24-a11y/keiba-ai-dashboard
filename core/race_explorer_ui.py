@@ -195,7 +195,7 @@ def _options(schema, first=None):
     # remain sortable through their headers, and filters remain unchanged.
     priority = (first, 'ability', 'ability_rank', 'independent_ai_rank', 'research_sabcd', 'unified_trial_points', 'jockey_place_rate') if first else ()
     ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
-    return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']=='ability' else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
+    return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']=='research_sabcd' else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
 
 
 def comparison_widths():
@@ -217,7 +217,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-11"
+COMPARISON_UI_RELEASE = "2026.12.02-12"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -333,6 +333,16 @@ def _stacked_condition_html(horse, cells):
         +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+'</div>'
 
 
+def rank_default_order(row):
+    """Match the browser SABCD comparator; unknown grades/ranks stay last."""
+    tier = {"S":0,"A":1,"B":2,"C":3,"D":4}.get(row.get("research_sabcd"),5)
+    rank = row.get("ability_rank")
+    rank = rank if type(rank) is int and rank > 0 else None
+    no = row.get("no")
+    no = no if type(no) is int and no > 0 else None
+    return (tier, rank is None, rank or 0, no is None, no or 0)
+
+
 def lineup_html(view):
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
@@ -360,11 +370,7 @@ def lineup_html(view):
             continue
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
-    def ability_order(horse):
-        raw = cells[str(horse.get('no', ''))].get('ability')
-        no = number(horse.get('no'))
-        return (raw is None, -raw if raw is not None else 0, no is None, no or 0)
-    for horse in sorted(view, key=ability_order):
+    for horse in sorted(view, key=lambda h: rank_default_order(cells[str(h.get('no', ''))])):
         no = str(horse.get('no', ''))
         row = cells[no]
         content = []
@@ -404,7 +410,7 @@ def lineup_html(view):
             +retro_note+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, 'no')+'</select></label>'
-            '<label>方向 <select id="lineup-direction"><option value="asc">昇順</option><option value="desc" selected>降順</option></select></label>'
+            '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'

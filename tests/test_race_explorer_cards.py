@@ -240,3 +240,19 @@ def test_class_history_compact_columns_have_all_five_fields():
     assert len(table.select("tbody tr td")) == 5
     assert table.select_one("tbody td:last-child").text == "0"
     assert facts == before
+
+def test_condition_review_preserves_zero_and_negative_indices_and_excludes_future():
+    from core.race_explorer_cards import _condition_review
+    h = dict(mode="nar",race_context=dict(race_date="2026-12-02",race_name="C3二"))
+    facts = dict(current_condition=dict(venue="園田",surface="ダ",distance=1400),
+        runs=[dict(date="2026-11-01",venue="園田",surface="ダ",distance=1400,finish=1,time_index=0,class_raw="C3二"),
+              dict(date="2026-11-10",venue="園田",surface="ダ",distance=1400,finish=3,time_index=54,class_raw="C3二"),
+              dict(date="2026-11-20",venue="園田",surface="ダ",distance=1800,finish=8,time_index=-30,class_raw="C3一"),
+              dict(date="2026-12-02",venue="園田",surface="ダ",distance=1400,finish=1,time_index=999)])
+    before=deepcopy((h,facts))
+    x=_condition_review({},facts,h)
+    assert (x["all_avg"],x["all_n"],x["course_avg"],x["course_n"]) == (8,3,27,2)
+    assert x["previous_dist"] == 1800 and x["current_dist"] == 1400
+    assert x["class_n"] == 2 and x["class_top3"] == 2
+    assert _condition_review({},facts,{})["all_n"]==0
+    assert (h,facts)==before
