@@ -107,6 +107,8 @@ def trial_html(view):
     modes={h.get('mode') for h in horses if isinstance(h,Mapping)}
     if len(modes)==1:
         body.append(_reference_html(next(iter(modes))))
+        from .research_validation_reference import validation_reference_html
+        body.append(validation_reference_html(next(iter(modes))))
     if len(rows)<=3 or len({r[2] for r in rows})!=len(rows) or abs(sum(r[1] for r in rows)-3)>1e-7:
         body.append('<p>試験値未取得：学習期間後の完全な発走前保存入力・モデル一致の確認が必要です。旧AIを新AIとして代用しません。</p></section>')
         return ''.join(body)
