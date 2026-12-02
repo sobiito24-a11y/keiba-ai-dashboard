@@ -918,3 +918,10 @@
 .race-explorer #lineup-workspace .explorer-table thead th[data-view-group] .column-filter{color:#243b50}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .missing-cell,
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .comparison-metric[data-value=""] .metric-value{color:#6a7480;font-weight:400}
+
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-record{display:grid;gap:3px;padding:2px 2px}
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;line-height:1.3;text-align:right}
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-line+.stacked-condition-line{border-top:1px solid #8aa99a36;padding-top:3px}
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-label{font-size:10px;color:#38594b;text-align:left;overflow-wrap:anywhere}
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-line .record-counts{font-size:12px;letter-spacing:0}
+@media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .stacked-condition-line .record-counts{font-size:11px}}
