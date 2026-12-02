@@ -59,7 +59,19 @@ def _assert_comparison(view):
     assert sum(not view[index]["formal_member"] for index in select_indices(view)) <= 1
     assert all(not any(mark in card.text for mark in "◎○▲✔✓△") for card in pickup)
 
-    assert data["cards"] == [detail_html(horse) for horse in view]
+    from core.race_condition_index_display import restore_display_indices
+    from core.race_explorer_ui import _four_trial_data
+    display_view = restore_display_indices(view)
+    _, trials = _four_trial_data(display_view, records(display_view))
+    assert data["cards"] == [detail_html(horse, four_trial=trials.get(str(horse["no"])))
+                              for horse in display_view]
+    # Apart from the new research explanation, preserve the exact old card.
+    for horse, card in zip(view, data["cards"]):
+        parsed = BeautifulSoup(card, "html.parser")
+        explanation = parsed.select_one(".four-rank-explanation")
+        if explanation:
+            explanation.decompose()
+        assert parsed == BeautifulSoup(detail_html(horse), "html.parser")
     cards_by_no = dict(zip((horse["no"] for horse in view), data["cards"]))
     assert {horse["no"] for horse in data["horses"]} == set(cards_by_no)
     for horse in view:
