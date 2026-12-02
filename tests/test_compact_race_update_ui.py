@@ -136,3 +136,34 @@ def test_nar_compact_weight_has_one_button_and_overlays_exact_horse(monkeypatch)
         before[0]["mark"], before[0]["rank"], before[0]["score"])
     assert view == before
     assert st.notices and st.notices[-1][0] == "success"
+
+
+def test_class_history_compact_button_updates_all_matching_horses(monkeypatch):
+    from core import race_class_history_ui as ui
+    st = OnlyButtons(active="過去走クラスを更新")
+    monkeypatch.setitem(sys.modules, "streamlit", st)
+    result = SimpleNamespace(race_mode="nar", race_info={"race_id":"202644120210", "race_date":"2026-12-02"})
+    saved = dict(date="2026-11-20", venue="大井", distance="1200m", surface="ダ",
+                 finish="1着", time_index=60, class_raw="未取得")
+    view = [dict(no=str(i), name="保存馬"+str(i), mode="nar", score=100+i,
+                 explorer_facts=dict(runs=[dict(saved, label="前走")], saved_class_history=[dict(saved)]))
+            for i in (1,2)]
+    before = deepcopy(view)
+    response = SimpleNamespace(text="paper", apparent_encoding=None, raise_for_status=lambda: None)
+    monkeypatch.setattr(ui.requests, "get", lambda *a, **kw: response)
+    paper = dict(date="2026-11-20", venue="大井", distance=1200, surface="ダ", finish=1,
+                 race_id="202644112010", race_name="黄葉特別競走(C1五)")
+    monkeypatch.setattr(ui, "newspaper_class_history", lambda *a: ({"1":[paper], "2":[paper]}, []))
+    shown = ui.render(result, view)
+    assert [label for label,_ in st.buttons] == ["過去走クラスを更新"]
+    for h in shown:
+        for run in (h["explorer_facts"]["runs"][0], h["explorer_facts"]["saved_class_history"][0]):
+            assert ui._past_class(run, "nar") == "C1五"
+            assert run["time_index"] == 60 and run["finish"] == "1着"
+    assert view == before
+    assert st.notices[-1][0] == "success"
+    st.pressed = None
+    assert ui.render(result, view) == shown
+    changed = deepcopy(view)
+    changed[0]["name"] = "別馬"
+    assert ui.render(result, changed) == changed

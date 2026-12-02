@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.02-19"
+    release = "2026.12.02-20"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_explorer_columns", "race_explorer_cards",
@@ -1768,50 +1768,6 @@ def render_game_prediction(result, *, show_header=False):
             st.caption(f"新聞から照合済み：{len(frames)}頭")
             for message in dict.fromkeys(audit): st.caption(message)
     view = build_view(rows, records, sources, result.race_mode, result.race_info, saved_materials(result), frames)
-    # Older .keiba snapshots may only contain three starts. A matching original
-    # newspaper can supply additional display history, never scoring inputs.
-    from core.race_explorer_columns import _past_class
-    from core.game_ui_frames import newspaper_class_history, supplement_class_facts
-    mode = result_race_mode(result)
-    def class_counts():
-        runs = [r for h in view for r in (h.get("explorer_facts") or {}).get("saved_class_history", [])]
-        return sum(bool(_past_class(r, mode)) for r in runs), len(runs)
-    known, total = class_counts()
-    if known < total or any(len((h.get("explorer_facts") or {}).get("saved_class_history") or []) < 5 for h in view):
-        with st.expander("過去走クラス・5走履歴の補完（競馬新聞）", expanded=False):
-            st.caption("同じレース・馬番・馬名・過去走を照合して、保存済み指数や着順は変えずにクラスと追加履歴を補完します。")
-            date = pick(result.race_info or {}, "race_date", "date", "開催日")
-            cache_key = "class_history_source_v2_"+rid
-            if re.fullmatch(r"20\d{10}", str(rid)):
-                if st.button("競馬新聞からクラス・過去走を再取得", key="refresh_class_"+rid):
-                    host = "nar.netkeiba.com" if mode == "nar" else "race.netkeiba.com"
-                    url = f"https://{host}/race/newspaper.html?race_id={rid}"
-                    try:
-                        response = requests.get(url, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS)
-                        response.raise_for_status()
-                        if response.apparent_encoding:
-                            response.encoding = response.apparent_encoding
-                        histories, messages = newspaper_class_history(response.text, rid, names, date)
-                        if histories:
-                            st.session_state[cache_key] = histories
-                        for message in messages:
-                            st.caption(message)
-                    except requests.RequestException as exc:
-                        st.warning("新聞を取得できませんでした。保存した新聞HTMLを利用してください。")
-            extra_html = st.file_uploader("過去走を含む競馬新聞HTML", type=["html","htm"], key="class_history_"+rid)
-            if extra_html is not None:
-                histories, messages = newspaper_class_history(extra_html.getvalue(), rid, names, date)
-                if histories:
-                    st.session_state[cache_key] = histories
-                for message in messages:
-                    st.caption(message)
-            histories = st.session_state.get(cache_key) or {}
-            for h in view:
-                facts = h.get("explorer_facts") or {}
-                if histories.get(str(h.get("no"))):
-                    supplement_class_facts(facts, histories[str(h.get("no"))], date)
-            known, total = class_counts()
-            st.caption(f"クラス確認済み：{known}/{total}走（新聞照合：{len(histories)}頭）")
     if result_race_mode(result) == "nar":
         # Read-only hybrid shadow, using the exact saved pre-race race
         # snapshot, not reconstructed scores or current results.
@@ -1887,6 +1843,11 @@ def render_game_prediction(result, *, show_header=False):
             else:
                 from core import nar_body_weight_ui as body_weight_ui_module
             view = importlib.reload(body_weight_ui_module).render(result, view, compact=True)
+    # Display-only class history: one visible action alongside odds and weight.
+    from core import race_class_history_ui
+    with st.expander("過去走クラス・組", expanded=True):
+        view = importlib.reload(race_class_history_ui).render(
+            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS)
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
