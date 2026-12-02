@@ -282,7 +282,7 @@ def project(horse, source=None, race_info=None):
             if len(matches) != 1:
                 continue
             raw = _present(matches[0].get("previous_body_weight"))
-            match = re.fullmatch(r"(\\d{3})(?:\\s*kg)?(?:\\s*\\([+−±-]?\\d{1,2}\\))?", raw)
+            match = re.fullmatch(r"(\d{3})(?:\s*kg)?(?:\s*\([+−±-]?\d{1,2}\))?", raw)
             if match and 250 <= int(match[1]) <= 750:
                 paired.append(int(match[1]))
     saved_paired_weights = dict(low=min(paired) if paired else None,
