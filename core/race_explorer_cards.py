@@ -249,6 +249,22 @@ def _past_run_review_html(horse, cells, facts):
     return ''.join(parts)+'</section>'
 
 
+def _class_history_html(horse, facts):
+    from .race_explorer_columns import _past_class, _past_finish
+    runs = _items(facts.get("saved_class_history"))
+    parts = ['<section class="detail-class-history"><h4>クラス別の過去実績（最大5走）</h4>',
+             '<p class="detail-note">発走前の保存履歴から確認できた実出走のみ。組区分は元の表記を維持し、クラスの上下関係は推測しません。</p>']
+    if not runs:
+        return ''.join(parts)+'<p>追加履歴未取得</p></section>'
+    parts.append('<div class="detail-class-history-scroll"><table><thead><tr><th>開催日</th><th>条件</th><th>クラス・組</th><th>着順</th><th>指数</th></tr></thead><tbody>')
+    for run in runs:
+        if not isinstance(run, Mapping):
+            continue
+        condition = '・'.join(str(run.get(k)) for k in ("venue","surface","distance") if run.get(k) and run.get(k)!="未取得")
+        parts.append('<tr><td>'+value(run.get("date"))+'</td><td>'+value(condition)+'</td><td>'+value(_past_class(run,horse.get("mode")))+'</td><td>'+value(_past_finish(run.get("finish")))+'</td><td>'+value(run.get("time_index"))+'</td></tr>')
+    return ''.join(parts)+'</tbody></table></div><p class="detail-note">保存範囲：'+str(len(runs))+'走／最大5走。これより前の履歴は含みません。</p></section>'
+
+
 def _factual_observations(cells, facts):
     """Stored observations only; no model contributions or new scoring."""
     strengths, cautions, context = [], [], []
@@ -516,6 +532,7 @@ def detail_html(horse):
          if metrics.get("average_calculated") else '') + '</section>' +
         _observation_html(cells, facts) +
         _past_run_review_html(horse, cells, facts) +
+        _class_history_html(horse, facts) +
         '<section class="detail-basic-section"><h4>基本情報・当日データ</h4>' +
         _definition_list(basic, "detail-basic") + nar_body_weight_detail_html(horse) + '</section>' +
         '<section class="detail-history"><h4>過去3走・競馬新聞短評</h4>' +
