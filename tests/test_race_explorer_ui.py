@@ -46,7 +46,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert (rows, records, info, view) == saved
     section_order = [heading.text for heading in doc.select(
         '.overview-accordion > summary .overview-title, #lineup-workspace h2')]
-    assert section_order == ['レースピックアップ', 'レース展開予想', 'AI評価の見える化', '全頭予想・比較一覧']
+    assert section_order == ['レースピックアップ', 'レース展開予想', 'AI評価の見える化', '全頭比較 ― 項目別実績']
     overviews=doc.select('details.overview-accordion')
     assert [panel['id'] for panel in overviews]==['race-pickup','race-development','race-ability']
     for panel in overviews:
@@ -66,7 +66,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#clear-user-selection').text == '選択クリア'
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'independent_ai_rank', 'ability_rank', 'research_sabcd']
+        'no', 'ability', 'ability_rank', 'independent_ai_rank', 'research_sabcd', 'unified_trial_points', 'jockey_place_rate']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -78,23 +78,27 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
         assert headers.index('調教') == headers.index('脚質・位置') + 1
     assert '同場同距離指数' not in headers
     assert 'オッズ単複' in headers and '脚質・位置' in headers
-    assert headers[-1] == 'AI評価メモ'
+    assert headers[-3:] == ['SABCD', '独立AI点（研究）', '新統合AI点（試験）']
     assert '4角想定' not in headers and '序盤傾向' not in headers
     specs=columns(view)
     keys=[spec['key'] for spec in specs]
     table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden')]
     assert [header['data-column'] for header in lineup.select('th')]==table_keys
-    assert not lineup.select('th.col-popularity, td.col-popularity')
+    assert lineup.select('th.col-popularity, td.col-popularity')
     assert lineup.select_one('#lineup-sort option[value="independent_ai_rank"]').text == '独立AI順'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
     assert [option['value'] for option in lineup.select('#filter-column option')]==keys
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','independent_ai_rank','ability_rank','research_sabcd'}
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','independent_ai_rank','ability_rank','research_sabcd','unified_trial_points','jockey_place_rate'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
-    assert '純能力指数' not in headers
-    assert headers.index('独立AI/ランク') == headers.index('馬名・性齢') + 1
+    assert '純能力指数' in headers
+    assert headers.index('SABCD') > headers.index('脚質・位置')
+    assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'ability'
+    assert lineup.select_one('#lineup-grade-visible').has_attr('checked')
+    assert not lineup.select_one('#lineup-independent-visible').has_attr('checked')
+    assert not lineup.select_one('#lineup-trial-visible').has_attr('checked')
     assert not lineup.select('.col-rank')
     assert 'rank' in keys
     assert 'age' not in table_keys and 'age' in keys
@@ -229,13 +233,13 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     assert all(t.get("retro") for t in assigned)  # 2026-10-22 was in fit period
     cells=projected_records(view)
     headers=[s["key"] for s in columns(view) if not s.get("table_hidden")]
-    assert "ability" not in headers
-    assert headers[headers.index("name")+1] == "research_sabcd"
-    assert headers[headers.index("research_sabcd")+1] == "jockey"
+    assert "ability" in headers
+    assert headers[headers.index("name")+1] == "odds"
+    assert headers.index("research_sabcd") > headers.index("jockey")
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
-    assert headers[-2:] == ["class_attention", "ai_memo"]
+    assert headers[-5:] == ["class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points"]
     assert "research_sabcd_weight_class" not in headers
     assert "research_sabcd_old" not in headers
     assert "research_sabcd_sort" not in headers
@@ -253,7 +257,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     html=BeautifulSoup(document(view, info["race_id"]), "html.parser")
     # The research letter is display-only and not part of the official
     # prediction table or stored records.
-    assert html.select_one("th.col-research_sabcd .column-label").text=="独立AI/ランク"
+    assert html.select_one("th.col-research_sabcd .column-label").text=="SABCD"
     assert html.select("#lineup-workspace td.col-research_sabcd")
     assert not html.select("#lineup-workspace td.col-research_sabcd_weight_class")
     assert html.select_one(".detail-basic") or html.select_one("#detail-analysis")
@@ -289,7 +293,10 @@ def test_research_grade_tints_only_its_cell_in_normal_and_postrace_tables(mode):
             assert cell is not None
             assert not any("research-tier-" in cls for cls in trs[index].get("class", []))
             if tier:
-                assert "research-tier-" + tier in cell.get("class", [])
+                if parent == "#postrace-review":
+                    assert "research-tier-" + tier in cell.get("class", [])
+                else:
+                    assert not any(cls.startswith("research-tier-") for cls in cell.get("class", []))
                 assert cell.select_one(".research-sabcd-" + tier).text == tier
                 assert cell.select_one(".research-sabcd-label") is None
                 # Do not mistake a single positive factor for a grade-level
@@ -362,8 +369,8 @@ def test_paper_running_style_four_boxes_and_saved_positions(mode):
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     heads = [cell.get("data-column") for cell in doc.select("#lineup-workspace th")]
-    assert "ability" not in heads
-    assert heads.index("research_sabcd") < heads.index("style")
+    assert "ability" in heads
+    assert heads.index("research_sabcd") > heads.index("style")
     assert "star" not in heads and "away" not in heads
     assert "place_odds" not in heads and "corner" not in heads
     for no, idx, position in ((1, 0, "序盤2 / 4角4"),
@@ -425,17 +432,17 @@ def test_nar_bodyweight_is_two_lines_right_next_to_odds_after_update():
     html = lineup_html(view)
     parsed = BeautifulSoup(html, "html.parser")
     names = [x.text for x in parsed.select('th .column-label')]
-    assert '人気' not in names
-    assert names[names.index('オッズ単複') + 1] == '馬体重'
+    assert names[names.index('オッズ単複') + 1] == '人気'
+    assert names[names.index('人気') + 1] == '馬体重'
     weights = parsed.select('td.col-nar_body_weight')
     assert len(weights) == 3
     assert weights[0].select_one("strong").text == "423(-4)"
-    assert weights[0].select_one("small").text == "420〜430"
+    assert weights[0].select_one("small").text == "連対時 420〜430"
     assert weights[1].select_one("strong").text == "454(+10)"
-    assert weights[1].select_one("small").text == "447〜449"
+    assert weights[1].select_one("small").text == "連対時 447〜449"
     assert "発走前未確認" in weights[1]["title"]
     assert weights[2].select_one("strong").text == "未取得"
-    assert weights[2].select_one("small").text == "-"
+    assert weights[2].select_one("small").text == "連対時 未取得"
     specs = columns(view)
     column = next(x for x in specs if x['key'] == 'nar_body_weight')
     assert column['type'] == 'number'
