@@ -95,7 +95,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
     assert '純能力指数' in headers
     assert headers.index('SABCD') > headers.index('脚質・位置')
-    assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'ability'
+    assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'research_sabcd'
+    assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
     assert lineup.select_one('#lineup-grade-visible').has_attr('checked')
     assert not lineup.select_one('#lineup-independent-visible').has_attr('checked')
     assert not lineup.select_one('#lineup-trial-visible').has_attr('checked')
@@ -661,7 +662,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-11" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-12" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -757,3 +758,14 @@ def test_blank_past_run_display_preserves_zero_and_known_fields():
     soup = BeautifulSoup(html,"html.parser")
     assert soup.select_one(".metric-number").text == "0"
     assert "2着" in soup.text and "未取得" not in soup.text
+
+def test_rank_default_order_groups_then_pure_rank_and_missing_last():
+    from core.race_explorer_ui import rank_default_order
+    rows = [dict(no=1,research_sabcd="D",ability_rank=1),
+            dict(no=2,research_sabcd="A",ability_rank=7),
+            dict(no=3,research_sabcd="B",ability_rank=2),
+            dict(no=4,research_sabcd="A",ability_rank=3),
+            dict(no=5,research_sabcd=None,ability_rank=1),
+            dict(no=6,research_sabcd="A",ability_rank=None),
+            dict(no=7,research_sabcd="S",ability_rank=9)]
+    assert [r["no"] for r in sorted(rows,key=rank_default_order)] == [7,4,2,6,3,1,5]
