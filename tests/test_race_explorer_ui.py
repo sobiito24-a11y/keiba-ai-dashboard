@@ -241,7 +241,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
-    assert headers[-5:] == ["class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points"]
+    assert headers[-4:] == ["class_attention", "ai_memo", "independent_ai_points", "unified_trial_points"]
     assert "research_sabcd_weight_class" not in headers
     assert "research_sabcd_old" not in headers
     assert "research_sabcd_sort" not in headers
