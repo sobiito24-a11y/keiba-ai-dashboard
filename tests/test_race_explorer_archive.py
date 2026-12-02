@@ -41,7 +41,7 @@ def _assert_comparison(view):
     assert not any(check.has_attr("checked") for check in checks)
     assert len({check["data-user-check"] for check in checks}) == len(view)
     table = rows[0].find_parent("table")
-    headers = [cell.get_text(" ", strip=True) for cell in table.select("thead th")]
+    headers = [cell.select_one(".column-label").get_text(" ", strip=True) for cell in table.select("thead th")]
     assert [headers.index(label) for label in ("3走前", "2走前", "前走", "3走平均", "★最高指数")] == sorted(
         headers.index(label) for label in ("3走前", "2走前", "前走", "3走平均", "★最高指数"))
     for row in rows:

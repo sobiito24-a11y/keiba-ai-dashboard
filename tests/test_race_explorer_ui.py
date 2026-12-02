@@ -662,10 +662,10 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-13" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-14" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
-    assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
+    assert [r["value"] for r in radios] == ["four", "all", "fit", "recent", "position"]
+    assert [r["value"] for r in radios if r.has_attr("checked")] == ["four"]
     for key in ("no", "name", "odds", "popularity", "ability", "research_sabcd",
                 "independent_ai_points", "unified_trial_points"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
@@ -774,9 +774,13 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     rows,records_,info,view=field("nar",9)
     before=deepcopy(view)
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
-    panel=soup.select_one(".four-ability-overview")
-    assert panel and not panel.has_attr("open")
-    assert len(panel.select(".four-ability-overview-row"))==9
-    assert len(panel.select(".four-ability-panel"))==36
-    assert len(soup.select("#lineup-workspace tr[data-horse]"))==9
+    lineup=soup.select_one("#lineup-workspace")
+    assert lineup.select_one("#lineup-view-four").has_attr("checked")
+    assert lineup.select_one("#lineup-view-all")
+    assert len(lineup.select("tr[data-horse]"))==9
+    assert len(lineup.select(".four-slot-cell"))==27
+    assert len(lineup.select(".four-original-cell"))==27
+    assert len(lineup.select("th .four-slot-heading"))==4
+    assert len(lineup.select("input[data-user-check]"))==9
+    assert len(lineup.select("button[data-horse-open]"))==9
     assert view==before

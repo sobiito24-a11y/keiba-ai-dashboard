@@ -971,3 +971,27 @@
    font-size:10.5px;padding:4px 2px!important
  }
 }
+
+/* Direct research tab, using the ordinary runner rows, manual selection,
+   and inline horse detail. Alternate cells never appear in the old views. */
+.race-explorer #lineup-workspace :is(.four-slot-heading,.four-slot-cell,.four-view-note){display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .four-view-note{display:block;margin:5px 1px;font-size:11px;color:#415a70}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .lineup-record-legend{display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-number,.col-name,.col-odds,.col-popularity,.col-jra_body_weight,.col-nar_body_weight,.col-ability,.col-distance,.col-course,.col-average,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points)){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table{width:max(100%,calc(1180px - var(--hidden-desktop)));min-width:calc(1180px - var(--hidden-desktop))}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table :is(.col-distance,.col-course,.col-average){width:185px;min-width:185px;max-width:185px}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table :is(.col-distance,.col-course,.col-average,.col-ability) .four-slot-heading{display:block;font-weight:700;font-size:12px}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table :is(.col-distance,.col-course,.col-average,.col-ability) :is(.column-sort,.column-filter){display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .four-original-cell{display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .four-slot-cell{display:block;text-align:left;padding:4px 5px;border-radius:4px;white-space:normal;overflow-wrap:anywhere}
+.race-explorer #lineup-workspace .four-slot-cell .four-ability-values>div{gap:2px 4px}
+.race-explorer #lineup-workspace .four-slot-cell .four-ability-values dd{font-size:11px}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table td:is(.col-distance,.col-course,.col-average){background:#f8fafb!important}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table th.col-ability{background:#dbe7f3!important}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table th.col-distance{background:#dcebe3!important}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table th.col-course{background:#f1e6d4!important}
+.race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table th.col-average{background:#e8e0ef!important}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table{width:max(100%,calc(1040px - var(--hidden-phone)));min-width:calc(1040px - var(--hidden-phone))}
+ .race-explorer #lineup-workspace:has(#lineup-view-four:checked) .explorer-table :is(.col-distance,.col-course,.col-average){width:150px;min-width:150px;max-width:150px}
+}
