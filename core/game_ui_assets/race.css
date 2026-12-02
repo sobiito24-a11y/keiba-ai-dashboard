@@ -181,3 +181,49 @@ body{color:var(--ink)}th{background:#e7edf5;color:#233952}td,tbody tr:nth-child(
 }
 @media(min-width:480px) and (max-width:700px){.pickup-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pickup-card{padding:12px}.pickup-state-item{font-size:12px}.pickup-identity strong{font-size:16px}}
 .development-styles>div{display:flex;flex-wrap:wrap;gap:5px 7px;align-items:center;padding:5px 0}.development-styles h3{font-size:12px;flex:0 0 105px;line-height:1.6}.development-styles .horse-open{display:inline-flex;width:auto}.development-notes h3{font-size:15px}.development-notes .horse-open{display:inline-flex;width:auto;vertical-align:middle;gap:4px;margin:2px}.development-notes .number-badge{width:23px;height:25px;font-size:13px}.development-pickup{line-height:2.2}
+
+/* Horse detail: observed facts first, model explanations on demand. */
+.race-explorer .explorer-detail{padding:16px;line-height:1.5}
+.race-explorer .explorer-detail .detail-header{margin-bottom:10px}
+.race-explorer .explorer-detail .detail-identity{flex:1;min-width:0}
+.race-explorer .explorer-detail .detail-identity p{margin:2px 0;color:#52687b;font-size:12px}
+.race-explorer .explorer-detail .detail-grade-neutral{border:1px solid #c9d2df;background:#f3f0f6;min-width:70px;text-align:center;border-radius:8px;padding:6px 10px;color:#34455c}
+.race-explorer .explorer-detail .detail-grade-neutral small{display:block;font-size:10px}
+.race-explorer .explorer-detail .detail-grade-neutral strong{font-size:21px;line-height:1.2}
+.race-explorer .explorer-detail h4{margin:16px 0 8px;font-size:15px}
+.race-explorer .explorer-detail .detail-stats{grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px}
+.race-explorer .explorer-detail .detail-stat{padding:9px;background:#f0f3f7}
+.race-explorer .explorer-detail .detail-stat[data-metric="ability"]{background:#e3edf8}
+.race-explorer .explorer-detail .detail-stat:is([data-metric="distance"],[data-metric="course"],[data-metric="star"],[data-metric="away"]){background:#e3f0e7}
+.race-explorer .explorer-detail .detail-stat:is([data-metric="average"],[data-metric="maximum"]){background:#f5ecde}
+.race-explorer .explorer-detail .detail-stat b{font-size:21px}
+.race-explorer .detail-observation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.race-explorer .detail-observation{border:1px solid #d9e3e8;border-radius:8px;padding:9px 11px;min-width:0;background:#f6f8fa}
+.race-explorer .detail-observation h5{font-size:13px;margin:0 0 6px;color:#2c4659}
+.race-explorer .detail-observation-strength{background:#eaf5ed;border-color:#c5dfcd}
+.race-explorer .detail-observation-strength h5{color:#286343}
+.race-explorer .detail-observation-caution{background:#fbefed;border-color:#e8cec8}
+.race-explorer .detail-observation-caution h5{color:#8a4239}
+.race-explorer .detail-observation-context{grid-column:1/-1}
+.race-explorer .detail-observation ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.race-explorer .detail-observation-context ul{grid-template-columns:repeat(3,minmax(0,1fr))}
+.race-explorer .detail-observation li{padding:4px 0;border-top:1px solid #0000000e}
+.race-explorer .detail-observation li b,.race-explorer .detail-observation li span{display:block;font-size:12px}
+.race-explorer .detail-observation li span{font-weight:400;color:#40586b}
+.race-explorer .detail-index-trend{padding:10px 12px;background:#f7f8fa;border:1px solid #dce4eb;border-radius:7px;margin-top:8px}
+.race-explorer .detail-index-trend h5{font-size:13px;margin:0 0 5px}
+.race-explorer .detail-index-trend-grid{display:grid;gap:4px}
+.race-explorer .detail-trend-item{display:grid;grid-template-columns:50px 48px minmax(0,1fr);align-items:center;gap:5px;font-size:12px}
+.race-explorer .detail-trend-item b{text-align:right;font-variant-numeric:tabular-nums}
+.race-explorer .detail-trend-track{height:12px;background:linear-gradient(to right,#edf1f5 49.8%,#8196a8 49.8%,#8196a8 50.2%,#edf1f5 50.2%);position:relative;border-radius:3px}
+.race-explorer .detail-trend-bar{height:8px;position:absolute;top:2px;background:#6286a7;width:var(--trend-size)}
+.race-explorer .detail-trend-bar.positive{left:50%}
+.race-explorer .detail-trend-bar.negative{right:50%;background:#8193a6}
+.race-explorer .detail-model-drawer{margin-top:14px;border:1px solid #d2dde6;border-radius:8px;padding:10px 12px;background:#fafbfd}
+.race-explorer .detail-model-drawer>summary{font-size:14px;font-weight:650;color:#294b64;cursor:pointer}
+@media(max-width:700px){
+ .race-explorer .explorer-detail{padding:10px}
+ .race-explorer .detail-observation-grid{grid-template-columns:1fr}
+ .race-explorer .detail-observation-context ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .race-explorer .explorer-detail .detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
