@@ -25,3 +25,29 @@ def test_requires_verified_packet_and_post_training_date():
     assert not from_verified_prediction(p,inputs,source,{})
     p["input"]["post_time"]="2026-11-25T12:00:00+09:00"
     assert not from_verified_prediction(p,inputs,source,audit)
+
+
+def test_explanation_reconciles_points_and_preserves_score():
+    from core.independent_ai import artifact, LABELS
+    from core.unified_no_class_trial import explain_points, _sigmoid
+    mode="nar"
+    model=artifact()["models"][mode]["place"]
+    labels=[LABELS[k] for k in model["fields"]]
+    entries=[(label, 0.2 if i==0 else -0.04 if i==1 else 0.0, i==1) for i,label in enumerate(labels)]
+    p=_sigmoid(model["weights"][-1]+sum(e[1] for e in entries))
+    rows=[dict(no=i,p=p,pure=50+i) for i in range(1,6)]
+    result=compute(mode,rows)
+    trial=result["1"]
+    audit=dict(contributions=entries)
+    original=deepcopy((trial,audit))
+    a=explain_points(mode,trial,audit)
+    assert a is not None
+    assert abs(a["neutral"]+sum(v for _,v,_ in a["factors"])-a["baseline"])<1e-8
+    assert abs(a["baseline"]+a["residual"]+a["normalization"]-a["final"])<1e-8
+    assert a["factors"][1][2] is True
+    assert original==(trial,audit)
+    assert explain_points(mode,trial,dict(contributions=entries[:-1])) is None
+    view=[dict(no=str(i),mode=mode,name="馬",unified_no_class_trial=result[str(i)],experimental_place_audit=audit) for i in range(1,6)]
+    html=trial_html(view)
+    assert "評価項目・モデル内の参考比重" in html and "モデル基準点" in html
+    assert "未取得・欠損処理" in html and "全頭300点への整合" in html
