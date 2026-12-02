@@ -327,6 +327,8 @@ def project(horse, source=None, race_info=None):
                 continue
             class_history[when] = dict(run, date=when.isoformat())
     class_history = [class_history[d] for d in sorted(class_history, reverse=True)[:5]]
+    from .game_ui_frames import merge_class_history
+    class_history = merge_class_history(class_history, source.get("_display_class_history"), current_day)
     changes, feature_changes = [], []
     dated = [r for r in runs if day(r.get("date")) and _started(r)]
     latest = max(dated, key=lambda r: day(r["date"])) if dated else {}
