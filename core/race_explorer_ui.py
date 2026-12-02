@@ -269,13 +269,18 @@ def _lineup_cell(horse, cells, key):
         if present(finish):
             fields.append('<span class="run-finish">着順 '+value(finish)+'</span>')
         if present(klass):
-            fields.append('<span class="run-class">クラス '+value(klass)+'</span>')
+            source = cells.get(key+"_class_source")
+            class_title = ' title="'+plain(source)+'"' if source else ''
+            fields.append('<span class="run-class"'+class_title+'>クラス '+value(klass)+'</span>')
         if fields:
             parts.append('<small class="run-finish-class">'+''.join(fields)+'</small>')
         for suffix, cls in (("_condition","run-condition"),("_date","run-date")):
             v = cells.get(key+suffix)
             if present(v):
                 parts.append('<small class="'+cls+'">'+value(v)+'</small>')
+        note = cells.get(key+"_note")
+        if present(note):
+            parts.append('<small class="run-short-review">短評：'+value(note)+'</small>')
         flag = run_review_flags(cells).get(key)
         if flag:
             parts.append('<small class="run-review-flag" title="'+plain(flag)+'">要因確認</small>')
