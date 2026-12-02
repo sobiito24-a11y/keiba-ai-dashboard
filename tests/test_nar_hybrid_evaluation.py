@@ -52,7 +52,7 @@ def test_hybrid_matches_fixed_research_formula_and_is_display_only():
     html = lineup_html(projected)
     # Its research value remains available, but no longer consumes width
     # in the normal all-runner table.
-    assert "col-nar_hybrid_score" not in html and "col-ability" not in html
+    assert "col-nar_hybrid_score" not in html and "col-ability" in html
     assert 'data-column="class_attention"' in html
 
 
