@@ -93,3 +93,31 @@ def test_five_run_actual_html_parser_keeps_three_run_default():
     assert hist["1"][-1]["date"] == "2026-07-05"
     assert hist["1"][-1]["class_raw"] == "C3二"
     assert hist["1"][-1]["finish"] == 2 and hist["1"][-1]["time_index"] is None
+
+def test_missing_class_is_filled_without_overwriting_saved_index_or_finish():
+    from core.game_ui_frames import merge_class_history, supplement_class_facts
+    from core.race_explorer_columns import _past_class
+    saved = dict(date="2026-11-20", venue="大井", distance="1200m", surface="ダ",
+                 finish="1着", time_index=60, race_name="黄葉特別競走", class_raw="未取得")
+    paper = dict(date="2026-11-20", venue="大井", distance=1200, surface="ダ",
+                 finish=1, race_id="202644112010", race_name="黄葉特別競走(C1五)",
+                 time_index=None, source="newspaper_past_block")
+    facts = dict(runs=[dict(saved, label="前走")], saved_class_history=[saved])
+    supplement_class_facts(facts, [paper], "2026-12-02")
+    for row in (facts["runs"][0], facts["saved_class_history"][0]):
+        assert _past_class(row, "nar") == "C1五"
+        assert row["finish"] == "1着" and row["time_index"] == 60
+    assert saved["class_raw"] == "未取得"
+    for conflict in (dict(paper, finish=2), dict(paper, distance=1400), dict(paper, venue="川崎")):
+        assert _past_class(merge_class_history([saved], [conflict], "2026-12-02")[0], "nar") is None
+
+
+def test_newspaper_title_link_fallback():
+    from core.game_ui_frames import newspaper_class_history
+    from core.race_explorer_columns import _past_class
+    entry = horse(1,1).replace('</dl>', '<dd><ul class="Past_Wrapper"><li class="Past">'
+        '<div class="Data01">07/25 大井 4R</div><a href="https://db.netkeiba.com/race/202644072504/">黄葉特別競走(C1五)</a>'
+        '<div class="Data04"><span class="Num">1</span></div><div class="Data09">ダ1200</div>'
+        '</li></ul></dd></dl>')
+    history, _ = newspaper_class_history(page(entry), "202608040511", {1:"テスト"}, "2026-08-04")
+    assert _past_class(history["1"][0], "nar") == "C1五"

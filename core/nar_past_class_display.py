@@ -91,6 +91,7 @@ def saved_class(run):
         return None
     def explicit(value):
         raw = unicodedata.normalize("NFKC", str(value or "")).strip()
+        raw = re.sub(r"(?<![A-Za-z0-9])([ABC])\s+([1-9])", r"\1\2", raw)
         if re.fullmatch(r"OP", raw) or re.search(r"\(\s*OP\s*\)\s*$", raw):
             return "OP"
         if re.fullmatch(r"[ABC](?:級)?", raw):
@@ -100,6 +101,9 @@ def saved_class(run):
             if found:
                 return found.group(0).strip()
         return None
+    supplemental = explicit(run.get("display_class_label"))
+    if supplemental:
+        return supplemental
     raw = explicit(run.get("class_raw"))
     title = explicit(run.get("race_name"))
     # Do not let a broad saved label swallow a more specific explicitly

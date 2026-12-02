@@ -53,3 +53,8 @@ def test_explicit_op_marker_without_sponsor_inference():
     assert saved_class(dict(venue="大井", class_raw="OP")) == "OP"
     assert saved_class(dict(venue="大井", race_name="トパーズ賞競走(OP)")) == "OP"
     assert saved_class(dict(venue="大井", race_name="SHOP賞")) is None
+
+def test_newspaper_parenthesized_and_spaced_class_names():
+    for title, expected in [("黄葉特別競走(C1五)", "C1五"), ("錦秋特別競走(C1三)", "C1三"),
+        ("トゥインク(C1八)", "C1八"), ("居木賞競走(B3)", "B3"), ("奔逸絶塵賞(B2B3)", "B2B3"), ("B 3 五", "B3 五")]:
+        assert saved_class(dict(venue="大井", race_name=title)) == expected

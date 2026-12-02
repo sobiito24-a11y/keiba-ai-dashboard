@@ -83,6 +83,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
         return {}, ["新聞のレースIDが対象レースと不一致・未確認"]
     expected = {str(k): normalize_name(v) for k,v in expected_horses.items()}
     seen, valid = set(), set()
+    titles = {}
     for entry in soup.select("dl.HorseList"):
         number = entry.select_one("dt.Waku_Horse")
         name = entry.select_one("dt.HorseName a")
@@ -95,6 +96,13 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
         seen.add(no)
         if no in expected and normalize_name(name.get_text()) == expected[no]:
             valid.add(no)
+            # Some cards put the title on the race link instead of .RaceName.
+            for past in entry.select(".Past_Wrapper li.Past")[:5]:
+                for link in past.select("a[href]"):
+                    match = re.search(r"(?:/race/|race_id=)(20\d{10})", link.get("href", ""))
+                    title = link.get_text(" ", strip=True)
+                    if match and title and title not in ("結果", "映像を見る", "レース映像", "動画"):
+                        titles.setdefault((no, match[1]), set()).add(title)
     try:
         parsed = newspaper_runs(html, limit=5)
     except (ValueError, TypeError):
@@ -111,9 +119,13 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 continue
             if when in by_date:
                 continue
+            title = run.get("race_name")
+            candidates = titles.get((no, run["race_id"]), set())
+            if (not title or title in ("結果", "映像を見る", "レース映像", "動画")) and len(candidates) == 1:
+                title = next(iter(candidates))
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
-                race_name=run.get("race_name"), class_raw=run.get("race_data2"),
+                race_name=title, class_raw=run.get("race_data2"),
                 class_grade_raw=run.get("race_grade"), finish=finish,
                 time_index=None, source="newspaper_past_block")
         if by_date:
@@ -121,8 +133,62 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
     return result, [] if result else ["照合済みの過去走なし"]
 
 
+def _known(value):
+    return value is not None and str(value).strip() not in ("", "未取得", "不明", "—", "―", "-", "nan", "None")
+
+
+def _identity_value(run, key):
+    v = run.get(key)
+    if not _known(v):
+        return None
+    s = unicodedata.normalize("NFKC", str(v)).strip()
+    if key in ("finish", "distance"):
+        match = re.fullmatch(r"(\d+)(?:\.0)?(?:着|m)?", s)
+        return int(match[1]) if match else s
+    if key == "surface":
+        return "ダ" if s in ("ダ", "ダート") else s
+    if key == "venue":
+        return s.removesuffix("競馬場")
+    return s
+
+
+def _same_start(a, b):
+    # Date equality is checked by the caller. A conflicting ID, venue,
+    # distance, surface or finish must never enrich the archived start.
+    pairs = {k: (_identity_value(a, k), _identity_value(b, k))
+             for k in ("race_id", "venue", "distance", "surface", "finish")}
+    if any(x is not None and y is not None and x != y for x, y in pairs.values()):
+        return False
+    x, y = pairs["race_id"]
+    if x and y and x == y and re.fullmatch(r"20\d{10}", str(x)):
+        return True
+    return all(pairs[k][0] is not None and pairs[k][0] == pairs[k][1]
+               for k in ("venue", "distance", "finish"))
+
+
+def _fill_class_fields(saved, extra):
+    from .nar_past_class_display import saved_class
+    out = dict(saved)
+    if not _same_start(saved, extra):
+        return out
+    # Keep scores, dates, conditions and finishes exactly as saved.
+    for key in ("race_id", "class_raw", "class_grade_raw", "race_name"):
+        if not _known(out.get(key)) and _known(extra.get(key)):
+            out[key] = extra[key]
+    # A saved sponsor title is not class evidence. Keep it intact and use
+    # a separate verified literal class label if the newspaper has one.
+    label = saved_class(extra)
+    existing = saved_class(saved)
+    if label and (not existing or
+                  (re.fullmatch(r"[ABC][1-9]?", existing) and label.startswith(existing)
+                   and label != existing)):
+        out["display_class_label"] = label
+        out["display_class_source"] = extra.get("source") or "saved_past_block"
+    return out
+
+
 def merge_class_history(saved, extra, target_date):
-    """Display-only union; never overwrite the original saved run."""
+    """Display-only union; fill missing class evidence, never saved indices."""
     from .candidate_profile import day
     target = day(target_date)
     by_date = {}
@@ -135,9 +201,40 @@ def merge_class_history(saved, extra, target_date):
             if not isinstance(run,dict):
                 continue
             when = day(run.get("date"))
-            if when and when < target and when not in by_date:
-                by_date[when] = dict(run)
+            if when and when < target:
+                if when not in by_date:
+                    by_date[when] = dict(run)
+                else:
+                    by_date[when] = _fill_class_fields(by_date[when], run)
     return [by_date[d] for d in sorted(by_date, reverse=True)[:5]]
+
+
+def supplement_class_facts(facts, extra, target_date):
+    """Keep the same three run slots; also update the five-start detail."""
+    from .candidate_profile import day
+    merged = merge_class_history(facts.get("saved_class_history"), extra, target_date)
+    by_date = {day(r.get("date")): r for r in merged}
+    facts["saved_class_history"] = merged
+    facts["runs"] = [_fill_class_fields(r, by_date[day(r.get("date"))])
+                     if isinstance(r, dict) and day(r.get("date")) in by_date else r
+                     for r in facts.get("runs", [])]
+    return facts
+
+
+def saved_class_evidence(source):
+    """Read original class/title aliases, including legacy NAR newspaper keys."""
+    from .recent_races import _nested_runs, _normalize_nested_run
+    result = []
+    for raw in _nested_runs(source):
+        if not isinstance(raw, dict):
+            continue
+        run = _normalize_nested_run(raw)
+        run.update(race_id=raw.get("race_id"),
+                   class_raw=raw.get("race_data2") or raw.get("class_raw_text") or raw.get("class_raw") or raw.get("class_text"),
+                   class_grade_raw=raw.get("race_grade") or raw.get("class_badge_raw"),
+                   source="saved_past_block")
+        result.append(run)
+    return result
 
 
 def attach_saved_frames(result, html_files):

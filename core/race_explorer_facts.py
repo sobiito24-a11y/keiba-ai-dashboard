@@ -327,8 +327,16 @@ def project(horse, source=None, race_info=None):
                 continue
             class_history[when] = dict(run, date=when.isoformat())
     class_history = [class_history[d] for d in sorted(class_history, reverse=True)[:5]]
-    from .game_ui_frames import merge_class_history
+    from .game_ui_frames import merge_class_history, saved_class_evidence, supplement_class_facts
+    # Original legacy keys and newspaper history are read-only evidence.
+    # Only supplement dates already known from saved starts here.
+    original_dates = {day(r.get("date")) for r in class_history}
+    original = [r for r in saved_class_evidence(source) if day(r.get("date")) in original_dates]
+    class_history = merge_class_history(class_history, original, current_day)
     class_history = merge_class_history(class_history, source.get("_display_class_history"), current_day)
+    projected = supplement_class_facts(dict(runs=runs, saved_class_history=class_history), [], current_day)
+    runs = projected["runs"]
+    class_history = projected["saved_class_history"]
     changes, feature_changes = [], []
     dated = [r for r in runs if day(r.get("date")) and _started(r)]
     latest = max(dated, key=lambda r: day(r["date"])) if dated else {}
