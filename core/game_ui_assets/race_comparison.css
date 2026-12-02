@@ -731,3 +731,26 @@
  .race-explorer #lineup-workspace .explorer-table .col-unified_trial_points{width:76px}
  .race-explorer #lineup-workspace .explorer-table{width:calc(var(--comparison-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-mobile-width) - var(--hidden-phone))}
 }
+
+/* Group views keep the left identity and core evidence; all columns remain
+   in the same table and all sorting/filtering/selection logic is unchanged. */
+.race-explorer #lineup-workspace .comparison-release{font-size:10px;color:#64748b;margin:0 0 6px;text-align:right}
+.race-explorer #lineup-workspace .lineup-view-tabs{display:flex;flex-wrap:wrap;gap:5px;border:0;margin:7px 0 2px;padding:0;min-width:0}
+.race-explorer #lineup-workspace .lineup-view-tabs legend{font-size:11px;color:#526879;margin-bottom:4px}
+.race-explorer #lineup-workspace .lineup-view-tabs label{position:relative;cursor:pointer}
+.race-explorer #lineup-workspace .lineup-view-tabs input{position:absolute;opacity:0;width:1px;height:1px}
+.race-explorer #lineup-workspace .lineup-view-tabs span{display:block;padding:6px 12px;border:1px solid #b7c9d7;border-radius:6px;color:#294c63;background:#fff;font-size:12px;font-weight:600}
+.race-explorer #lineup-workspace .lineup-view-tabs input:checked+span{background:#244a6c;color:white;border-color:#244a6c}
+.race-explorer #lineup-workspace .lineup-view-tabs input:focus-visible+span{outline:2px solid #2874b8;outline-offset:2px}
+.race-explorer #lineup-workspace:has(#lineup-view-fit:checked) .explorer-table [data-view-group]:not([data-view-group~="common"]):not([data-view-group~="fit"]),
+.race-explorer #lineup-workspace:has(#lineup-view-recent:checked) .explorer-table [data-view-group]:not([data-view-group~="common"]):not([data-view-group~="recent"]),
+.race-explorer #lineup-workspace:has(#lineup-view-position:checked) .explorer-table [data-view-group]:not([data-view-group~="common"]):not([data-view-group~="position"]){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-fit:checked) .explorer-table{width:calc(var(--comparison-fit-width) - var(--hidden-desktop));min-width:calc(var(--comparison-fit-width) - var(--hidden-desktop))}
+.race-explorer #lineup-workspace:has(#lineup-view-recent:checked) .explorer-table{width:calc(var(--comparison-recent-width) - var(--hidden-desktop));min-width:calc(var(--comparison-recent-width) - var(--hidden-desktop))}
+.race-explorer #lineup-workspace:has(#lineup-view-position:checked) .explorer-table{width:calc(var(--comparison-position-width) - var(--hidden-desktop));min-width:calc(var(--comparison-position-width) - var(--hidden-desktop))}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace:has(#lineup-view-fit:checked) .explorer-table{width:calc(var(--comparison-fit-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-fit-mobile-width) - var(--hidden-phone))}
+ .race-explorer #lineup-workspace:has(#lineup-view-recent:checked) .explorer-table{width:calc(var(--comparison-recent-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-recent-mobile-width) - var(--hidden-phone))}
+ .race-explorer #lineup-workspace:has(#lineup-view-position:checked) .explorer-table{width:calc(var(--comparison-position-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-position-mobile-width) - var(--hidden-phone))}
+ .race-explorer #lineup-workspace .lineup-view-tabs span{padding:6px 8px;font-size:11px}
+}

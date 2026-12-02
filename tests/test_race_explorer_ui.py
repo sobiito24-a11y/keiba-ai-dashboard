@@ -654,3 +654,25 @@ def test_phone_header_uses_native_sticky_without_host_scroll_translation():
     assert "if (!window.matchMedia('(max-width:700px)').matches) scheduleHeader();" in js
     assert ".explorer-table thead th{top:0!important}" in css
     assert "86svh" in css
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(mode):
+    _, _, info, view = field(mode, 4)
+    before = deepcopy(view)
+    doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
+    lineup = doc.select_one("#lineup-workspace")
+    assert "2026.12.02-2" in lineup.select_one(".comparison-release").text
+    radios = lineup.select('input[name="lineup-view"]')
+    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
+    assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
+    for key in ("no", "name", "odds", "popularity", "ability", "research_sabcd",
+                "independent_ai_points", "unified_trial_points"):
+        assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
+    for key, group in (("jockey","fit"), ("record_venue_distance","fit"),
+                       ("run_old","recent"), ("run_latest","recent"), ("style","position")):
+        header = lineup.select_one(f'th[data-column="{key}"]')
+        assert group in header["data-view-group"].split()
+        assert all(group in cell["data-view-group"].split()
+                   for cell in lineup.select(f'td.col-{key}'))
+    assert len(lineup.select("tbody tr[data-horse]")) == len(view)
+    assert view == before

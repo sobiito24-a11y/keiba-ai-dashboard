@@ -109,9 +109,13 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
+  const layoutRevision = '2026.12.02-2';
+  const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
-    sort: specs.has(saved.sort) ? saved.sort : (specs.has('ability') ? 'ability' : 'no'),
-    direction: specs.has(saved.sort) ? (saved.direction === 'desc' ? 'desc' : 'asc') : (specs.has('ability') ? 'desc' : 'asc'),
+    layoutRevision,
+    view: ['all','fit','recent','position'].includes(saved.view) ? saved.view : 'all',
+    sort: preserveSort ? saved.sort : (specs.has('ability') ? 'ability' : 'no'),
+    direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : (specs.has('ability') ? 'desc' : 'asc'),
     selectedOnly: saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},
@@ -378,6 +382,17 @@
     state[key] = typeof saved[key] === 'boolean' ? saved[key] : initial;
     input.checked = state[key];
     input.addEventListener('change', () => {state[key] = input.checked; persist(); resize();});
+  }
+  for (const input of document.querySelectorAll('input[name="lineup-view"]')) {
+    input.checked = state.view === input.value;
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      state.view = input.value;
+      tableScroll.scrollLeft = 0;
+      state.scrollLeft = 0;
+      persist();
+      resize();
+    });
   }
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
