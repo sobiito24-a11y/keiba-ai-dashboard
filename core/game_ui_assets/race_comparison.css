@@ -853,3 +853,21 @@
 .race-explorer #lineup-workspace .explorer-table .latest-finish-class small{color:#526374;font-size:10.5px}
 .race-explorer #lineup-workspace .explorer-table .ai-evaluation-memo strong{font-weight:600;color:#34495b}
 @media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .record-counts{font-size:12px}}
+
+/* Group related facts without rank-dependent highlighting. Preserve frame colors. */
+.race-explorer #lineup-workspace .explorer-table :is(th,td).column-section-start{border-left:1px solid #b9c6d0}
+.race-explorer #lineup-workspace .explorer-table thead :is(.col-distance,.col-course,.col-record_venue,.col-record_distance,.col-record_venue_distance){background:#eaf0f2!important}
+.race-explorer #lineup-workspace .explorer-table thead :is(.col-run_old,.col-run_middle,.col-run_latest,.col-average,.col-maximum){background:#f0eee9!important}
+.race-explorer #lineup-workspace .explorer-table thead :is(.col-ability,.col-jockey,.col-style,.col-training,.col-research_sabcd){background:#e8edf3!important}
+.race-explorer #lineup-workspace .explorer-table thead .column-label{font-weight:650}
+.race-explorer #lineup-workspace .explorer-table tbody .metric-number,
+.race-explorer #lineup-workspace .explorer-table tbody .metric-value{font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .explorer-table .comparison-metric .metric-value.missing,
+.race-explorer #lineup-workspace .explorer-table .missing-cell{font-size:10px;font-weight:400;color:#6c7884}
+.race-explorer #lineup-workspace .explorer-table .weight-provenance{font-size:9.5px;white-space:nowrap}
+.race-explorer #lineup-workspace .explorer-table .jockey-stat{color:#344c60;font-size:11px}
+.race-explorer #lineup-workspace .explorer-table .jockey-transition{font-size:10px}
+.race-explorer #lineup-workspace .explorer-table .run-finish{font-size:11px;font-weight:650}
+.race-explorer #lineup-workspace .explorer-table .run-class{font-size:10.5px}
+.race-explorer #lineup-workspace .explorer-table .run-condition{color:#4c6071}
+.race-explorer #lineup-workspace .explorer-table .record-counts{letter-spacing:.15px}
