@@ -792,6 +792,12 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
     payload=json.loads(soup.select_one("#race-data").string)
     buttons=soup.select("#lineup-workspace [data-four-rank-open]")
     assert len(buttons)==9
+    assert "four_trials" in payload
+    assert soup.select_one("#lineup-view-four").has_attr("checked")
+    assert all(b.find_parent("td",class_="col-name") for b in buttons)
+    from core.race_explorer_ui import four_trial_order
+    assert [r["data-horse"] for r in soup.select("#lineup-workspace tr[data-horse]")] == sorted(
+        (str(h["no"]) for h in view),key=lambda n:four_trial_order(n,payload["four_trials"]))
     for row,card in zip(payload["horses"],payload["cards"]):
         assert "four-rank-explanation" in card
         assert "現行SABCD" in card
