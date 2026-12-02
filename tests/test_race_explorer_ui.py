@@ -232,7 +232,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
                for t in assigned)
     assert all(t.get("retro") for t in assigned)  # 2026-10-22 was in fit period
     cells=projected_records(view)
-    headers=[s["key"] for s in columns(view) if not s.get("table_hidden")]
+    headers=[s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     assert "ability" in headers
     assert headers[headers.index("name")+1] == "odds"
     assert headers.index("research_sabcd") > headers.index("jockey")
@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-8" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-9" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -730,8 +730,11 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert "jockey_change" not in keys
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
-    assert keys[keys.index("distance"):keys.index("distance")+5] == [
-        "distance", "course", "record_venue", "record_distance", "record_venue_distance"]
+    assert keys[keys.index("distance"):keys.index("distance")+3] == [
+        "distance", "course", "record_venue_distance"]
+    for key in ("record_venue","record_distance","record_venue_distance"):
+        assert lineup.select_one(f'#filter-column option[value="{key}"]')
+    assert len(lineup.select(".stacked-condition-line")) == len(view)*3
     assert lineup.select_one("th.col-distance.column-section-start")
     assert lineup.select_one("th.col-run_old.column-section-start")
     assert view == before
