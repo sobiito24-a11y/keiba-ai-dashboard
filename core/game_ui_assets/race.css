@@ -227,3 +227,12 @@ body{color:var(--ink)}th{background:#e7edf5;color:#233952}td,tbody tr:nth-child(
  .race-explorer .detail-observation-context ul{grid-template-columns:repeat(2,minmax(0,1fr))}
  .race-explorer .explorer-detail .detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.race-explorer .detail-past-review{margin:10px 0;background:#fff;border:1px solid #ddd7ca;border-radius:8px;padding:9px 12px}
+.race-explorer .detail-past-review h4{margin:0 0 6px}
+.race-explorer .detail-past-review h5{margin:8px 0 4px;font-size:12px}
+.race-explorer .detail-past-review-item{background:#faf3e6;border-left:3px solid #b58a4e;padding:7px 9px;margin:5px 0;font-size:12px}
+.race-explorer .detail-past-review-item p{margin:2px 0}
+.race-explorer .detail-past-review-item a{color:#285579;text-decoration:underline}
+.race-explorer #lineup-workspace .explorer-table .run-review-flag{display:block;color:#855d2e;font-weight:600;font-size:10px}
+.race-explorer #lineup-workspace .explorer-table .run-blank{display:block;min-height:1px}
