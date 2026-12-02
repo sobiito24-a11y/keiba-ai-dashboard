@@ -214,6 +214,26 @@ def comparison_widths():
     return widths, mobile_widths
 
 
+# Keep identity, price, weight, pure ability and optional AI fields available
+# in every view. Switching tabs changes only presentation, not records.
+COMPARISON_UI_RELEASE = "2026.12.02-2"
+_VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
+                          "jra_body_weight", "nar_body_weight", "ability",
+                          "research_sabcd", "independent_ai_points", "unified_trial_points"))
+_VIEW_FIELDS = {
+    "fit": frozenset(("jockey", "jockey_change", "distance", "course",
+                      "record_venue", "record_distance", "record_venue_distance")),
+    "recent": frozenset(("run_old", "run_middle", "run_latest", "average", "maximum",
+                         "rest_days", "training", "weight", "weight_delta", "class_attention")),
+    "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta")),
+}
+
+
+def _view_groups(key):
+    return "common" if key in _VIEW_COMMON else " ".join(
+        group for group, fields in _VIEW_FIELDS.items() if key in fields)
+
+
 def lineup_html(view):
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
@@ -223,11 +243,15 @@ def lineup_html(view):
     widths, mobile_widths = comparison_widths()
     table_width = sum(widths.get(spec['key'], 88) for spec in shown_schema)
     mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema)
+    group_widths = "".join(
+        f";--comparison-{group}-width:{sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in fields or spec['key'] in _VIEW_COMMON)}px"
+        f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in fields or spec['key'] in _VIEW_COMMON)}px"
+        for group, fields in _VIEW_FIELDS.items())
     headers = []
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
         cls = 'col-'+key+(' col-number' if key == 'no' else '')
-        headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
+        headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" aria-sort="none"><button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
     def ability_order(horse):
         raw = cells[str(horse.get('no', ''))].get('ability')
@@ -250,7 +274,7 @@ def lineup_html(view):
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
-            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
+            content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済みクラス・組区分のみ表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
@@ -269,6 +293,7 @@ def lineup_html(view):
                 '馬名の詳細で根拠を確認できます。印・正式順位・純能力は変更しません。</p>'
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
+            '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'</p>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +nar_help+sabcd_help+retro_note+
             '<p class="help">プラス・注意材料は馬名を選択すると表示される馬別詳細で確認できます。レースピックアップにも表示しています。</p>'
@@ -276,6 +301,11 @@ def lineup_html(view):
             '<label>並び順 <select id="lineup-sort">'+_options(schema, 'no')+'</select></label>'
             '<label>方向 <select id="lineup-direction"><option value="asc">昇順</option><option value="desc" selected>降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
+            '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>脚質・位置</span></label></fieldset>'
             '<div class="lineup-evaluation-switches"><label><input type="checkbox" id="lineup-grade-visible" checked> SABCD表示</label>'
             '<label><input type="checkbox" id="lineup-independent-visible"> 独立AI点表示</label>'
             '<label><input type="checkbox" id="lineup-trial-visible"> 新統合AI点表示</label></div>'
@@ -289,7 +319,7 @@ def lineup_html(view):
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
-            '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
+            '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +class_help+
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">会場・距離実績は1着－2着－3着－着外（近3走の確認範囲）。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
