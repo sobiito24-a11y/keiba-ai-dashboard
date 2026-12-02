@@ -6,6 +6,7 @@ from .prediction_table_ui import number
 from .final_candidate_selection import formal_score
 from .race_explorer_common import comparison_index_html, number_badge, plain, value
 from .race_explorer_cards import detail_html, pickup_html, run_review_flags, four_ability_facts, _four_groups, _definition_list
+from .four_ability_trial import evaluate as evaluate_four_trial
 from .race_explorer_columns import columns, records
 from .race_explorer_visuals import ability_html, development_html, ai_score_html
 from .unified_input_audit import unified_input_audit_html
@@ -217,7 +218,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-14"
+COMPARISON_UI_RELEASE = "2026.12.02-15"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -350,11 +351,25 @@ _FOUR_SLOTS = {"distance": ("condition", "条件別能力"),
                "course": ("class", "クラス別能力"),
                "average": ("stability", "能力の安定性")}
 
+def _four_trial_data(view,cells):
+    axes={str(h.get("no","")):four_ability_facts(h,cells[str(h.get("no",""))]) for h in view}
+    # Withdrawals are not peer comparisons.
+    valid={no:x for no,x in axes.items() if not cells[no].get("withdrawn")}
+    return axes,evaluate_four_trial(valid)
+
+def _four_trial_button(no, trial):
+    grade=(trial or {}).get("grade") or "未算出"
+    status="暫定 " if (trial or {}).get("status")=="provisional" else ""
+    return ('<button type="button" class="four-trial-rank" data-four-rank-open="'+plain(no)
+            +'" aria-label="4能力試験ランクの根拠を表示"><small>4能力試験</small><b>'
+            +plain(status+grade)+'</b><small>根拠を見る</small></button>')
+
 def lineup_html(view):
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     view = restore_display_indices(view)
     schema, cells = columns(view), records(view)
+    four_facts, four_trials = _four_trial_data(view,cells)
     # Consolidate only the visual table; individual source fields and filters remain.
     shown_schema = [dict(spec, label="適性実績（近3走）") if spec["key"] == "record_venue_distance" else spec
                     for spec in schema if not spec.get("table_hidden")
@@ -384,7 +399,7 @@ def lineup_html(view):
         no = str(horse.get('no', ''))
         row = cells[no]
         content = []
-        axes = {key: values for key, _, values in _four_groups(four_ability_facts(horse,row))}
+        axes = {key: values for key, _, values in _four_groups(four_facts[no])}
         for spec in shown_schema:
             key = spec['key']
             cls = 'col-'+key+(' col-number' if key == 'no' else '')+(' column-section-start' if key in _SECTION_STARTS else '')
@@ -399,6 +414,8 @@ def lineup_html(view):
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
+            if key == "name" and no in four_trials:
+                body += _four_trial_button(no,four_trials[no])
             if key in _FOUR_SLOTS:
                 axis, title = _FOUR_SLOTS[key]
                 body = ('<div class="four-original-cell">'+body+'</div>'
@@ -447,7 +464,7 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="four-view-note">4能力は独立した保存実績です。条件・クラスは最大5走、安定性は近3走。クラス基準差は未算出。絞り込みは従来の元データに適用されます。馬名から詳細を確認できます。</p>'
+            '<p class="four-view-note">4能力試験ランクを押すと、各能力の相対点と配点を確認できます。未検証の研究値で、現行SABCD・並び順・採点は変更しません。条件・クラスは最大5走、安定性は近3走。クラス基準差は未算出。</p>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認</p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
@@ -472,13 +489,14 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     view = restore_display_indices(view)
     context = view[0].get('race_context', {}) if view else {}
     schema, cells = columns(view), records(view)
+    _, four_trials = _four_trial_data(view,cells)
     horses = []
     for horse in view:
         sort = dict(horse.get('sort_values') or {})
         sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses,
-                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[detail_html(h) for h in view],
+                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[detail_html(h, four_trial=four_trials.get(str(h.get('no','')))) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
