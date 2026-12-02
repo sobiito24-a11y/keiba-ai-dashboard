@@ -294,3 +294,18 @@ def test_four_ability_single_run_is_not_stability_and_cancelled_not_counted():
     x=four_ability_facts(h,{},facts)
     assert x["same"]["n"]==1 and x["same"]["mean"]==0
     assert x["recent"]["sd"] is None
+
+def test_four_trial_missing_and_relative_breakdown():
+    from core.four_ability_trial import evaluate
+    def data(v, missing=False, too_few=False):
+        return dict(base=v,same=dict(n=2,median=v),same_class=dict(n=0 if missing else 2,mean=v),
+                    recent=dict(n=1 if too_few else 3,median=v,sd=0))
+    facts={"1":data(90),"2":data(50),"3":data(10),"4":data(80,missing=True),"5":data(20,missing=True,too_few=True)}
+    before=deepcopy(facts)
+    rows=evaluate(facts)
+    assert rows["1"]["grade"]=="S" and rows["1"]["coverage"]==4
+    assert rows["4"]["status"]=="provisional" and rows["4"]["axes"]["class"]["percentile"] is None
+    assert rows["4"]["axes"]["class"]["contribution"]==12.5
+    assert rows["5"]["grade"] is None and rows["5"]["score"] is None
+    assert sum(r["contribution"] for r in rows["4"]["axes"].values())==rows["4"]["score"]
+    assert facts==before
