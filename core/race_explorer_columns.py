@@ -269,6 +269,12 @@ def columns(view, *, review=False):
         "rest_days", "weight", "weight_delta",
         "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
     )
+    # Live comparison: retain popularity in saved records and the audit/review
+    # schema, but omit its table column and place the current grade beside ability.
+    if not review:
+        live_keys = [key for key in visible_keys if key not in ("popularity", "research_sabcd")]
+        live_keys.insert(live_keys.index("ability"), "research_sabcd")
+        visible_keys = tuple(live_keys)
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}
     if len(existing) != len(result) or not visible.issubset(existing):

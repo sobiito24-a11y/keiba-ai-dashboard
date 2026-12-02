@@ -218,7 +218,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.02-16"
+COMPARISON_UI_RELEASE = "2026.12.02-17"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -416,11 +416,6 @@ def lineup_html(view):
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
-            if key == "name":
-                finishes = [row.get(k+"_finish") for k in ("run_old","run_middle","run_latest")]
-                known = [plain(f) if f and str(f) not in ("未取得","—","-") else "―" for f in finishes]
-                if any(f != "―" for f in known):
-                    body += '<small class="compact-history">近3走 '+ ' → '.join(known)+'</small>'
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+body+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
@@ -447,7 +442,6 @@ def lineup_html(view):
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-compact" value="compact"><span>コンパクト</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
@@ -464,7 +458,6 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="compact-view-note">現行SABCD・純能力・近3走着順。馬名を押すと詳細、全項目で従来の表を確認できます。</p>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認</p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'

@@ -78,13 +78,14 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
         assert headers.index('調教') == headers.index('脚質・位置') + 1
     assert '同場同距離指数' not in headers
     assert 'オッズ単複' in headers and '脚質・位置' in headers
-    assert headers[-3:] == ['SABCD', '独立AI点（研究）', '新統合AI点（試験）']
+    assert headers[-2:] == ['独立AI点（研究）', '新統合AI点（試験）']
     assert '4角想定' not in headers and '序盤傾向' not in headers
     specs=columns(view)
     keys=[spec['key'] for spec in specs]
     table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden') and spec['key'] not in ('record_venue','record_distance')]
     assert [header['data-column'] for header in lineup.select('th')]==table_keys
-    assert lineup.select('th.col-popularity, td.col-popularity')
+    assert not lineup.select('th.col-popularity, td.col-popularity')
+    assert lineup.select('th.col-odds, td.col-odds')
     assert lineup.select_one('#lineup-sort option[value="independent_ai_rank"]').text == '独立AI順'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
@@ -94,7 +95,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
     assert '純能力指数' in headers
-    assert headers.index('SABCD') > headers.index('脚質・位置')
+    assert headers.index('SABCD') + 1 == headers.index('純能力指数')
     assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'research_sabcd'
     assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
     assert lineup.select_one('#lineup-grade-visible').has_attr('checked')
@@ -662,11 +663,11 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-16" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-17" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["compact", "all", "fit", "recent", "position"]
+    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
-    for key in ("no", "name", "odds", "popularity", "ability", "research_sabcd",
+    for key in ("no", "name", "odds", "ability", "research_sabcd",
                 "independent_ai_points", "unified_trial_points"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
     for key, group in (("jockey","fit"), ("record_venue_distance","fit"),
@@ -775,7 +776,7 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     before=deepcopy(view)
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
     lineup=soup.select_one("#lineup-workspace")
-    assert lineup.select_one("#lineup-view-compact")
+    assert not lineup.select_one("#lineup-view-compact")
     assert lineup.select_one("#lineup-view-all").has_attr("checked")
     assert len(lineup.select("tr[data-horse]"))==9
     assert not lineup.select(".four-slot-cell,.four-original-cell,.four-slot-heading")

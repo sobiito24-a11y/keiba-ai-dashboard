@@ -42,18 +42,19 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     specs=columns(view)
     keys=[item["key"] for item in specs]
     assert len(keys)==len(set(keys))
-    assert not next(s for s in specs if s["key"] == "popularity").get("table_hidden")
+    assert next(s for s in specs if s["key"] == "popularity").get("table_hidden")
+    assert not next(s for s in columns(view, review=True) if s["key"] == "popularity").get("table_hidden")
     assert next(s for s in specs if s["key"] == "independent_ai_rank")["label"] == "独立AI順"
     visible = [spec["key"] for spec in specs if not spec.get("table_hidden")]
     assert visible == [
-        "user", "frame", "no", "name", "odds", "popularity",
+        "user", "frame", "no", "name", "odds",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
-        "ability", "jockey", "style",
+        "research_sabcd", "ability", "jockey", "style",
         *(['training'] if mode == 'jra' else []),
         "distance", "course", "record_venue", "record_distance", "record_venue_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta",
-        "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
+        "class_attention", "ai_memo", "independent_ai_points", "unified_trial_points",
     ]
     if mode == "nar":
         assert "nar_hybrid_score" in keys and "nar_hybrid_rank" in keys
@@ -238,9 +239,9 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     visible=[item["key"] for item in specs if not item.get("table_hidden")]
     assert hidden not in visible
     assert "class_attention" in visible
-    assert visible[-5:] == ["class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points"]
+    assert visible[-4:] == ["class_attention", "ai_memo", "independent_ai_points", "unified_trial_points"]
     assert "ability" in visible
-    assert visible.index("research_sabcd") > visible.index("style")
+    assert visible.index("research_sabcd") + 1 == visible.index("ability")
     if mode=="nar":
         assert "nar_hybrid_rank" not in visible
     else:
