@@ -411,6 +411,19 @@ def four_rank_reason_html(trial, old_grade=None):
            + (' ／ 相対点 '+f'{score:.1f}' if score is not None else '')+'</p>',
            '<p class="detail-note">現行SABCD：'+value(old_grade)+'。新ランクは試験用の相対評価であり、確率・正式採点ではありません。</p>',
            '<div class="four-ability-grid">']
+    known_axes = [key for key in AXES if trial["axes"][key]["percentile"] is not None]
+    if score is not None:
+        ordered=sorted(known_axes,key=lambda k:trial["axes"][k]["percentile"],reverse=True)
+        strongest=LABELS[ordered[0]]
+        weakest=LABELS[ordered[-1]]
+        lower={"S":80,"A":65,"B":45,"C":25,"D":0}[grade]
+        upper={"S":100,"A":80,"B":65,"C":45,"D":25}[grade]
+        parts.insert(3,'<p class="four-rank-summary">'+plain(
+            grade+status+'：相対点 '+f'{score:.1f}'+'。'+str(lower)+'〜'+str(upper)
+            +'の判定帯。比較できた項目では'+strongest+'が最も高く、'+weakest+'が最も低い。'
+            +(' 未確認1項目は中立補完。' if trial["coverage"]==3 else ''))+'</p>')
+    else:
+        parts.insert(3,'<p class="four-rank-summary">比較できる項目が3つ未満のためランク未算出。能力が低いという意味ではありません。</p>')
     for key in AXES:
         row=trial["axes"][key]
         pct=row["percentile"]
