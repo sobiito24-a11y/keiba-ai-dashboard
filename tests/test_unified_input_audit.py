@@ -10,10 +10,10 @@ def test_class_input_audit_readonly_and_no_trial_score():
     r=class_input_rows(view)[0]
     assert (r["dated"],r["indexed"],r["classified"])==(2,2,1)
     html=unified_input_audit_html(view)
-    assert '統合AI点は未表示' in html and 'C2九' in html and 'クラス未確認' in html
+    assert '旧クラス補正モデルの点数は表示しません' in html and 'C2九' in html and 'クラス未確認' in html
     assert '&lt;馬&gt;' in html and '指数 99' not in html and '試験スコア' not in html
     assert before==view
 
 def test_empty_audit_does_not_invent_inputs():
     html=unified_input_audit_html([])
-    assert '全0頭' in html and '統合AI点は未表示' in html
+    assert '全0頭' in html and '旧クラス補正モデルの点数は表示しません' in html
