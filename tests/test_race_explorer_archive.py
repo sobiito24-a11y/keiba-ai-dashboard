@@ -29,8 +29,13 @@ def _assert_comparison(view):
     before = deepcopy(view)
     dom, data = _document_data(view)
     rows = dom.select("tr[data-horse]")
+    from core.race_explorer_columns import records
+    cells = records(view)
+    def expected_order(no):
+        p = cells[str(no)]["ability"]
+        return p is None, -p if p is not None else 0, int(no)
     assert [row["data-horse"] for row in rows] == sorted(
-        (horse["no"] for horse in view), key=int)
+        (str(horse["no"]) for horse in view), key=expected_order)
     checks = dom.select("input[data-user-check]")
     assert len(checks) == len(view) == 8
     assert not any(check.has_attr("checked") for check in checks)

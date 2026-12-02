@@ -200,6 +200,7 @@ def _records(current, runs):
     records = []
     for key, required, label in specs:
         starts = top3 = unknown = 0
+        counts = [0, 0, 0, 0]
         for run in runs:
             if _present(run.get("date")) == "":
                 unknown += 1
@@ -219,13 +220,21 @@ def _records(current, runs):
                 continue
             starts += 1
             top3 += isinstance(finish, int) and finish <= 3
+            counts[finish - 1 if isinstance(finish, int) and 1 <= finish <= 3 else 3] += 1
         detail = (f"{label}：{starts}戦{top3}回3着以内（近3走の範囲）"
                   if all(current.get(k) for k in required)
                   else f"{label}：未取得（今回条件未取得・近3走の範囲）")
         if unknown:
             detail += f"・未確認{unknown}走"
+        breakdown = (f"{label}：{'-'.join(map(str, counts))}（{starts}走・近3走）"
+                     if starts else f"{label}：近3走内の確認実績なし")
+        if not all(current.get(k) for k in required):
+            breakdown = f"{label}：今回条件未取得"
+        elif unknown:
+            breakdown += f"・未確認{unknown}走"
         records.append(dict(key=key, label=label, starts=starts, top3=top3,
-                            unknown=unknown, scope=SCOPE, text=detail))
+                            unknown=unknown, scope=SCOPE, text=detail,
+                            counts=counts, counts_text=breakdown))
     return records
 
 
@@ -253,6 +262,33 @@ def project(horse, source=None, race_info=None):
     audit = _mapping(evidence.get("audit"))
     metrics = deepcopy(_mapping(horse.get("final_metrics")) or candidate_metrics(horse, source))
     runs = _runs(profile, metrics, race_info)
+    # Only matching, dated prior starts from the same saved horse row.
+    # Never substitute today's observed weight or infer a missing finish.
+    current_day = day(_first(race_info, ("race_date", "date", "開催日")))
+    history = source.get("_past_runs")
+    paired = []
+    known_paired = 0
+    if current_day and isinstance(history, (list, tuple)):
+        for run in runs:
+            dated = day(run.get("date"))
+            finish = _finish(run.get("finish"))
+            if not dated or dated >= current_day or finish not in (1, 2):
+                continue
+            known_paired += 1
+            matches = [raw for raw in history if isinstance(raw, Mapping)
+                       and raw.get("label") == run["label"]
+                       and day(raw.get("race_date")) == dated
+                       and _finish(raw.get("position")) == finish]
+            if len(matches) != 1:
+                continue
+            raw = _present(matches[0].get("previous_body_weight"))
+            match = re.fullmatch(r"(\d{3})(?:\s*kg)?(?:\s*\([+−±-]?\d{1,2}\))?", raw)
+            if match and 250 <= int(match[1]) <= 750:
+                paired.append(int(match[1]))
+    saved_paired_weights = dict(low=min(paired) if paired else None,
+                                high=max(paired) if paired else None,
+                                count=len(paired), known_paired=known_paired,
+                                scope="近3走・保存実績")
     rest_days, rest_label, rest_status = _rest(source, profile, audit, race_info)
     current_jockey, previous_jockey, jockey_status, jockey_change = _jockey(source, horse, audit)
     current_weight, previous_weight, weight_delta, weight_label, weight_delta_label = _weights(source, audit)
@@ -303,6 +339,7 @@ def project(horse, source=None, race_info=None):
                 current_weight=current_weight, previous_weight=previous_weight,
                 weight_delta=weight_delta, weight_label=weight_label, weight_delta_label=weight_delta_label,
                 training=grade, runs=runs, condition_records=records,
+                saved_paired_weights=saved_paired_weights,
                 features=list(dict.fromkeys(features))[:3], changes=list(dict.fromkeys(changes)),
                 stable_comment_raw=comment, stable_comment_source=comment_source,
                 interpretation=interpretation or MISSING,

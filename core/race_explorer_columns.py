@@ -156,9 +156,12 @@ def columns(view, *, review=False):
         _spec("user", "自分の✓", "boolean"),
         _spec("frame", "枠番", "number"), _spec("no", "馬番", "number"),
         _spec("name", "馬名・性齢", "text"), _spec("age", "性齢", "text", table_hidden=True),
-        _spec("jockey", "騎手", "text"), _spec("odds", "オッズ単複", "number"),
+        _spec("jockey", "騎手・複勝率", "text"),
+        _spec("jockey_place_rate", "騎手複勝率", "number", table_hidden=True),
+        _spec("jockey_sample_size", "騎手対象走数", "number", table_hidden=True),
+        _spec("odds", "オッズ単複", "number"),
         _spec("place_odds", "複勝", "number"),
-        _spec("popularity", "人気", "rank", table_hidden=True),
+        _spec("popularity", "人気", "rank"),
         # Formal pre-race rank, not research SABCD and not pure ability.
         # NAR rows without an actual formal score remain unavailable.
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
@@ -196,7 +199,10 @@ def columns(view, *, review=False):
     result.insert(at, _spec("class_attention", "前走クラス", "text"))
     # One visible research grade: the weight/class shadow model.
     # The old 8-feature grade is retained only as hidden audit data.
-    result.insert(at + 1, _spec("research_sabcd", "独立AI/ランク", "text"))
+    result.insert(at + 1, _spec("research_sabcd", "SABCD", "grade", options=["S", "A", "B", "C", "D"]))
+    result.append(_spec("independent_ai_points", "独立AI点（研究）", "number"))
+    result.append(_spec("unified_trial_points", "新統合AI点（試験）", "number"))
+    result.append(_spec("unified_trial_rank", "新統合AI順位（試験）", "rank", table_hidden=True))
     result.append(_spec("research_sabcd_old", "旧研究SABCD", "text", table_hidden=True))
     result.append(_spec("class_attention_reason", "クラス・重賞根拠", "text", table_hidden=True))
     result.append(_spec("research_sabcd_reason", "研究SABCDの根拠", "text", table_hidden=True))
@@ -254,16 +260,15 @@ def columns(view, *, review=False):
     # The separate place-odds field stays filterable while the table presents
     # win/place in a single column.
     visible_keys = (
-        "user", "frame", "no", "name", "research_sabcd",
-        *(("ability",) if review else ()), "jockey", "odds",
+        "user", "frame", "no", "name", "odds", "popularity",
         ("jra_body_weight" if jra else "nar_body_weight"),
-        "style",
+        "ability", "jockey", "style",
         *(("training",) if jra else ()),
         "distance", "course",
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta", "jockey_change",
         "record_venue", "record_distance", "record_venue_distance",
-        "class_attention", "ai_memo",
+        "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
     )
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}
@@ -314,7 +319,7 @@ def _reference_score(horse):
 
 def _record_text(facts):
     raw = facts.get("condition_records")
-    return {item.get("key"): _text(item.get("text")) for item in raw
+    return {item.get("key"): _text(item.get("counts_text") or item.get("text")) for item in raw
             if isinstance(item, Mapping) and isinstance(item.get("key"), str)} if isinstance(raw, (list, tuple)) else {}
 
 
@@ -357,6 +362,25 @@ def records(view, *, detail=False):
     serialized here and no rank is calculated from scores or odds.
     """
     result = {}
+    # Mirror the trial panel's all-runner validity check. A partial or
+    # mismatched packet never becomes a new integrated score.
+    trial_rows = {}
+    for raw in view or ():
+        h = _mapping(raw)
+        t = _mapping(h.get("unified_no_class_trial"))
+        p = _number(t.get("score"))
+        rank = _integer(t.get("rank"))
+        no = _integer(h.get("no"))
+        if (t.get("version") != "unified-no-class-trial-20261202-v1"
+                or t.get("status") != "research_only_uncalibrated"
+                or p is None or not 0 <= p <= 1 or rank is None or no is None or no in trial_rows):
+            trial_rows = {}
+            break
+        trial_rows[no] = (p, rank)
+    if (len(trial_rows) <= 3 or len(trial_rows) != len(view or ())
+            or {rank for p, rank in trial_rows.values()} != set(range(1, len(trial_rows)+1))
+            or abs(sum(p for p, rank in trial_rows.values()) - 3) > 1e-7):
+        trial_rows = {}
     for raw in view or ():
         horse = _mapping(raw)
         no = str(horse.get("no", ""))
@@ -400,8 +424,16 @@ def records(view, *, detail=False):
             body_delta = -body_delta
         paired_low = _integer(body.get("paired_min_kg"), minimum=250, maximum=750)
         paired_high = _integer(body.get("paired_max_kg"), minimum=250, maximum=750)
-        if paired_low is None or paired_high is None or paired_low > paired_high:
-            paired_low = paired_high = None
+        paired_scope = ("取得元の連対時実績（JRA直近4走）" if mode_jra else "取得元の連対時実績") if paired_low is not None and paired_high is not None and paired_low <= paired_high else None
+        paired_count = _integer(body.get("paired_count"), minimum=0)
+        if paired_scope is None:
+            prior = _mapping(facts.get("saved_paired_weights"))
+            lo = _integer(prior.get("low"), minimum=250, maximum=750)
+            hi = _integer(prior.get("high"), minimum=250, maximum=750)
+            count = _integer(prior.get("count"))
+            paired_low, paired_high = (lo, hi) if lo is not None and hi is not None and lo <= hi and count else (None, None)
+            paired_count = count
+            paired_scope = "近3走・保存実績" if paired_low is not None else None
         class_attention = _mapping(_mapping(horse.get("profile")).get("class_attention"))
         sabcd = _mapping(horse.get("research_sabcd"))
         sabcd_trial = _mapping(horse.get("research_sabcd_weight_class"))
@@ -416,11 +448,24 @@ def records(view, *, detail=False):
         merged_tier, ai_rank, ai_score = _verified_independent(
             independent, unified, maximum=None if detail else len(view))
         tier = sabcd.get("grade") if sabcd.get("grade") in ("S", "A", "B", "C", "D") else None
+        # Use the existing saved, horse-matched jockey audit, never a new estimate.
+        jockey_audit = _mapping(_mapping(_mapping(horse.get("candidate_evidence")).get("audit")).get("jockey"))
+        jockey_name = _text(facts.get("current_jockey", horse.get("jockey")))
+        previous_jockey = _text(facts.get("previous_jockey"))
+        from .jockey_positive import identity
+        matched_jockey = (bool(jockey_name) and identity(jockey_name) ==
+                          identity(jockey_audit.get("current_jockey_name")))
+        jockey_n = _integer(jockey_audit.get("current_jockey_sample_size"), minimum=0) if matched_jockey else None
+        jockey_rate = _number(jockey_audit.get("current_jockey_place_rate")) if matched_jockey else None
+        if jockey_n is None or jockey_n == 0 or jockey_rate is None or not 0 <= jockey_rate <= 100:
+            jockey_rate = None
         item = dict(
             user=False, frame=_integer(horse.get("frame"), maximum=8),
             no=_integer(horse.get("no")), name=_text(horse.get("name")),
             age=_text(horse.get("age")),
-            jockey=_text(facts.get("current_jockey", horse.get("jockey"))),
+            jockey=jockey_name, previous_jockey=previous_jockey,
+            jockey_place_rate=jockey_rate, jockey_sample_size=jockey_n,
+            jockey_stat_condition=_text(jockey_audit.get("jockey_stat_condition")) if matched_jockey else None,
             odds=odds, place_odds=place_low, place_odds_high=place_high,
             popularity=popularity, score=score, rank=rank,
             nar_body_weight=body_kg if not mode_jra else None,
@@ -433,6 +478,10 @@ def records(view, *, detail=False):
             jra_body_weight_min=paired_low if mode_jra else None,
             nar_body_weight_max=paired_high if not mode_jra else None,
             jra_body_weight_max=paired_high if mode_jra else None,
+            nar_body_weight_paired_scope=paired_scope if not mode_jra else None,
+            jra_body_weight_paired_scope=paired_scope if mode_jra else None,
+            nar_body_weight_paired_count=paired_count if not mode_jra else None,
+            jra_body_weight_paired_count=paired_count if mode_jra else None,
             nar_body_weight_prestart=(body.get("prestart_observed") is True) if not mode_jra else False,
             jra_body_weight_prestart=(body.get("prestart_observed") is True) if mode_jra else False,
             nar_body_weight_observed_at=_text(body.get("retrieved_at")) if not mode_jra else None,
@@ -457,6 +506,11 @@ def records(view, *, detail=False):
             unified_sabcd_rank=_integer(unified.get("rank")),
             independent_ai_rank=ai_rank,
             independent_ai_sabcd_score=ai_score,
+            independent_ai_points=ai_score * 100 if ai_score is not None else None,
+            unified_trial_points=(trial_rows[_integer(horse.get("no"))][0] * 100
+                                  if _integer(horse.get("no")) in trial_rows else None),
+            unified_trial_rank=(trial_rows[_integer(horse.get("no"))][1]
+                                if _integer(horse.get("no")) in trial_rows else None),
             unified_sabcd_status=_text(unified.get("status")),
             # Historical 8-feature model stays available for auditing only.
             research_sabcd_old=tier,
