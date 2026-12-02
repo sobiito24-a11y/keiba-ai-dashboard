@@ -218,3 +218,12 @@ def test_past_run_review_flags_only_observed_declines_and_explicit_status():
     assert html.a["href"].endswith("202650110504/")
     facts["runs"][0]["date"]="2026-12-02"
     assert BeautifulSoup(_past_run_review_html(h,cells,facts),"html.parser").a is None
+
+def test_class_history_display_keeps_explicit_dates_and_zero_index():
+    from core.race_explorer_cards import _class_history_html
+    facts = {"saved_class_history":[dict(date="2026-09-17",venue="園田",surface="ダ",distance="1400m",class_raw="C3二",finish="2着",time_index=0)]}
+    before = deepcopy(facts)
+    soup = BeautifulSoup(_class_history_html({"mode":"nar"},facts),"html.parser")
+    assert "2026-09-17" in soup.text and "2着" in soup.text
+    assert soup.select_one("tbody tr td:last-child").text == "0"
+    assert facts == before
