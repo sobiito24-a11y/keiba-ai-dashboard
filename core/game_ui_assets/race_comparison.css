@@ -754,3 +754,85 @@
  .race-explorer #lineup-workspace:has(#lineup-view-position:checked) .explorer-table{width:calc(var(--comparison-position-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-position-mobile-width) - var(--hidden-phone))}
  .race-explorer #lineup-workspace .lineup-view-tabs span{padding:6px 8px;font-size:11px}
 }
+
+/* Compact Dashboard comparison only. Per-cell widths originate in Python,
+   so the fixed offsets and summed table widths use the same dimensions. */
+.race-explorer #lineup-workspace{margin:12px 0;min-width:0}
+.race-explorer #lineup-workspace .explorer-section-heading{margin:0 0 4px}
+.race-explorer #lineup-workspace .comparison-release{margin:0 0 3px}
+.race-explorer #lineup-workspace .lineup-control-panel{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;padding:7px 9px;background:#fff;border:1px solid #d5e1eb;border-radius:7px;margin:5px 0}
+.race-explorer #lineup-workspace .lineup-toolbar{display:flex;flex:1 1 auto;align-items:center;flex-wrap:wrap;gap:5px 8px;padding:0;margin:0;border:0;background:transparent}
+.race-explorer #lineup-workspace .lineup-toolbar label{gap:4px;font-size:11px}
+.race-explorer #lineup-workspace .lineup-toolbar select,
+.race-explorer #lineup-workspace .lineup-toolbar button{min-height:30px;padding:3px 6px;font-size:11px}
+.race-explorer #lineup-workspace .lineup-view-tabs{order:-1;flex:0 1 auto;margin:0;gap:3px}
+.race-explorer #lineup-workspace .lineup-view-tabs legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.race-explorer #lineup-workspace .lineup-view-tabs span{padding:5px 8px;font-size:11px;line-height:1.3}
+.race-explorer #lineup-workspace .lineup-evaluation-switches{flex:0 1 auto;gap:4px 9px;padding:0;font-size:11px}
+.race-explorer #lineup-workspace .lineup-evaluation-switches label{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.race-explorer #lineup-workspace .lineup-evaluation-switches input{margin:0}
+.race-explorer #lineup-workspace .column-filters{padding:3px 8px;margin:4px 0}
+.race-explorer #lineup-workspace .column-filters>summary{min-height:22px;font-size:11px}
+.race-explorer #lineup-workspace #active-column-filters{margin:4px 0}
+.race-explorer #lineup-workspace #active-column-filters:empty{display:none}
+.race-explorer #lineup-workspace .lineup-reading-guide{padding:5px 3px;font-size:11px;color:#536c80}
+.race-explorer #lineup-workspace .lineup-reading-guide>summary{cursor:pointer;font-weight:600}
+.race-explorer #lineup-workspace .explorer-table{border-collapse:separate;border-spacing:0;--grade-cut:0px;--independent-cut:92px;--trial-cut:92px;--grade-phone-cut:0px;--independent-phone-cut:76px;--trial-phone-cut:76px}
+.race-explorer #lineup-workspace:not(:has(#lineup-grade-visible:checked)) .explorer-table{--grade-cut:56px;--grade-phone-cut:52px}
+.race-explorer #lineup-workspace .explorer-table :is(th,td)[data-view-group]{
+ box-sizing:border-box;width:var(--cell-width);min-width:var(--cell-width);max-width:var(--cell-width);
+ padding:4px 3px;height:auto;line-height:1.25;font-size:12px;box-shadow:none
+}
+.race-explorer #lineup-workspace .explorer-table thead th[data-view-group]{font-size:10.5px;padding:3px 2px;line-height:1.2}
+.race-explorer #lineup-workspace .explorer-table :is(th,td).col-user{left:0;padding:2px 1px}
+.race-explorer #lineup-workspace .explorer-table :is(th,td).col-frame{left:30px;padding:2px 1px}
+.race-explorer #lineup-workspace .explorer-table :is(th,td).col-number{left:54px;padding:2px 1px}
+.race-explorer #lineup-workspace .explorer-table :is(th,td).col-name{left:88px;padding:3px 5px;box-shadow:2px 0 3px #294c6317}
+.race-explorer #lineup-workspace .explorer-table .column-sort{min-height:20px;padding:1px 0;font-size:inherit;line-height:1.2}
+.race-explorer #lineup-workspace .explorer-table .column-filter{min-width:14px;min-height:16px;padding:0;margin-left:1px}
+.race-explorer #lineup-workspace .explorer-table .column-filter::before{font-size:13px}
+.race-explorer #lineup-workspace .explorer-table .horse-select{min-height:30px;padding:0}
+.race-explorer #lineup-workspace .explorer-table .horse-select strong{font-size:12px;line-height:1.3}
+.race-explorer #lineup-workspace .explorer-table .horse-name-age{flex-wrap:wrap;gap:0 3px}
+.race-explorer #lineup-workspace .explorer-table .user-check-target{min-height:30px}
+.race-explorer #lineup-workspace .explorer-table .user-horse-check{width:19px;height:19px;min-width:19px;margin:0}
+.race-explorer #lineup-workspace .explorer-table .number-badge{width:25px;height:27px;font-size:14px}
+.race-explorer #lineup-workspace .explorer-table .metric-number,
+.race-explorer #lineup-workspace .explorer-table .comparison-metric .metric-value{font-size:15px;line-height:1.18}
+.race-explorer #lineup-workspace .explorer-table .metric-rank{font-size:10px;line-height:1.2}
+.race-explorer #lineup-workspace .explorer-table td small{font-size:10px;line-height:1.22;margin:1px 0 0}
+.race-explorer #lineup-workspace .explorer-table td .run-finish-class{font-size:10px;gap:0 3px;margin:1px 0;line-height:1.22}
+.race-explorer #lineup-workspace .explorer-table td .run-condition{font-size:10px;color:#506c82;line-height:1.22}
+.race-explorer #lineup-workspace .explorer-table td .run-short-review{display:none}
+.race-explorer #lineup-workspace .explorer-table .jockey-evidence,
+.race-explorer #lineup-workspace .explorer-table :is(.col-record_venue,.col-record_distance,.col-record_venue_distance,.col-jockey_change) .comparison-snippet{
+ display:block;-webkit-line-clamp:unset;line-clamp:unset;max-height:none;overflow:visible;white-space:normal;overflow-wrap:anywhere;line-height:1.24
+}
+.race-explorer #lineup-workspace .explorer-table .jockey-evidence strong{font-size:12px}
+.race-explorer #lineup-workspace .explorer-table .jockey-stat{color:#36566d}
+.race-explorer #lineup-workspace .explorer-table .jockey-transition{color:#506c82}
+.race-explorer #lineup-workspace .explorer-table .odds-both-cell,
+.race-explorer #lineup-workspace .explorer-table .running-style-cell{min-height:0;gap:1px}
+.race-explorer #lineup-workspace .explorer-table .odds-both-cell .metric-number{font-size:13px}
+.race-explorer #lineup-workspace .explorer-table .odds-both-cell .place-odds-range{font-size:10px}
+.race-explorer #lineup-workspace .explorer-table .nar-bodyweight-inline{max-width:100%;white-space:normal;gap:0}
+.race-explorer #lineup-workspace .explorer-table .nar-bodyweight-paired{white-space:normal}
+.race-explorer #lineup-workspace .explorer-table .independent-ai-evaluation .research-sabcd{font-size:19px;line-height:1.1}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace .lineup-control-panel{padding:5px;gap:5px}
+ .race-explorer #lineup-workspace .lineup-toolbar{gap:4px 6px}
+ .race-explorer #lineup-workspace .lineup-toolbar label{flex:0 1 auto}
+ .race-explorer #lineup-workspace .lineup-toolbar label:nth-child(2){flex:0 1 auto}
+ .race-explorer #lineup-workspace .lineup-toolbar select,
+ .race-explorer #lineup-workspace .lineup-toolbar button{min-height:34px}
+ .race-explorer #lineup-workspace .lineup-view-tabs span{padding:6px 7px}
+ .race-explorer #lineup-workspace .explorer-table :is(th,td)[data-view-group]{width:var(--cell-phone-width);min-width:var(--cell-phone-width);max-width:var(--cell-phone-width);padding:3px 2px;font-size:11px}
+ .race-explorer #lineup-workspace .explorer-table :is(th,td).col-user{left:0;padding:0}
+ .race-explorer #lineup-workspace .explorer-table :is(th,td).col-frame{left:28px;padding:2px 1px}
+ .race-explorer #lineup-workspace .explorer-table :is(th,td).col-number{left:50px;padding:2px 1px}
+ .race-explorer #lineup-workspace .explorer-table :is(th,td).col-name{left:80px;padding:2px 3px}
+ .race-explorer #lineup-workspace .explorer-table .horse-select,
+ .race-explorer #lineup-workspace .explorer-table .user-check-target{min-height:36px}
+ .race-explorer #lineup-workspace .explorer-table .horse-select strong{font-size:11px}
+ .race-explorer #lineup-workspace .explorer-table td small{font-size:9.5px}
+}

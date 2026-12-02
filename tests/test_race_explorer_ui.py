@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-2" in lineup.select_one(".comparison-release").text
+    assert "2026.12.02-3" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -675,4 +675,27 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
         assert all(group in cell["data-view-group"].split()
                    for cell in lineup.select(f'td.col-{key}'))
     assert len(lineup.select("tbody tr[data-horse]")) == len(view)
+    assert view == before
+
+def test_compact_lineup_preserves_all_columns_and_exact_widths():
+    from core.race_explorer_ui import lineup_widths
+    _, _, info, view = field("jra", 4)
+    before = deepcopy(view)
+    doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
+    lineup = doc.select_one("#lineup-workspace")
+    widths, phone = lineup_widths()
+    assert sum(widths[k] for k in ("user", "frame", "no", "name")) == 232
+    assert sum(phone[k] for k in ("user", "frame", "no", "name")) == 180
+    headers = lineup.select("thead th[data-column]")
+    assert [h["data-column"] for h in headers] == [s["key"] for s in columns(view) if not s.get("table_hidden")]
+    for h in headers:
+        key = h["data-column"]
+        expected = f"--cell-width:{widths.get(key,88)}px;--cell-phone-width:{phone.get(key,72)}px"
+        assert h["style"] == expected
+        assert all(cell["style"] == expected for cell in lineup.select(f"tbody td.col-{key}"))
+    assert lineup.select_one(".lineup-control-panel .lineup-view-tabs")
+    assert lineup.select_one(".lineup-control-panel .lineup-evaluation-switches")
+    assert lineup.select_one(".lineup-reading-guide")
+    assert lineup.select(".jockey-evidence .jockey-stat")
+    assert lineup.select(".jockey-evidence .jockey-transition")
     assert view == before

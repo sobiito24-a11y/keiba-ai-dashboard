@@ -237,6 +237,11 @@
   scheduleHeader();
 
   function resize() {
+    const detail = body.querySelector('.lineup-detail td');
+    if (detail && header) {
+      detail.colSpan = Math.max(1, [...header.querySelectorAll('th[data-column]')]
+        .filter(cell => getComputedStyle(cell).display !== 'none').length);
+    }
     scheduleHeader();
     parent.postMessage({isStreamlitMessage: true, type: 'streamlit:setFrameHeight',
       height: Math.ceil(document.documentElement.getBoundingClientRect().height)}, '*');
