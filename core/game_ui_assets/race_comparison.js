@@ -116,11 +116,11 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
-  const layoutRevision = '2026.12.02-15';
+  const layoutRevision = '2026.12.02-16';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
-    view: saved.layoutRevision === layoutRevision && ['four','all','fit','recent','position'].includes(saved.view) ? saved.view : 'four',
+    view: saved.layoutRevision === layoutRevision && ['compact','all','fit','recent','position'].includes(saved.view) ? saved.view : (window.matchMedia('(max-width:700px)').matches ? 'compact' : 'all'),
     sort: preserveSort ? saved.sort : (specs.has('research_sabcd') ? 'research_sabcd' : 'no'),
     direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
     selectedOnly: saved.selectedOnly === true,
@@ -261,8 +261,6 @@
     } catch (error) { /* Keep all controls working when browser storage is unavailable. */ }
   }
   function fieldValue(horse, key) {
-    if (key === 'research_sabcd' && state.view === 'four')
-      return (data.four_trials?.[String(horse.no)] || {}).grade ?? null;
     return key === 'user' ? selection.has(String(horse.no)) : (horse.values || {})[key];
   }
   function passes(horse, key, filter) {
@@ -306,8 +304,7 @@
       // All normal columns retain their previous behavior. Only research
       // SABCD gets the saved pure-ability rank as its secondary sort key.
       if (state.sort === 'research_sabcd')
-        return state.view === 'four' ? compareFourTrial(ah, bh, data.four_trials || {}, state.direction)
-          : compareHorses(ah, bh, state.sort, spec.type, state.direction);
+        return compareHorses(ah, bh, state.sort, spec.type, state.direction);
       return compareValues(fieldValue(ah, state.sort), fieldValue(bh, state.sort),
                            spec.type, state.direction)
         || compareValues(fieldValue(ah, 'no'), fieldValue(bh, 'no'), 'number', 'asc');
@@ -341,9 +338,9 @@
       sortMenu.appendChild(option);
     }
     const rankOption = sortMenu.querySelector('option[value="research_sabcd"]');
-    if (rankOption) rankOption.textContent = state.view === 'four' ? '4能力ランク順（試験）' : 'SABCD順';
+    if (rankOption) rankOption.textContent = 'SABCD順';
     const filterRank = byId('filter-column').querySelector('option[value="research_sabcd"]');
-    if (filterRank) filterRank.textContent = state.view === 'four' ? '4能力ランク（試験）' : 'SABCD';
+    if (filterRank) filterRank.textContent = 'SABCD';
     sortMenu.value = state.sort;
     byId('lineup-direction').value = state.direction;
     document.querySelectorAll('th[data-column]').forEach(header => {
@@ -399,7 +396,7 @@
   for (const [id, key, initial] of [['lineup-grade-visible','gradeVisible',true],['lineup-independent-visible','independentVisible',false],['lineup-trial-visible','trialVisible',false]]) {
     const input = byId(id);
     if (!input) continue;
-    state[key] = typeof saved[key] === 'boolean' ? saved[key] : initial;
+    state[key] = saved.layoutRevision === layoutRevision && typeof saved[key] === 'boolean' ? saved[key] : initial;
     input.checked = state[key];
     input.addEventListener('change', () => {state[key] = input.checked; persist(); resize();});
   }
@@ -407,14 +404,7 @@
     input.checked = state.view === input.value;
     input.addEventListener('change', () => {
       if (!input.checked) return;
-      const changedRankModel = (state.view === 'four') !== (input.value === 'four');
       state.view = input.value;
-      if (changedRankModel) {
-        delete state.filters.research_sabcd;
-        state.sort = 'research_sabcd';
-        state.direction = 'asc';
-        renderEditor();
-      }
       tableScroll.scrollLeft = 0;
       state.scrollLeft = 0;
       refresh();
