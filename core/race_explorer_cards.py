@@ -771,8 +771,8 @@ def detail_html(horse):
         ('<p class="detail-missing-metrics">未取得：' + '・'.join(plain(label) for label in missing) + '</p>' if missing else '') +
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
-        _four_ability_detail_html(horse,cells,facts) +
         _observation_html(cells, facts) +
+        _four_ability_detail_html(horse,cells,facts) +
         _condition_review_html(cells, facts, horse) +
         _past_run_review_html(horse, cells, facts) +
         _class_history_html(horse, facts) +
