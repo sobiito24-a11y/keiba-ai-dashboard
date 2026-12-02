@@ -144,8 +144,11 @@ def _cell(horse, cells, key):
                 '<span class="independent-ai-score-row"><b class="independent-ai-points">'+f'{score*100:.1f}'+'</b>'
                 '<span class="independent-ai-position" style="margin-left:3px">('+str(rank)+'位)</span></span></span>')
     if key == 'class_attention':
-        return ('<span class="comparison-class-label">'+value(item)+'</span>'
-                if item is not None else '<span class="missing-cell">未取得</span>')
+        past_class, finish = cells.get('run_latest_class'), cells.get('run_latest_finish')
+        if past_class is None and finish is None:
+            return '<span class="missing-cell">未取得</span>'
+        return ('<span class="comparison-class-label">'+value(past_class, 'クラス未取得')+'</span>'
+                '<small class="run-finish">'+value(finish, '着順未取得')+'</small>')
     if key == 'ai_memo':
         # Exactly two short factual lines. Escape model-supplied strings.
         parts = str(item or '特記材料なし').splitlines()[:2]
@@ -229,7 +232,7 @@ def lineup_html(view):
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" title="'+plain(tooltip)+'">'+_cell(horse, row, key)+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
-    class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済みクラス・組区分のみ表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
+    class_help = '<p class="help">「前走クラス・着順」は前走欄と同じ保存済みクラス・組区分と着順を併記します。レース名は表示せず、片方が未確認でも他方は表示します。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
         '<p class="help">独立AI評価は今回の出走メンバー・条件での3着以内参考モデル値を100倍して点数表示。'
         'S:70以上、A:50以上、B:30以上、C:15以上、その他D。順位・ランクは保存値のまま、点数のみ小数第1位に丸めます。'
