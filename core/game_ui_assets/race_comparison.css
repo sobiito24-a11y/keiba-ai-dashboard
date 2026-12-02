@@ -925,3 +925,49 @@
 .race-explorer #lineup-workspace .explorer-table .stacked-condition-label{font-size:10px;color:#38594b;text-align:left;overflow-wrap:anywhere}
 .race-explorer #lineup-workspace .explorer-table .stacked-condition-line .record-counts{font-size:12px;letter-spacing:0}
 @media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .stacked-condition-line .record-counts{font-size:11px}}
+
+/* The nested history table must not inherit the wide all-runner grid's
+   column sizes, sticky headers, row shading, or 12px !important padding. */
+.race-explorer .explorer-detail .detail-class-history{
+ width:100%;min-width:0;max-width:680px;box-sizing:border-box
+}
+.race-explorer .explorer-detail .detail-class-history-scroll{
+ width:100%;min-width:0;max-width:100%;overflow:visible;box-sizing:border-box
+}
+.race-explorer .explorer-detail .detail-class-history-table{
+ width:100%;min-width:0;max-width:100%;table-layout:fixed;
+ border-collapse:collapse;border-spacing:0;font-size:12px
+}
+.race-explorer .detail-class-history-table col.history-date{width:21%}
+.race-explorer .detail-class-history-table col.history-condition{width:28%}
+.race-explorer .detail-class-history-table col.history-class{width:29%}
+.race-explorer .detail-class-history-table col.history-finish{width:11%}
+.race-explorer .detail-class-history-table col.history-index{width:11%}
+.race-explorer .explorer-detail .detail-class-history-table :is(th,td),
+.race-explorer #lineup-workspace .explorer-table .lineup-detail .detail-class-history-table :is(th,td){
+ position:static!important;inset:auto;z-index:auto;
+ width:auto;min-width:0;max-width:none;box-sizing:border-box;
+ padding:6px 5px!important;height:auto;line-height:1.35;
+ white-space:normal;overflow-wrap:anywhere;box-shadow:none;
+ border:1px solid #e1dcd3;text-align:left;vertical-align:middle;
+ font-size:12px;background:#fff!important
+}
+.race-explorer .explorer-detail .detail-class-history-table thead th,
+.race-explorer #lineup-workspace .explorer-table .lineup-detail .detail-class-history-table thead th{
+ background:#e8cfaa!important;color:#34495b;font-weight:650
+}
+.race-explorer .explorer-detail .detail-class-history-table tbody tr:nth-child(even)>td,
+.race-explorer #lineup-workspace .explorer-table .lineup-detail .detail-class-history-table tbody tr:nth-child(even)>td{
+ background:#faf6ee!important
+}
+.race-explorer .explorer-detail .detail-class-history-table :is(th,td):nth-child(n+4),
+.race-explorer #lineup-workspace .explorer-table .lineup-detail .detail-class-history-table :is(th,td):nth-child(n+4){
+ text-align:center;font-variant-numeric:tabular-nums
+}
+.race-explorer .explorer-detail .detail-class-history-table td:nth-child(n+4){font-weight:650}
+@media(max-width:700px){
+ .race-explorer .explorer-detail .detail-class-history-table :is(th,td),
+ .race-explorer #lineup-workspace .explorer-table .lineup-detail .detail-class-history-table :is(th,td){
+   font-size:10.5px;padding:4px 2px!important
+ }
+}
