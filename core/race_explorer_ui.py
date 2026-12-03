@@ -15,6 +15,7 @@ from .race_development_board import board_html
 from .race_explorer_signal_rules import signals
 from .race_explorer_compact_materials import compact_materials_html
 from .rest_interval_attention import attention as rest_attention
+from .race_display_highlights import age_class, transfer_display, highlight, memo_html
 
 
 def _cell(horse, cells, key):
@@ -25,7 +26,9 @@ def _cell(horse, cells, key):
         return number_badge(horse)
     if key == 'name':
         no = plain(horse.get('no'))
-        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age" title="性齢">'+value(cells.get('age'), '―')+'</span></span></button>'
+        transfer = transfer_display(horse)
+        tag = ('<small class="horse-transfer" title="確認された所属情報または前走出走区分。加点なし">'+plain(transfer)+'</small>') if transfer else ''
+        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span></button>'
     if key in ('score', 'nar_hybrid_score', 'ability', 'distance', 'course', 'star', 'away'):
         rank_key = 'rank' if key == 'score' else key + '_rank'
         return comparison_index_html(item, cells.get(rank_key))
@@ -218,7 +221,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-26"
+COMPARISON_UI_RELEASE = "2026.12.03-27"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -262,6 +265,8 @@ def lineup_widths():
 def _lineup_cell(horse, cells, key):
     """Compact evidence only; keep full source text in the records and tooltip."""
     item = cells.get(key)
+    if key == "ai_memo":
+        return memo_html(horse,cells)
     if key in ("run_old", "run_middle", "run_latest"):
         def present(v):
             return v is not None and str(v).strip() not in ("","未取得","—","―","-","不明")
@@ -418,6 +423,10 @@ def lineup_html(view):
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
+            cue, reason = highlight(horse,row,key)
+            if cue:
+                cls += " "+cue
+                tooltip += "｜"+reason
             body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+body+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
@@ -461,7 +470,7 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認</p>'
+            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（近3走）　― 該当なし／※ 一部未確認<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+

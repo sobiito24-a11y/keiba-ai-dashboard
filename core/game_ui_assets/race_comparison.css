@@ -1089,3 +1089,27 @@
 .race-explorer #matchup-panel .matchup-time{margin-left:4px;font-weight:600;font-variant-numeric:tabular-nums}
 .race-explorer #matchup-panel .matchup-time-missing{color:#738493;font-weight:400}
 .race-explorer .matchup-note{font-size:11px;line-height:1.4;color:#42576a;margin:5px 0}
+
+/* Live comparison only: visual cues, not rank or prediction inputs. */
+.race-explorer #lineup-workspace .explorer-table .horse-age:is([class*="horse-age-"]){color:#26394b;font-weight:600;border-radius:3px;padding:1px 3px}
+.race-explorer #lineup-workspace .horse-age-2{background:#f6d6df}
+.race-explorer #lineup-workspace .horse-age-3{background:#d4e8fc}
+.race-explorer #lineup-workspace .horse-age-4{background:#d5eddf}
+.race-explorer #lineup-workspace .horse-age-5{background:#f7ebc5}
+.race-explorer #lineup-workspace .horse-age-6{background:#f8dec7}
+.race-explorer #lineup-workspace .horse-age-7{background:#e5dcf5}
+.race-explorer #lineup-workspace .horse-age-8{background:#d8e9e9}
+.race-explorer #lineup-workspace .horse-age-9{background:#e5dfd6}
+.race-explorer #lineup-workspace .horse-age-10{background:#dce0e5}
+.race-explorer #lineup-workspace .horse-name-age:has(.horse-transfer){flex-wrap:wrap}
+.race-explorer #lineup-workspace .horse-transfer{display:block;flex:0 0 100%;color:#385c7a;font-size:9px;line-height:1.15;margin:1px 0 0;font-weight:600}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.focus-positive{background:#dcecf7!important;box-shadow:inset 2px 0 0 #8bb9d6}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.focus-caution{background:#f9e8d5!important;box-shadow:inset 2px 0 0 #ce9c64}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.focus-info{background:#e6edf5!important;box-shadow:inset 2px 0 0 #9baec4}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td:is(.focus-positive,.focus-caution,.focus-info){outline:1px solid #7894b0;outline-offset:-1px}
+.race-explorer #lineup-workspace .visual-memo{display:grid;gap:2px;line-height:1.18}
+.race-explorer #lineup-workspace .visual-memo small{display:block;margin:0;white-space:normal;overflow-wrap:anywhere;font-size:10px}
+.race-explorer #lineup-workspace .visual-memo .memo-positive{color:#285c7d}
+.race-explorer #lineup-workspace .visual-memo .memo-caution{color:#9a551e}
+.race-explorer #lineup-workspace .visual-memo .memo-info{color:#52677e}
+@media(max-width:700px){.race-explorer #lineup-workspace .visual-memo small{font-size:9px;line-height:1.15}.race-explorer #lineup-workspace .horse-transfer{font-size:8.5px}.race-explorer #lineup-workspace .display-focus-legend{font-size:9px}}

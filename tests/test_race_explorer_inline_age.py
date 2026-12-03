@@ -57,3 +57,38 @@ def test_inline_age_and_full_name_are_escaped_in_the_shared_fixed_cell():
     assert not doc.select("img,svg,[onerror],[onload]")
     assert doc.select_one("td.col-name strong").text == h["name"]
     assert doc.select_one("td.col-name .horse-age").text == h["age"]
+
+
+@pytest.mark.parametrize("age,klass",[("牡2","horse-age-2"),("牝6","horse-age-6"),("セ9","horse-age-9"),("牡12","horse-age-10")])
+def test_age_colors_preserve_actual_age(age,klass):
+    h=horse()
+    h["age"]=age
+    doc=BeautifulSoup(lineup_html([h]),"html.parser")
+    node=doc.select_one("td.col-name .horse-age")
+    assert node.text==age and klass in node["class"]
+
+
+def test_transfer_only_verified_or_neutral_previous_venue():
+    from core.race_display_highlights import transfer_evidence, transfer_display
+    assert transfer_evidence({"transfer_status":"中央→地方 初戦"})=="中央→地方 初戦"
+    assert not transfer_evidence({"transfer_status":"転入かもしれない"})
+    h=dict(mode="nar",explorer_facts={"runs":[dict(label="前走",date="2026-11-20",venue="東京")]})
+    assert transfer_display(h)=="前走中央"
+    h["explorer_facts"]["runs"][0]["venue"]="川崎"
+    assert not transfer_display(h)
+
+
+def test_visual_highlights_and_memo_do_not_mutate_records():
+    from core.race_display_highlights import highlight,memo_html
+    h=dict(mode="nar",explorer_facts={"changes":["距離変更 1400→1200m"]})
+    row=dict(ability=60,ability_rank=1,distance=70,distance_rank=3,course=60,course_rank=4,
+             jockey_place_rate=36,jockey_sample_size=20,run_latest_finish="2着",weight_delta=2,
+             ai_memo="純能力1位\n同場近似距離1勝／近走下降注意")
+    before=deepcopy((h,row))
+    assert highlight(h,row,"ability")[0]=="focus-positive"
+    assert highlight(h,row,"course")[0]==""
+    assert highlight(h,row,"jockey")[0]=="focus-positive"
+    assert highlight(h,row,"weight_delta")[0]=="focus-caution"
+    doc=BeautifulSoup(memo_html(h,row),"html.parser")
+    assert doc.select_one(".memo-positive") and doc.select_one(".memo-caution") and doc.select_one(".memo-info")
+    assert (h,row)==before

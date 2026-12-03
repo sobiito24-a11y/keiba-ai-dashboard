@@ -373,7 +373,8 @@ def project(horse, source=None, race_info=None):
         interpretation = "。".join(value for value in (
             interpretation, "指数推移：" + (_present(profile.get("state")) or "判定不可"),
             _present(profile.get("state_reason"))) if value)
-    return dict(current_condition=current, rest_days=rest_days, rest_label=rest_label, rest_status=rest_status,
+    from .race_display_highlights import transfer_evidence
+    return dict(current_condition=current, transfer_evidence=transfer_evidence(source), rest_days=rest_days, rest_label=rest_label, rest_status=rest_status,
                 rest_definition=REST_DEFINITION,
                 current_jockey=current_jockey, previous_jockey=previous_jockey,
                 jockey_status=jockey_status, jockey_change=jockey_change,
