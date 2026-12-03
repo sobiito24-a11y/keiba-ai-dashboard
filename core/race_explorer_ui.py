@@ -163,11 +163,11 @@ def _cell(horse, cells, key):
         rank = cells.get('independent_ai_rank')
         if item not in ('S', 'A', 'B', 'C', 'D') or score is None or rank is None:
             return '<span class="missing-cell">未取得</span>'
-        return ('<span class="comparison-metric independent-ai-evaluation"'
-                ' title="今回の3着以内参考モデル値×100（未校正、確率ではありません）">'
+        provisional = cells.get("research_sabcd_provisional") is True
+        tip = "新SABCD・評価根拠不足のため暫定" if provisional else "新SABCD"
+        return ('<span class="comparison-metric independent-ai-evaluation" title="'+plain(tip)+'">'
                 '<span class="independent-ai-grade-row"><span class="research-sabcd research-sabcd-'+plain(item)+'">'+value(item)+'</span></span>'
-                '<span class="independent-ai-score-row"><b class="independent-ai-points">'+f'{score*100:.1f}'+'</b>'
-                '<span class="independent-ai-position" style="margin-left:3px">('+str(rank)+'位)</span></span></span>')
+                + ('<small class="grade-provisional">暫定</small>' if provisional else '') + '</span>')
     if key == 'class_attention':
         return ('<span class="comparison-class-label">'+value(item)+'</span>'
                 if item is not None else '<span class="missing-cell">未取得</span>')
@@ -266,6 +266,11 @@ def lineup_widths():
 def _lineup_cell(horse, cells, key):
     """Compact evidence only; keep full source text in the records and tooltip."""
     item = cells.get(key)
+    if key == "research_sabcd" and item in tuple("SABCD"):
+        no = plain(str(horse.get("no") or ""))
+        return ('<button type="button" class="horse-select" data-horse-open="'+no+'"'
+                ' aria-expanded="false" aria-controls="horse-detail-'+no+'"'
+                ' aria-label="SABCDの評価根拠を開く">'+_cell(horse,cells,key)+'</button>')
     if key == "ai_memo":
         return memo_html(horse,cells)
     if key in ("run_old", "run_middle", "run_latest"):
@@ -421,7 +426,7 @@ def lineup_html(view):
                                 if row.get(key+'_min') is not None and row.get(key+'_max') is not None else '-') + '｜'
                              + ('発走前観測' if row.get(key+'_prestart') else '発走前未確認・検証除外'))
                              if key in ('nar_body_weight', 'jra_body_weight') and row.get(key) is not None
-                             else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('保存済み発走前の独立AI点（未校正）' if row.get(key) else '独立AI未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
+                             else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('新SABCD（未校正）・馬別詳細で根拠を確認' if row.get(key) else '新SABCD未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
             cue, reason = highlight(horse,row,key)
@@ -433,9 +438,8 @@ def lineup_html(view):
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
-        '<p class="help">独立AI評価は今回の出走メンバー・条件での3着以内参考モデル値を100倍して点数表示。'
-        'S:70以上、A:50以上、B:30以上、C:15以上、その他D。順位・ランクは保存値のまま、点数のみ小数第1位に丸めます。'
-        '未校正で実測確率ではありません。未取得は旧評価で代用せず、旧統合SABCDは馬別詳細で確認できます。正式順位・純能力・印・買い目は不変。</p>'
+        '<p class="help">新SABCDのみ表示。発走前の独立AIモデル値を全頭で整合し、中央・地方別の境界で分類します。'
+        '未校正で実測確率ではありません。未取得は旧評価で代用しません。ランクを押すと評価根拠を確認できます。正式順位・純能力・印は不変。</p>'
     )
     retro_note = ('<p class="help">※この開催の研究SABCDには後日算出が含まれます。当時の発走前予想ではありません。</p>'
                   if any(

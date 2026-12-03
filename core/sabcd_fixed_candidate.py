@@ -1,8 +1,8 @@
-"""Frozen v1 SABCD candidate: comparison only, never an active grade.
+"""Frozen v1 SABCD display classification; model and official marks unchanged.
 
 Acceptance: 69 retrospective races; JRA S unobserved and D rate did not
-improve, NAR S only eight horses. Prospective approval is still required.
-Only a verified pre-start packet may produce a comparison.
+improve, NAR S only eight horses. Prospective monitoring remains necessary.
+Only a verified pre-start packet may produce a grade.
 """
 from collections.abc import Mapping
 from html import escape
@@ -83,24 +83,38 @@ def from_verified_prediction(prediction, inputs, source, audit):
             g = grade(value, mode)
             status, notes = evidence(inputs[k])
             rows[k] = dict(version=VERSION, grade=g, classification_value=value,
-                           status="research_only_uncalibrated", evidence_status=status,
+                           status="display_v1_uncalibrated", evidence_status=status,
                            evidence_notes=notes, low_grade_provisional=(g == "D" and status != "history_available"))
         return rows
     except (KeyError, ValueError, TypeError, ArithmeticError):
         return {}
 
 
+def display_grade(horse):
+    """Read only the validated v1 projection, never a legacy grade."""
+    r = horse.get("sabcd_fixed_candidate")
+    if not isinstance(r, Mapping) or r.get("version") != VERSION:
+        return None
+    if r.get("status") != "display_v1_uncalibrated":
+        return None
+    try:
+        expected = grade(r.get("classification_value"), horse.get("mode"))
+    except (ValueError, TypeError, ArithmeticError):
+        return None
+    return expected if r.get("grade") == expected else None
+
+
 def detail_html(horse):
     r = horse.get("sabcd_fixed_candidate")
     if not isinstance(r, Mapping) or r.get("version") != VERSION:
         return ""
-    g = r.get("grade")
-    if g not in tuple("SABCD"):
+    g = display_grade(horse)
+    if g is None:
         return ""
     notes = r.get("evidence_notes", ())
     body = ['<details class="detail-input-quality" data-experimental="sabcd-fixed-v1">',
-            '<summary>研究比較：新SABCD候補（現行ランク不変）</summary>',
-            '<p>候補分類：' + escape(g) + '。中央・地方別境界。未校正の分類で、正式ランクには未採用。</p>']
+            '<summary>SABCDの判定根拠・評価材料</summary>',
+            '<p>中央・地方別境界による発走前の分類です。未校正のため実測確率ではありません。</p>']
     if r.get("low_grade_provisional") is True:
         body.append('<p>Dは暫定分類です。能力不足と確定しません。</p>')
     for note in notes:

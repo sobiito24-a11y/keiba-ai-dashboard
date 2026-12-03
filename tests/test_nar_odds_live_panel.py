@@ -29,8 +29,9 @@ def test_warm_streamlit_session_imports_current_panel_not_cached_legacy():
 
 def test_jra_today_price_fetch_is_enabled_for_actual_race_date_only():
     text = _panel()
-    assert "if live_col.button('当日リアルオッズ取得'" in text
-    assert "disabled=not is_today" in text
+    assert "return live_col.button('当日リアルオッズ取得', key=key, disabled=disabled)" in text
+    assert "return bool(live_requested) and not disabled" in text
+    assert "if live_action(key+'_live_fetch', not is_today):" in text
     assert "date.fromisoformat" in text or "_date.fromisoformat" in text
     assert "180" in text  # One race: delayed repeated reads.
     assert "'_jra_free_odds_global_request'" in text
@@ -63,10 +64,11 @@ def test_nar_official_zip_is_kept_separate_from_jra_public_live():
 
 def test_result_and_price_rows_display_near_buttons_and_before_manual_form():
     text = _panel()
-    live = text.index("if live_col.button('当日リアルオッズ取得")
+    live = text.index("if live_action(key+'_live_fetch', not is_today):")
+    nar_live = text.index("if is_nar and live_action(key+'_fetch', not nar_is_today):")
     notice = text.index("notice = st.session_state.get(key+'_status')")
     manual = text.index('with st.expander("直前オッズを数行')
-    assert live < notice < manual
+    assert live < nar_live < notice < manual
     assert "st.error('オッズ更新結果：" in text
     assert "st.warning('オッズ更新結果：" in text
     assert "st.success('オッズ更新結果：" in text

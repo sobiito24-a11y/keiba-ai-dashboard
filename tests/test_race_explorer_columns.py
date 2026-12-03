@@ -408,7 +408,7 @@ def test_independent_ai_rank_is_separate_and_never_falls_back(mode):
     assert spec["type"] == "rank" and spec["table_hidden"] is True
     cells = records(view)
     assert cells["1"]["independent_ai_rank"] == 2
-    assert cells["1"]["research_sabcd"] == "B"
+    assert cells["1"]["research_sabcd"] is None  # old rank must never substitute
     assert cells["1"]["independent_ai_sabcd_score"] == 0.4
     assert cells["2"]["research_sabcd"] is None
     assert cells["2"]["independent_ai_sabcd_score"] is None

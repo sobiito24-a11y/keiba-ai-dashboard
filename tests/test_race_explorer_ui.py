@@ -281,6 +281,9 @@ def test_research_grade_tints_only_its_cell_in_normal_and_postrace_tables(mode):
         if tier:
             horse["independent_ai_sabcd"] = dict(grade=tier, rank=i, score={"S":.72,"A":.54,"B":.35,"C":.21,"D":.11}[tier],
                 version="independent-ai-sabcd-shadow-20261120-v1", source_model_id="independent_ai_v3_20261012_beta1")
+            horse["sabcd_fixed_candidate"] = dict(version="sabcd-fixed-candidate-20261203-v1",
+                status="display_v1_uncalibrated", grade=tier,
+                classification_value={"S":.80,"A":.54,"B":.35,"C":.21,"D":.09}[tier])
     normal = BeautifulSoup(lineup_html(view), "html.parser")
     review = BeautifulSoup(
         review_html(view, {"race_id": info["race_id"], "runners": [],
@@ -622,7 +625,7 @@ def test_actual_archive_wind_regression_restores_latest_star():
     assert horse == before
 
 
-def test_verified_independent_ai_points_and_rank_use_same_cell():
+def test_verified_new_grade_only_and_clickable():
     _, _, info, view = field("jra", 3)
     for i, horse in enumerate(view, 1):
         score = (.486, .423, .312)[i-1]
@@ -630,16 +633,17 @@ def test_verified_independent_ai_points_and_rank_use_same_cell():
         horse["independent_ai_sabcd"] = dict(grade="B", rank=i, score=score,
             source_model_id="independent_ai_v3_20261012_beta1",
             version="independent-ai-sabcd-shadow-20261120-v1")
+        horse["sabcd_fixed_candidate"] = dict(version="sabcd-fixed-candidate-20261203-v1",
+            status="display_v1_uncalibrated", grade="B", classification_value=.35)
     before = deepcopy(view)
     doc = BeautifulSoup(lineup_html(view), "html.parser")
-    assert [x.text for x in doc.select(".independent-ai-points")] == ["48.6", "42.3", "31.2"]
-    assert [x.text for x in doc.select(".independent-ai-position")] == ["(1位)", "(2位)", "(3位)"]
+    assert not doc.select(".independent-ai-points")
+    assert not doc.select(".independent-ai-position")
     assert doc.select_one('#lineup-sort option[value="research_sabcd"]').text == "SABCD順"
-    for cell, score_rank in zip(doc.select(".independent-ai-evaluation"), ["48.6(1位)", "42.3(2位)", "31.2(3位)"]):
+    assert len(doc.select("td.col-research_sabcd button[data-horse-open]")) == 3
+    for cell in doc.select(".independent-ai-evaluation"):
         assert cell.select_one(".independent-ai-grade-row").text == "B"
-        assert cell.select_one(".independent-ai-score-row").text == score_rank
-        assert cell.select_one(".independent-ai-position").get("style") == "margin-left:3px"
-        assert [child.get("class", [None])[0] for child in cell.find_all(recursive=False)] == ["independent-ai-grade-row", "independent-ai-score-row"]
+        assert not cell.select_one(".independent-ai-score-row")
     assert view == before
 
 

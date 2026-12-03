@@ -125,7 +125,7 @@ def independent_reason_html(horse, cells):
     audit = _map(horse.get('experimental_place_audit'))
     body = ['<section class="detail-independent-reasons">']
     if grade in ('S','A','B','C','D') and score is not None and rank is not None:
-        body.append(f'<div class="detail-ai-head"><div class="detail-ai-badge detail-ai-{grade}"><strong>{grade}</strong><small>{score*100:.1f} ({rank:g}位)</small></div><div><h4>独立AI評価</h4><p>保存済み発走前・3着内参考モデル値（未校正）</p></div></div>')
+        body.append(f'<div class="detail-ai-head"><div class="detail-ai-badge detail-ai-{grade}"><strong>{grade}</strong></div><div><h4>新SABCDの評価根拠</h4><p>保存済み発走前・現行モデルを維持した分類（未校正）</p></div></div>')
     else:
         body.append('<h4>独立AI評価：未取得</h4>')
         audit = {}
