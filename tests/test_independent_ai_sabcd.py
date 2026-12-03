@@ -198,3 +198,39 @@ def test_new_display_grade_only_and_clears_stale_candidate(monkeypatch):
     annotate_view(view,pred,race_id="r")
     assert not any("sabcd_fixed_candidate" in h for h in view)
     assert all(r["research_sabcd"] is None for r in records(view).values())
+
+
+def test_batch_class_refresh_before_new_rank_and_no_index_substitution():
+    from pathlib import Path
+    text=(Path(__file__).resolve().parents[1]/"app.py").read_text(encoding="utf-8")
+    start=text.index("def render_game_prediction(")
+    end=text.index("\ndef ",start+1)
+    body=text[start:end]
+    assert body.index("view = render_prices(") < body.index("view = annotate_independent_sabcd(")
+    assert body.index("update_requested=update_all") < body.index("view = annotate_independent_sabcd(")
+    assert body.index("view = importlib.reload(race_class_history_ui).render(") < body.index("view = annotate_independent_sabcd(")
+    assert body.index("view = annotate_independent_sabcd(") < body.index("render_component(view,")
+    assert "現行モデルの入力指数は更新対象外" in body
+
+
+def test_class_pair_comparison_updates_reference_only():
+    from core.class_index_context import class_index_coverage, class_index_html, current_class_context
+    from core.game_ui_frames import supplement_class_facts
+    h=dict(no="1",mode="nar",race_context={"race_date":"2026-12-03","raw_class_text":"C2三"},
+           explorer_facts={"current_condition":{"venue":"大井"},
+              "runs":[dict(label="前走",date="2026-11-20",venue="大井",distance=1600,finish=2,time_index=40)],
+              "saved_class_history":[dict(date="2026-11-20",venue="大井",distance=1600,finish=2,time_index=40)]},
+           sabcd_fixed_candidate={"grade":"B"})
+    assert current_class_context(h)["raw"]=="C2三"
+    assert class_index_coverage([h])==dict(runs=1,classes=0,paired=0)
+    before=deepcopy(h["sabcd_fixed_candidate"])
+    supplement_class_facts(h["explorer_facts"],
+        [dict(date="2026-11-20",venue="大井",distance=1600,finish=2,race_name="C2一",
+              time_index=99,finish_time="1:40.0")],"2026-12-03")
+    assert class_index_coverage([h])==dict(runs=1,classes=1,paired=1)
+    assert h["explorer_facts"]["runs"][0]["time_index"]==40
+    html=class_index_html(h)
+    assert "指数 40" in html and "上位組" in html and "補正なし" in html
+    assert h["sabcd_fixed_candidate"]==before
+    h["race_context"]["race_grade"]="G1"
+    assert current_class_context(h) is None

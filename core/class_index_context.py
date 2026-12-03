@@ -238,9 +238,42 @@ def past_class_index_rows(horse):
                          class_context=parsed,source=provenance,index=index))
     return rows
 
+def current_class_context(horse):
+    """Use explicit saved race labels only; ambiguous tiers stay unknown."""
+    ctx=horse.get("race_context")
+    facts=horse.get("explorer_facts")
+    if not isinstance(ctx,Mapping) or not isinstance(facts,Mapping):
+        return None
+    condition=facts.get("current_condition") or {}
+    if not isinstance(condition,Mapping):
+        return None
+    venue=_text(condition.get("venue") or ctx.get("racecourse") or ctx.get("venue")).removesuffix("競馬場")
+    profile=horse.get("profile") or {}
+    if not isinstance(profile,Mapping):
+        profile={}
+    labels=(ctx.get("raw_class_text"),ctx.get("race_data2"),ctx.get("race_grade"),
+            ctx.get("race_name"),profile.get("current_class"))
+    parsed=[p for label in labels if (p:=parse_class(venue,label))]
+    if not parsed:
+        return None
+    def identity(x):
+        return tuple(x[k] for k in ("venue","kind","classes","groups","age","flags","grade"))
+    # Different specificity is not automatically a valid equivalence.
+    return parsed[0] if all(identity(x)==identity(parsed[0]) for x in parsed) else None
+
+
+def class_index_coverage(view):
+    """Count known class/index pairs; never treat running time as index."""
+    rows=[row for h in view for row in past_class_index_rows(h)]
+    return dict(runs=len(rows),classes=sum(row["class_context"] is not None for row in rows),
+                paired=sum(row["class_context"] is not None and row["index"] is not None for row in rows))
+
+
 def class_index_html(horse):
     rows=past_class_index_rows(horse)
-    body=['<details class="detail-class-index-research"><summary>クラス別指数（研究・未補正）</summary>']
+    body=['<details class="detail-class-index-research"><summary>クラス別指数（参考・ランク補正なし）</summary>']
+    current=current_class_context(horse)
+    body.append("<p>今回クラス："+escape(current["raw"] if current else "未確認")+"。</p>")
     if not rows:
         body.append('<p>日付を確認できる過去走なし。</p>')
     for row in rows:
@@ -248,7 +281,9 @@ def class_index_html(horse):
         label=parsed["raw"] if parsed else "クラス未確認"
         index="未取得" if row["index"] is None else f'{row["index"]:g}'
         source=row["source"] or "根拠未確認"
+        relation=compare_admin(parsed,current)
+        comparison="今回との級・組比較："+(relation or "比較不能")
         body.append('<p>'+escape(str(row["label"])+' '+row["date"]+' '+row["venue"]+' / '+label+' / 指数 '+index)
-                    +' <small>'+escape(source)+'</small></p>')
+                    +' <small>'+escape(source+' / '+comparison)+'</small></p>')
     body.append('<p>クラス・組は会場別体系で保持。指数の価値や昇降級による補正量は未学習。独立AI点・ランクは変更しません。</p></details>')
     return ''.join(body)
