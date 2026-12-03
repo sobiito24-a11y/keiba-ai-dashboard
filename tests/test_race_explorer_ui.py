@@ -94,8 +94,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
-    assert '純能力指数' in headers
-    assert headers.index('SABCD') + 1 == headers.index('純能力指数')
+    assert '基礎能力（純能力）' in headers
+    assert headers.index('SABCD') + 1 == headers.index('基礎能力（純能力）')
     assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'research_sabcd'
     assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
     assert lineup.select_one('#lineup-grade-visible').has_attr('checked')
@@ -241,7 +241,8 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
-    assert headers[-4:] == ["class_attention", "ai_memo", "independent_ai_points", "unified_trial_points"]
+    assert headers[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
+    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+5] == ["research_sabcd","ability","current_trend","record_venue_distance","class_attention"]
     assert "research_sabcd_weight_class" not in headers
     assert "research_sabcd_old" not in headers
     assert "research_sabcd_sort" not in headers
@@ -667,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-35" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-37" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -738,8 +739,8 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert "jockey_change" not in keys
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
-    assert keys[keys.index("distance"):keys.index("distance")+3] == [
-        "distance", "course", "record_venue_distance"]
+    assert keys[keys.index("distance"):keys.index("distance")+2] == ["distance", "course"]
+    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+5] == ["research_sabcd","ability","current_trend","record_venue_distance","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
     assert len(lineup.select(".stacked-condition-line")) == len(view)*3
@@ -766,7 +767,7 @@ def test_blank_past_run_display_preserves_zero_and_known_fields():
     assert soup.select_one(".metric-number").text == "0"
     assert "2着" in soup.text and "未取得" not in soup.text
 
-def test_rank_default_order_groups_then_pure_rank_and_missing_last():
+def test_rank_default_order_groups_then_independent_rank_and_missing_last():
     from core.race_explorer_ui import rank_default_order
     rows = [dict(no=1,research_sabcd="D",ability_rank=1),
             dict(no=2,research_sabcd="A",ability_rank=7),
@@ -775,7 +776,10 @@ def test_rank_default_order_groups_then_pure_rank_and_missing_last():
             dict(no=5,research_sabcd=None,ability_rank=1),
             dict(no=6,research_sabcd="A",ability_rank=None),
             dict(no=7,research_sabcd="S",ability_rank=9)]
-    assert [r["no"] for r in sorted(rows,key=rank_default_order)] == [7,4,2,6,3,1,5]
+    for r in rows:
+        r["independent_ai_rank"] = r["ability_rank"]
+    rows[1]["independent_ai_rank"],rows[3]["independent_ai_rank"] = 2,7
+    assert [r["no"] for r in sorted(rows,key=rank_default_order)] == [7,2,4,6,3,1,5]
 
 def test_four_ability_overview_keeps_lineup_and_current_grades():
     rows,records_,info,view=field("nar",9)

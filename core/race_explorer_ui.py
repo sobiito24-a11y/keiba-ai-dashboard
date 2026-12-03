@@ -222,9 +222,9 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-35"
+COMPARISON_UI_RELEASE = "2026.12.03-37"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
-                          "jra_body_weight", "nar_body_weight", "ability",
+                          "jra_body_weight", "nar_body_weight", "ability", "current_trend",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
     "fit": frozenset(("jockey", "jockey_change", "distance", "course",
@@ -247,6 +247,7 @@ def _view_groups(key):
 def lineup_widths():
     """Compact normal-table widths; the post-race mirror keeps its own sizing."""
     widths, phone = comparison_widths()
+    widths["current_trend"], phone["current_trend"] = 112, 96
     widths.update(user=30, frame=24, no=34, name=144, odds=94, popularity=48,
                   jra_body_weight=96, nar_body_weight=96, ability=74, jockey=142,
                   style=94, training=42, distance=70, course=70,
@@ -271,6 +272,21 @@ def _lineup_cell(horse, cells, key):
         return ('<button type="button" class="horse-select" data-horse-open="'+no+'"'
                 ' aria-expanded="false" aria-controls="horse-detail-'+no+'"'
                 ' aria-label="SABCDの評価根拠を開く">'+_cell(horse,cells,key)+'</button>')
+    if key == "ability":
+        return '<span style="font-size:11px;font-weight:400">'+value(item)+'</span><small>'+value(cells.get("ability_rank"))+'位</small>' if item is not None else '<span class="missing-cell">未取得</span>'
+    if key == "current_trend":
+        if not item:
+            return '<span class="missing-cell">比較材料不足</span>'
+        vals=[cells.get(k) for k in ("run_old","run_middle","run_latest")]
+        if any(type(v) not in (int,float) for v in vals):
+            return '<span class="missing-cell">比較材料不足</span>'
+        lo,hi=min(vals),max(vals)
+        points=" ".join(f"{x},{22-16*(v-lo)/max(hi-lo,1):.1f}" for x,v in zip((5,32,59),vals))
+        arrow="↗" if item.startswith("連続上昇") else "↘" if item.startswith("連続下降") else "→" if item.startswith("横ばい") else "〜"
+        return ('<span class="raw-trend" title="条件・クラス差未補正。能力変化や加減点を示すものではありません。">'
+                '<svg width="64" height="25" viewBox="0 0 64 25" aria-hidden="true"><polyline points="'+plain(points)+'" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
+                '<small>'+plain(arrow+" "+item.replace("（未補正）",""))+'・未補正</small>'
+                '<small>'+plain(" → ".join(f"{v:g}" for v in vals))+'</small></span>')
     if key == "ai_memo":
         return memo_html(horse,cells)
     if key in ("run_old", "run_middle", "run_latest"):
@@ -350,7 +366,7 @@ def _stacked_condition_html(horse, cells):
 def rank_default_order(row):
     """Match the browser SABCD comparator; unknown grades/ranks stay last."""
     tier = {"S":0,"A":1,"B":2,"C":3,"D":4}.get(row.get("research_sabcd"),5)
-    rank = row.get("ability_rank")
+    rank = row.get("independent_ai_rank")
     rank = rank if type(rank) is int and rank > 0 else None
     no = row.get("no")
     no = no if type(no) is int and no > 0 else None
@@ -429,7 +445,7 @@ def lineup_html(view):
                              else (row.get('nar_hybrid_reason') or '今回評価の計算材料が未取得') if key == 'nar_hybrid_score' else (row.get('class_attention_reason') or 'クラスの比較根拠未取得') if key == 'class_attention' else ('新SABCD（未校正）・馬別詳細で根拠を確認' if row.get(key) else '新SABCD未取得') if key == 'research_sabcd' else (row.get(key) if row.get(key) is not None else '未取得'))
             if key == 'maximum':
                 tooltip = str((horse.get('condition_index_display') or {}).get('status') or tooltip)
-            cue, reason = highlight(horse,row,key)
+            cue, reason = ("", "") if key == "ability" else highlight(horse,row,key)
             if cue:
                 cls += " "+cue
                 tooltip += "｜"+reason
@@ -439,7 +455,7 @@ def lineup_html(view):
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
     sabcd_help = (
         '<p class="help">新SABCDのみ表示。発走前の独立AIモデル値を全頭で整合し、中央・地方別の境界で分類します。'
-        '未校正で実測確率ではありません。未取得は旧評価で代用しません。ランクを押すと評価根拠を確認できます。正式順位・純能力・印は不変。</p>'
+        '未校正で実測確率ではありません。未取得は旧評価で代用しません。ランクを押すと評価根拠を確認できます。同ランク内は独立AI順位順（未取得は馬番順）。近走推移・条件実績・クラスは参考表示であり、追加補正は未採用。正式順位・純能力・印は不変。</p>'
     )
     retro_note = ('<p class="help">※この開催の研究SABCDには後日算出が含まれます。当時の発走前予想ではありません。</p>'
                   if any(

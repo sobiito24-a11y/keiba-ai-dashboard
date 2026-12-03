@@ -22,7 +22,7 @@
 
 
   // Sort displayed tiers, not the model's unique per-horse ranking.
-  // Within each tier the saved pure-ability rank is always ascending.
+  // Within each tier the verified independent-AI rank is ascending.
   const tierOrder = grade => ({S: 0, A: 1, B: 2, C: 3, D: 4})[grade] ?? null;
   const validRank = rank => Number.isInteger(rank) && rank > 0 ? rank : null;
   function compareHorses(a, b, key, type = 'text', direction = 'asc') {
@@ -30,7 +30,7 @@
     const no = horse => validRank(Number(horse.values?.no ?? horse.no));
     if (key === 'research_sabcd') {
       return compareValues(tierOrder(av.research_sabcd), tierOrder(bv.research_sabcd), 'number', direction)
-        || compareValues(validRank(av.ability_rank), validRank(bv.ability_rank), 'rank', 'asc')
+        || compareValues(validRank(av.independent_ai_rank), validRank(bv.independent_ai_rank), 'rank', 'asc')
         || compareValues(no(a), no(b), 'number', 'asc');
     }
     return compareValues(av[key], bv[key], type, direction)
@@ -116,7 +116,7 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
-  const layoutRevision = '2026.12.02-18';
+  const layoutRevision = '2026.12.03-37';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,

@@ -375,7 +375,7 @@ def _four_groups(x, compact=False):
             ("同会場・同馬場・同クラス 平均",_four_stat(cl,"mean")),
             ("同条件かつ同クラス 平均",_four_stat(x["same_condition_class"],"mean")),
             ("クラス基準との差","未算出")]),
-        ("stability","能力の安定性",[("近3走平均",_four_stat(recent,"mean")),
+        ("stability","現在能力・近走推移（参考）",[("近3走平均",_four_stat(recent,"mean")),
             ("中央値",_four_stat(recent,"median")),("指数範囲",spread(recent)),
             ("標準偏差",_four_stat(recent,"sd"))])]
     if compact:
@@ -386,8 +386,8 @@ def _four_groups(x, compact=False):
 
 def _four_ability_detail_html(horse,cells,facts):
     x=four_ability_facts(horse,cells,facts)
-    return ('<section class="four-ability-detail"><h4>4つの能力比較（研究）</h4>'
-            '<p class="detail-note">保存済みの開催日前履歴から独立した実績を表示。条件・クラスは最大5走、安定性は近3走。新評価点ではありません。1走のみの指数は参考値です。</p>'
+    return ('<section class="four-ability-detail"><h4>4つの能力比較（参考）</h4>'
+            '<p class="detail-note">保存済みの開催日前履歴を4つの視点で表示。純能力と重複する項目もあります。条件・クラスは最大5走、安定性は近3走。新評価点ではありません。1走のみの指数は参考値です。</p>'
             '<div class="four-ability-grid">'
             + ''.join('<section class="four-ability-panel four-'+key+'"><h5>'+plain(title)+'</h5>'
                       +_definition_list(rows,"four-ability-values")+'</section>'
