@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-39" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-40" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -854,3 +854,31 @@ def test_matchup_excludes_current_conflicts_and_unidentified_runs():
     for row in (dict(base,finish=2,race_id=None),dict(base,finish=2,distance=1400)):
         _,pairs,_ = matchups([a,horse("2",[row])])
         assert not pairs["1","2"]["runs"] and pairs["1","2"]["partial"]
+
+
+def test_earlier_condition_evidence_uses_dated_five_start_history_only():
+    from copy import deepcopy
+    from core.race_explorer_ui import _earlier_condition_html
+    h=dict(mode="nar",race_context={"race_date":"2026-12-03"},
+        explorer_facts={
+            "current_condition":{"venue":"大井","surface":"ダ","distance":1200},
+            "runs":[{"label":label,"date":date,"finish":finish}
+                for label,date,finish in [("前走","2026-11-18",8),("2走前","2026-10-29",8),("3走前","2026-10-06",5)]],
+            "saved_class_history":[
+                dict(date="2026-11-18",venue="大井",surface="ダ",distance=1200,finish=8),
+                dict(date="2026-10-29",venue="大井",surface="ダ",distance=1400,finish=8),
+                dict(date="2026-10-06",venue="大井",surface="ダ",distance=1400,finish=5),
+                dict(date="2026-09-16",venue="大井",surface="ダ",distance=1200,finish=3,
+                     official_class_label="C2五 六 七",source="nar_official_horse_history"),
+                dict(date="2026-09-02",venue="大井",surface="ダ",distance=1200,finish=7)]})
+    before=deepcopy(h)
+    html=_earlier_condition_html(h)
+    assert "近3走外・同条件" in html and "9/16" in html and "3着" in html and "C2" in html
+    assert "9/2 " not in html and h==before
+    for key,val in [("venue","船橋"),("surface","芝"),("distance",1400),("date","2026-12-03"),("finish",4)]:
+        changed=deepcopy(h)
+        changed["explorer_facts"]["saved_class_history"][3][key]=val
+        assert not _earlier_condition_html(changed)
+    changed=deepcopy(h)
+    changed["explorer_facts"]["runs"][2]["date"]=None
+    assert not _earlier_condition_html(changed)
