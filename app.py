@@ -1739,11 +1739,12 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-41"
+    release = "2026.12.03-42"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
                      "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
+                     "career_condition_records",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1853,18 +1854,25 @@ def render_game_prediction(result, *, show_header=False):
                 updated=update_all)
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
-    # Career records are display-only; keep race-specific verified data in session.
-    from core import career_condition_records
-    mode = result_race_mode(result)
-    identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
-    career_cache = st.session_state.get(identity_key, {})
-    if update_all:
-        fresh_career = career_condition_records.fetch(view, rid, result.race_info or {}, mode,
-            get=requests.get, timeout=FETCH_TIMEOUT_SECONDS)
-        career_cache = {**career_cache, **fresh_career}
+    # Optional history I/O cannot stop the main comparison screen.
+    try:
+        from core import career_condition_records
+        mode = result_race_mode(result)
+        identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
+        career_cache = st.session_state.get(identity_key, {})
+        shown, career_cache, career_status = career_condition_records.safe_refresh(
+            view, rid, result.race_info or {}, mode, career_cache,
+            get=requests.get, requested=update_all, timeout=3, budget=6)
+        view = shown
         st.session_state[identity_key] = career_cache
-        st.caption(f"通算適性実績：{len(career_cache)}/{len(view)}頭確認（未確認の条件は未取得）。")
-    view = career_condition_records.overlay(view, career_cache)
+        if update_all:
+            verified_career = sum(bool(h.get("career_condition_records")) for h in view)
+            st.caption(f"通算適性実績：{verified_career}/{len(view)}頭確認。未確認の条件は未取得。")
+            if career_status == "unavailable":
+                st.caption("通算成績の取得を終了しました。馬一覧・予想はそのまま表示します。")
+    except Exception:
+        if update_all:
+            st.caption("通算成績を取得できませんでした。馬一覧・予想はそのまま表示します。")
     # Final classification comes AFTER all display-data refreshes. The current
     # refresh providers return reference observations, not model-ready indices.
     # Reverify the frozen pre-start inputs and reproduce the model values;
