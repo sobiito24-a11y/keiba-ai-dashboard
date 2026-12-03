@@ -15,7 +15,7 @@ from core import race_odds, race_odds_ui_live, nar_body_weight, nar_body_weight_
 
 
 class OnlyButtons:
-    """Every non-button widget is forbidden in the compact mode."""
+    """Allow status text, but reject extra interactive widgets in compact mode."""
     def __init__(self, active=None):
         self.session_state = {}
         self.secrets = {}
@@ -39,6 +39,9 @@ class OnlyButtons:
 
     def warning(self, msg):
         self.notices.append(("warning", msg))
+
+    def caption(self, msg):
+        self.notices.append(("caption", msg))
 
     def error(self, msg):
         self.notices.append(("error", msg))

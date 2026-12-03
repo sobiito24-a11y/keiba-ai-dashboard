@@ -73,6 +73,8 @@ def highlight(horse,row,key):
         return "", ""
     if key in ("ability","distance","course") and _num(row.get(key)) is not None and _top3(row.get(key+"_rank")):
         return "focus-positive", "保存順位3位以内"
+    if key == "distance" and any(isinstance(x,str) and x.startswith("距離変更") for x in (horse.get("explorer_facts") or {}).get("changes",[]) or []):
+        return "focus-info","前走から距離変更（優劣判定なし）"
     if key == "jockey":
         rate,n = _num(row.get("jockey_place_rate")),_num(row.get("jockey_sample_size"))
         if rate is not None and n is not None and n >= 20 and rate >= (35 if horse.get("mode")=="nar" else 30):
@@ -85,6 +87,8 @@ def highlight(horse,row,key):
         finish = row.get(("run_latest" if key=="class_attention" else key)+"_finish")
         if _podium(finish):
             return "focus-positive","保存着順3着以内"
+    if key == "class_attention" and (horse.get("profile") or {}).get("class_shift") in ("昇級","降級","クラス昇級","クラス降級"):
+        return "focus-info","保存クラス比較："+str(horse["profile"]["class_shift"])
     if key in ("nar_body_weight","jra_body_weight"):
         n,lo,hi = (_num(row.get(k)) for k in (key,key+"_min",key+"_max"))
         if n is not None and lo is not None and hi is not None and lo <= n <= hi:
