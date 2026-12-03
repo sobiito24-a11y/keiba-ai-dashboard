@@ -397,7 +397,7 @@ def _verified_independent(independent, unified, *, maximum=None):
     return grade, rank, score
 
 
-def records(view, *, detail=False):
+def records(view, *, detail=False, career=False):
     """Return horse-number keyed JSON scalar cells without changing the view.
 
     ``user`` is deliberately false for every row.  The browser replaces that
@@ -651,5 +651,8 @@ def records(view, *, detail=False):
             item["current_trend_direction"] = direction
             item["current_trend_context"] = context
             item["current_trend"] = direction + ("／"+context if context else "")+"（未補正）"
+        if career:
+            from .career_condition_records import display_cells
+            item.update(display_cells(horse))
         result[no] = item
     return result
