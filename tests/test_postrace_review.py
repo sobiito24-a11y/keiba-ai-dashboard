@@ -160,8 +160,8 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     expected_headers.insert(expected_headers.index("独立AI点（研究）"), "SABCD")
     i = expected_headers.index('適性実績（近3走）')
     expected_headers[i:i+1] = ['同競馬場実績','同距離実績','同競馬場・同距離実績']
-    assert "純能力指数" in original_headers
-    ability_label = "純能力指数"
+    assert "基礎能力（純能力）" in original_headers
+    ability_label = "基礎能力（純能力）"
     expected_headers.remove(ability_label)
     expected_headers.insert(expected_headers.index("馬名・性齢") + 1, ability_label)
     assert review_headers[:len(expected_headers)] == expected_headers
@@ -184,7 +184,7 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     assert first_row.select_one(".col-name .horse-select .horse-name-age")
     first_cells = first_row.select("td")
     assert [cell.get("data-label") for cell in first_cells[2:5]] == [
-        "馬番", "馬名・性齢", "純能力指数"
+        "馬番", "馬名・性齢", "基礎能力（純能力）"
     ]
     assert first_row.get("data-review-no") == "1"
     assert first_row.get("data-review-rank") == "3"
