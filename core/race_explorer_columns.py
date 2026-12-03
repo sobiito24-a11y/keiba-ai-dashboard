@@ -452,8 +452,11 @@ def records(view, *, detail=False):
         index_review = _mapping(horse.get("research_index_rescue"))
         current_eval_review = _mapping(horse.get("research_current_eval_c_floor"))
         trial_tier = sabcd_trial.get("grade") if sabcd_trial.get("grade") in ("S", "A", "B", "C", "D") else None
-        merged_tier, ai_rank, ai_score = _verified_independent(
+        _, ai_rank, ai_score = _verified_independent(
             independent, unified, maximum=None if detail else len(view))
+        from .sabcd_fixed_candidate import display_grade
+        merged_tier = display_grade(horse) if ai_rank is not None else None
+        fixed = _mapping(horse.get("sabcd_fixed_candidate")) if merged_tier else {}
         tier = sabcd.get("grade") if sabcd.get("grade") in ("S", "A", "B", "C", "D") else None
         # Use the existing saved, horse-matched jockey audit, never a new estimate.
         jockey_audit = _mapping(_mapping(_mapping(horse.get("candidate_evidence")).get("audit")).get("jockey"))
@@ -509,7 +512,8 @@ def records(view, *, detail=False):
             research_current_eval_c_conflict=current_eval_review.get("form_conflict") is True,
             research_sabcd_score=_number(unified.get("strength")),
             research_fusion_rank=_integer(fusion.get("rank")),
-            research_sabcd_reason=_text(unified.get("reason")),
+            research_sabcd_reason=("中央・地方別の新SABCD。発走前の保存モデル値を全頭整合して分類（未校正）。" if merged_tier else "新SABCD未取得。旧評価による代用なし。"),
+            research_sabcd_provisional=fixed.get("low_grade_provisional") is True,
             unified_sabcd_rank=_integer(unified.get("rank")),
             independent_ai_rank=ai_rank,
             independent_ai_sabcd_score=ai_score,
@@ -518,7 +522,7 @@ def records(view, *, detail=False):
                                   if _integer(horse.get("no")) in trial_rows else None),
             unified_trial_rank=(trial_rows[_integer(horse.get("no"))][1]
                                 if _integer(horse.get("no")) in trial_rows else None),
-            unified_sabcd_status=_text(unified.get("status")),
+            unified_sabcd_status=("暫定・評価根拠不足" if fixed.get("low_grade_provisional") is True else "発走前確認済み・未校正") if merged_tier else "未取得",
             # Historical 8-feature model stays available for auditing only.
             research_sabcd_old=tier,
             research_sabcd_weight_class=trial_tier,
