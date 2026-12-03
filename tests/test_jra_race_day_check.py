@@ -138,7 +138,7 @@ def test_v3_flag_does_not_push_betting_language_under_sabcd():
                  "role": "取りこぼし再確認",
                  "reasons": ["研究B2位・正式7位"],
              })
-    cell = _cell(h, dict(research_sabcd="C", research_sabcd_score=0.41), "research_sabcd")
+    cell = _cell(h, dict(research_sabcd="C", independent_ai_sabcd_score=0.41, independent_ai_rank=3), "research_sabcd")
     assert "research-sabcd-C" in cell
     assert "V3再確認" not in cell
     assert "研究B2位・正式7位" not in cell
