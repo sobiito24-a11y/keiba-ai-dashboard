@@ -1130,3 +1130,7 @@
 .race-explorer #lineup-workspace .raw-trend-label{font-size:12px;font-weight:600}
 .race-explorer #lineup-workspace .raw-trend-values{font-size:10px;font-variant-numeric:tabular-nums}
 .race-explorer #lineup-workspace .raw-trend-note{font-size:9px;opacity:.8}
+
+/* Dated older course evidence, separate from the three-start counts. */
+.race-explorer #lineup-workspace .earlier-condition-facts{border-top:1px solid #8aa99a36;padding-top:3px;text-align:left;display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.race-explorer #lineup-workspace .earlier-condition-facts small{font-size:10px;color:inherit;white-space:normal;overflow-wrap:anywhere}
