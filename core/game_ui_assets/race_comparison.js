@@ -251,6 +251,7 @@
         .filter(cell => getComputedStyle(cell).display !== 'none').length);
     }
     scheduleHeader();
+    if (typeof window.keibaFrameResize === 'function') {window.keibaFrameResize();return;}
     parent.postMessage({isStreamlitMessage: true, type: 'streamlit:setFrameHeight',
       height: Math.ceil(document.documentElement.getBoundingClientRect().height)}, '*');
   }

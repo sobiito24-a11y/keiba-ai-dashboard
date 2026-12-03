@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-42" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-43" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -982,3 +982,53 @@ def test_career_refresh_budget_does_not_wait_for_blocked_provider():
         assert len(shown)==len(view) and not cache and status=="unavailable"
     finally:
         gate.set()
+
+
+def test_native_lineup_recovery_has_every_horse_and_no_legacy_grade():
+    from core.game_race_ui import recovery_rows
+    from core.race_explorer_columns import records
+    for mode in ("jra","nar"):
+        _,_,info,view=field(mode,13)
+        before=deepcopy(view)
+        rows=recovery_rows(view)
+        expected=records(view,career=True)
+        assert len(rows)==13
+        assert {str(r["馬番"]) for r in rows}==set(expected)
+        for row in rows:
+            saved=expected[str(row["馬番"])]
+            assert row["SABCD"]==(saved["research_sabcd"] or "未取得")
+            assert row["同場同距離"]==(saved["record_venue_distance"] or "未取得")
+        assert view==before
+
+
+def test_component_bridge_reports_height_even_without_application_script():
+    from pathlib import Path
+    import shutil, subprocess
+    node=shutil.which("node")
+    if not node:
+        pytest.skip("Node.js not installed")
+    path=Path(__file__).resolve().parents[1]/"core"/"game_ui_assets"/"index.html"
+    script=BeautifulSoup(path.read_text(encoding="utf-8"),"html.parser").script.string
+    harness="""
+const assert=require('node:assert/strict');
+const messages=[],listeners={};
+const main={getBoundingClientRect:()=>({height:540}),scrollHeight:540};
+const body={className:'',innerHTML:'',querySelector:()=>null};
+global.document={body,querySelector:()=>main,head:{querySelectorAll:()=>[]},addEventListener:()=>{}};
+global.window={parent:{postMessage:m=>messages.push(m)},addEventListener:(name,fn)=>listeners[name]=fn};
+global.DOMParser=class {parseFromString(){return {body:{className:'race-explorer',innerHTML:'<main>13 horses</main>'},querySelectorAll:()=>[]}}};
+global.ResizeObserver=class {observe(){} disconnect(){}};
+global.requestAnimationFrame=fn=>fn();
+global.setTimeout=fn=>fn();
+"""+script+"""
+const event={source:window.parent,data:{type:'streamlit:render',args:{html:'fixture'}}};
+listeners.message(event);
+assert.ok(body.innerHTML.includes('13 horses'));
+assert.ok(messages.some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=540));
+const count=messages.length;
+listeners.message(event);
+assert.ok(messages.length>count);
+assert.ok(messages.slice(count).some(m=>m.type==='streamlit:setFrameHeight'));
+"""
+    result=subprocess.run([node,"-e",harness],capture_output=True,text=True)
+    assert result.returncode==0,result.stderr
