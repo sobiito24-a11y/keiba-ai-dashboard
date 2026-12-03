@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-41" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-42" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -936,3 +936,49 @@ def test_nar_career_parser_requires_totals_and_excludes_future_and_cancelled():
     assert nar_rows(html,"別馬",cutoff,(0,1,1,2)) is None
     assert summarize(past+[dict(venue="京都",surface=None,distance=1200,finish=4)],dict(venue="大井",surface="ダ",distance=1200))=={
         "record_venue":[0,1,1,2],"record_venue_distance":[0,1,1,1]}
+
+
+def test_career_refresh_failure_preserves_full_list_and_cached_results():
+    from core.career_condition_records import safe_refresh, VERSION
+    from core.candidate_profile import day
+    from core.game_ui_frames import normalize_name
+    _, _, info, view = field("nar",4)
+    h=view[0]
+    no=str(h["no"])
+    ctx=h["race_context"]
+    cutoff=day(ctx.get("race_date") or ctx.get("date"))
+    cache={no:dict(version=VERSION,cutoff=cutoff.isoformat(),name=normalize_name(h["name"]),
+        current=h["explorer_facts"]["current_condition"],scope="通算",
+        counts={"record_venue_distance":[0,1,3,5]})}
+    before=deepcopy(view)
+    def broken(*args,**kwargs):
+        raise RuntimeError("provider unavailable")
+    shown,kept,status=safe_refresh(view,info["race_id"],info,"nar",cache,get=None,
+        requested=True,fetcher=broken)
+    assert status=="unavailable" and kept==cache
+    assert view==before and len(shown)==len(view)
+    doc=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
+    assert len(doc.select("#lineup-workspace tbody tr[data-row]"))==len(view)
+    assert "0-1-3-5" in doc.select_one(f'tr[data-row="{no}"] .col-record_venue_distance').get_text()
+    shown,_,status=safe_refresh(view,info["race_id"],info,"nar",{},get=None,
+        requested=True,fetcher=lambda *a,**kw: None)
+    assert status=="unavailable" and len(shown)==len(view)
+
+
+def test_career_refresh_budget_does_not_wait_for_blocked_provider():
+    from threading import Event
+    from time import monotonic
+    from core.career_condition_records import safe_refresh
+    gate=Event()
+    def blocked(*a,**kw):
+        gate.wait(3)
+        return {}
+    _,_,info,view=field("nar",4)
+    started=monotonic()
+    try:
+        shown,cache,status=safe_refresh(view,info["race_id"],info,"nar",{},get=None,
+            requested=True,fetcher=blocked,budget=.05)
+        assert monotonic()-started<1.5
+        assert len(shown)==len(view) and not cache and status=="unavailable"
+    finally:
+        gate.set()
