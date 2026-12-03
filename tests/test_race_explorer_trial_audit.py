@@ -60,7 +60,7 @@ def test_headline_reasons_only_use_verified_place_contributions():
     cells = dict(research_sabcd='D',independent_ai_sabcd_score=.145,independent_ai_rank=9)
     before=deepcopy(h)
     html=independent_reason_html(h,cells)
-    assert '14.5 (9位)' in html and '今回の4角想定：11番手' in html and '休養間隔：15日' in html
+    assert '14.5 (9位)' not in html and '今回の4角想定：11番手' in html and '休養間隔：15日' in html
     assert '欠損項目 <small>' not in html and h==before
     assert '判定保留' in independent_reason_html(h,{})
 
