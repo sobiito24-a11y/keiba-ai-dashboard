@@ -35,27 +35,36 @@ def totals(rows):
 
 
 def nar_card(html,names,target,venue,race_no):
-    codes=horse_links(html,names,target,venue,race_no)
     soup=BeautifulSoup(html,"html.parser")
+    page=_compact(soup.get_text(" ",strip=True))
+    if (not any(x in page for x in (target.isoformat(),target.strftime("%Y/%m/%d"),
+                 f"{target.year}年{target.month}月{target.day}日",target.strftime("%Y年%m月%d日")))
+            or venue not in page or not any(x in page for x in (f"{race_no}R",f"第{race_no}競走"))):
+        return {}
     result={}
     for tr in soup.select("tr"):
-        for a in tr.select("a[href]"):
-            u=urlparse(a["href"])
-            if u.hostname not in (None,"www.keiba.go.jp","sp.keiba.go.jp","keiba.go.jp") or "RaceHorseInfo" not in u.path:
+        cells=tr.find_all(["td","th"],recursive=False)
+        for i,cell in enumerate(cells):
+            if not i:
                 continue
-            code=parse_qs(u.query).get("k_lineageLoginCode",[])
-            matches=[no for no,hid in codes.items() if code==[hid] and normalize_name(a.get_text(" ",strip=True))==normalize_name(names[no])]
-            if len(matches)!=1:
+            no=_compact(cells[i-1].get_text())
+            if no not in names:
                 continue
-            # Only the exact runner row's published pre-race total.
-            m=re.search(r"全\s*(\d+)\s*[-－]\s*(\d+)\s*[-－]\s*(\d+)\s*[-－]\s*(\d+)",tr.get_text(" ",strip=True))
-            if m:
-                no=matches[0]
-                value=(code[0],tuple(map(int,m.groups())))
-                if no in result and result[no]!=value:
-                    return {}
-                result[no]=value
-    return result
+            for a in cell.select("a[href]"):
+                u=urlparse(a["href"])
+                if u.hostname not in (None,"www.keiba.go.jp","sp.keiba.go.jp","keiba.go.jp") or not any(p in u.path for p in ("RaceHorseInfo","HorseMarkInfo")):
+                    continue
+                code=parse_qs(u.query).get("k_lineageLoginCode",[])
+                if len(code)!=1 or not re.fullmatch(r"\d{10,12}",code[0]) or normalize_name(a.get_text(" ",strip=True))!=normalize_name(names[no]):
+                    continue
+                # The published total certifies the completeness of dated rows.
+                m=re.search(r"全(\d+)[-－](\d+)[-－](\d+)[-－](\d+)",_compact(tr.get_text(" ",strip=True)))
+                if m:
+                    value=(code[0],tuple(map(int,m.groups())))
+                    if no in result and result[no]!=value:
+                        return {}
+                    result[no]=value
+    return result if len({x[0] for x in result.values()})==len(result) else {}
 
 
 def nar_rows(html,name,cutoff,expected):
@@ -117,13 +126,13 @@ def jra_rows(html,url,hid,name,cutoff):
     expected=[]
     for table in soup.select("table"):
         heads=[_norm(h.get_text(" ",strip=True)) for h in table.select("thead th")]
-        if not all(k in heads for k in ("種別","1着","2着","3着","4着～","出走")):
+        if not all(k in heads for k in ("種別","1着","2着","3着","4着~","出走")):
             continue
         for tr in table.select("tbody tr"):
             vals=[_norm(c.get_text(" ",strip=True)) for c in tr.find_all(["td","th"],recursive=False)]
-            if not vals or vals[0]!="合計" or len(vals)<=max(heads.index(k) for k in ("1着","2着","3着","4着～","出走")):
+            if not vals or vals[0]!="合計" or len(vals)<=max(heads.index(k) for k in ("1着","2着","3着","4着~","出走")):
                 continue
-            raw=[vals[heads.index(k)] for k in ("1着","2着","3着","4着～","出走")]
+            raw=[vals[heads.index(k)] for k in ("1着","2着","3着","4着~","出走")]
             if all(re.fullmatch(r"\d+|[-―—]",v) for v in raw):
                 nums=[int(v) if v.isdecimal() else 0 for v in raw]
                 if sum(nums[:4])==nums[4]:
