@@ -54,7 +54,8 @@ def test_inline_age_and_full_name_are_escaped_in_the_shared_fixed_cell():
     h = horse()
     h.update(name='<img src=x onerror="bad()">長い馬名', age='<svg onload="bad()">牡3')
     doc = BeautifulSoup(lineup_html([h]), "html.parser")
-    assert not doc.select("img,svg,[onerror],[onload]")
+    assert not doc.select("img,[onerror],[onload]")
+    assert all(svg.find_parent(class_="raw-trend") is not None for svg in doc.select("svg"))
     assert doc.select_one("td.col-name strong").text == h["name"]
     assert doc.select_one("td.col-name .horse-age").text == h["age"]
 
