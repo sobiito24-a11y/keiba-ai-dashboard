@@ -502,10 +502,11 @@ def test_trial_score_requires_complete_verified_version_and_field_total():
 
 def test_current_trend_is_unadjusted_and_missing_when_history_incomplete():
     from core.race_explorer_ui import _lineup_cell
-    h=horse(mode="nar")
+    h=horse(mode="jra")
     runs=h["explorer_facts"]["runs"]
     for row in runs:
-        row["finish"]="2着"
+        row.update(finish="2着", venue="京都", surface="芝", distance=1800,
+                   race_name="1勝クラス", class_raw="1勝クラス")
         row["time_index"]={"3走前":29,"2走前":44,"前走":55}[row["label"]]
     item=records([h])["7"]
     assert item["current_trend"] == "連続上昇（未補正）"
@@ -514,3 +515,26 @@ def test_current_trend_is_unadjusted_and_missing_when_history_incomplete():
     assert "raw-trend-label" in html and "連続上昇" in html
     runs[0]["time_index"]=None
     assert records([h])["7"]["current_trend"] is None
+
+
+def test_trend_does_not_label_cross_circuit_or_class_change_as_ability_decline():
+    from core.race_explorer_ui import _lineup_cell
+    from core.race_explorer_columns import _trend_context
+    h=horse(mode="nar")
+    runs=h["explorer_facts"]["runs"]
+    for row in runs:
+        label=row["label"]
+        venue,distance,klass,index={
+            "3走前":("札幌",1700,"3歳未勝利",69),
+            "2走前":("園田",1400,"C2",56),
+            "前走":("園田",1400,"C1",51)}[label]
+        row.update(venue=venue,surface="ダート",distance=distance,
+                   class_raw=klass,race_name=klass,time_index=index,finish="2着")
+    item=records([h])["7"]
+    assert item["current_trend"]=="中央→地方（未補正）"
+    html=_lineup_cell(h,item,"current_trend")
+    assert "中央→地方" in html and "69 → 56 → 51" in html
+    assert "連続下降" not in html and "<svg" not in html
+    assert _trend_context([dict(venue="園田",surface="ダ",distance=1400)]*3,["C2","C2","C1"])=="クラス変更"
+    assert _trend_context([dict(venue="園田",surface="ダ",distance=1400)]*3,["C1",None,"C1"])=="条件未確認"
+    assert _trend_context([dict(venue="園田",surface="ダ",distance=d) for d in (1400,1700,1400)],["C1"]*3)=="馬場・距離変更"
