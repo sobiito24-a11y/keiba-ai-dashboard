@@ -1,27 +1,35 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>
 (() => {
- let lastHeight=0, observer=null;
- function reportHeight(){
+ let lastHeight=0, observer=null, mountToken=null, acknowledged=null;
+ function reportHeight(force=false){
    const main=document.querySelector('main');
    const target=main||document.body;
    const height=Math.max(120, Math.ceil(target.getBoundingClientRect().height)+8, target.scrollHeight+8);
-   if(Number.isFinite(height)&&height!==lastHeight){
+   if(Number.isFinite(height)&&(force===true||height!==lastHeight)){
      lastHeight=height;
      window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height},'*');
    }
  }
  window.keibaFrameResize=reportHeight;
+ function acknowledge(){
+   const main=document.querySelector('main');
+   if(!mountToken || acknowledged===mountToken || !main || main.getBoundingClientRect().height<=0)return;
+   acknowledged=mountToken;
+   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',
+      value:{ready:mountToken},dataType:'json'},'*');
+ }
  function settle(){
-   lastHeight=0;
-   reportHeight();
-   requestAnimationFrame(reportHeight);
-   setTimeout(reportHeight,100);
-   setTimeout(reportHeight,500);
+   reportHeight(true);
+   requestAnimationFrame(()=>reportHeight(true));
+   setTimeout(()=>reportHeight(true),100);
+   setTimeout(()=>{reportHeight(true);acknowledge();},500);
+   setTimeout(()=>reportHeight(true),1200);
  }
  window.addEventListener('message',event=>{
    if(event.source!==window.parent || !event.data || event.data.type!=='streamlit:render')return;
    const html=event.data.args && event.data.args.html;
    if(typeof html!=='string')return;
+   mountToken=typeof event.data.args.mount_token==='string'?event.data.args.mount_token:null;
    if(window.lastDocument===html){settle();return;}
    if(observer)observer.disconnect();
    if(window.gameResizeObserver)window.gameResizeObserver.disconnect();
@@ -35,7 +43,7 @@
    // The server-rendered rows must be visible even if a client script fails.
    settle();
    if(typeof ResizeObserver==='function'){
-     observer=new ResizeObserver(reportHeight);
+     observer=new ResizeObserver(()=>reportHeight());
      observer.observe(document.querySelector('main')||document.body);
    }
    const source=document.body.querySelector('script:not([type])');
@@ -47,8 +55,14 @@
    }
    settle();
  });
- window.addEventListener('resize',reportHeight);
- document.addEventListener('toggle',reportHeight,true);
- window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+ window.addEventListener('resize',()=>reportHeight(true));
+ document.addEventListener('toggle',()=>reportHeight(),true);
+ function ready(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');}
+ function recover(){if(typeof window.lastDocument==='string')settle();else ready();}
+ window.addEventListener('pageshow',recover);
+ document.addEventListener('visibilitychange',recover);
+ ready();
+ // Retry handshake only until first data arrives; do not request a server rerun.
+ for(const delay of [250,1000,2500,5000])setTimeout(()=>{if(typeof window.lastDocument!=='string')ready();},delay);
 })();
 </script></body></html>
