@@ -75,6 +75,7 @@ def annotate_view(view, prediction, *, race_id=None):
         return view
     for h in horses:
         h.pop("unified_no_class_trial", None)
+        h.pop("sabcd_fixed_candidate", None)
     modes = {h.get("mode") for h in horses}
     if len(modes) != 1:
         return view
@@ -145,6 +146,8 @@ def annotate_view(view, prediction, *, race_id=None):
     trial_audit = verified_place_audit(prediction, verified_inputs, source)
     from .unified_no_class_trial import from_verified_prediction
     no_class_trial = from_verified_prediction(prediction, verified_inputs, source, trial_audit)
+    from .sabcd_fixed_candidate import from_verified_prediction as fixed_candidate
+    fixed_preview = fixed_candidate(prediction, verified_inputs, source, trial_audit)
     ordered = sorted(source, key=lambda no: (-source[no][1], int(no)))
     ranks = {no: index for index, no in enumerate(ordered, 1)}
     # Commit to the temporary projection only after ALL guards pass.
@@ -185,6 +188,8 @@ def annotate_view(view, prediction, *, race_id=None):
         }
         horse['experimental_place_audit'] = trial_audit.get(no, {})
         horse['unified_no_class_trial'] = no_class_trial.get(no, {})
+        if no in fixed_preview:
+            horse['sabcd_fixed_candidate'] = fixed_preview[no]
         input_row = verified_inputs.get(no)
         from .research_input_quality import inspect_packet
         horse["research_input_evidence"] = inspect_packet(input_row,mode,len(horses)) if trial_audit.get(no) else []
