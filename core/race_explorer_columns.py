@@ -640,7 +640,7 @@ def records(view, *, detail=False):
         item["current_trend"] = None
         if (all(v is not None for v in values) and all(parsed_dates)
                 and parsed_dates[0] < parsed_dates[1] < parsed_dates[2]
-                and all(re.fullmatch(r"[1-9]\\d?着", item.get(k+"_finish") or "") for k in ("run_old", "run_middle", "run_latest"))):
+                and all(re.fullmatch(r"[1-9][0-9]?着", item.get(k+"_finish") or "") for k in ("run_old", "run_middle", "run_latest"))):
             a,b,c = values
             direction = "連続上昇" if a<b<c else "連続下降" if a>b>c else "横ばい" if a==b==c else "変動"
             context = _trend_context([runs[label] for _,label in _RUNS],
