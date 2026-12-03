@@ -510,6 +510,7 @@ def test_current_trend_is_unadjusted_and_missing_when_history_incomplete():
     item=records([h])["7"]
     assert item["current_trend"] == "連続上昇（未補正）"
     html=_lineup_cell(h,item,"current_trend")
-    assert "29 → 44 → 55" in html and "未補正" in html and "<svg" in html
+    assert "29 → 44 → 55" in html and "未補正" in html and "<svg" not in html
+    assert "raw-trend-label" in html and "連続上昇" in html
     runs[0]["time_index"]=None
     assert records([h])["7"]["current_trend"] is None
