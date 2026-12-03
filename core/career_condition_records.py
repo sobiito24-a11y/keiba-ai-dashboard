@@ -269,7 +269,8 @@ def overlay(view,cache):
         ctx=h.get("race_context") or {}
         cutoff=day(ctx.get("race_date") or ctx.get("date"))
         current=(h.get("explorer_facts") or {}).get("current_condition") or {}
-        if (isinstance(r,dict) and r.get("version")==VERSION and cutoff
+        if (isinstance(r,dict) and isinstance(r.get("counts"),Mapping)
+                and r.get("version")==VERSION and cutoff
                 and r.get("cutoff")==cutoff.isoformat() and r.get("name")==normalize_name(h.get("name"))
                 and r.get("current")==current):
             item["career_condition_records"]=r
