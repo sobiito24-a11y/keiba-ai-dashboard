@@ -130,7 +130,7 @@ def parse_history(html, expected_name, cutoff):
                 distance=int(distance[1]), finish=int(v("着順")), race_name=v("競走名"),
                 race_id=official_race_id(when, v("競馬場"), v("R")),
                 finish_time=observed_time(v("タイム")) if "タイム" in indices else None,
-                surface=v("距離")[0] if v("距離")[0] in "芝ダ障" else ("ダ" if official_race_id(when, v("競馬場"), v("R")) else None),
+                surface=v("距離")[0] if v("距離")[0] in "芝ダ障" else ("ダ" if official_race_id(when, v("競馬場"), v("R")) and v("競馬場") != "盛岡" else None),
                 class_raw=klass, official_class_label=klass, source="nar_official_horse_history",
                 time_index=None))
     result.sort(key=lambda r:r["date"], reverse=True)
