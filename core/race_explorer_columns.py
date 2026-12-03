@@ -198,7 +198,7 @@ def columns(view, *, review=False):
         # Formal pre-race rank, not research SABCD and not pure ability.
         # NAR rows without an actual formal score remain unavailable.
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
-        _spec("ability", "基礎能力（純能力）", "number", rank_key="ability_rank"),
+        _spec("ability", "純能力", "number", rank_key="ability_rank"),
         _spec("current_trend", "近走指数推移（参考）", "text"),
         _spec("ability_rank", "純能力順位", "rank", table_hidden=True),
         _spec("distance", "距離指数", "number", rank_key="distance_rank"),
@@ -638,13 +638,18 @@ def records(view, *, detail=False):
         from .candidate_profile import day
         parsed_dates = [day(d) for d in dates]
         item["current_trend"] = None
+        item["current_trend_direction"] = None
+        item["current_trend_context"] = None
         if (all(v is not None for v in values) and all(parsed_dates)
                 and parsed_dates[0] < parsed_dates[1] < parsed_dates[2]
                 and all(re.fullmatch(r"[1-9][0-9]?着", item.get(k+"_finish") or "") for k in ("run_old", "run_middle", "run_latest"))):
             a,b,c = values
-            direction = "連続上昇" if a<b<c else "連続下降" if a>b>c else "横ばい" if a==b==c else "変動"
+            direction = ("横ばい" if a==b==c else "指数上昇" if a<=b<=c
+                         else "指数下降" if a>=b>=c else "指数変動")
             context = _trend_context([runs[label] for _,label in _RUNS],
                                      [item[k+"_class"] for k,_ in _RUNS])
-            item["current_trend"] = (context or direction)+"（未補正）"
+            item["current_trend_direction"] = direction
+            item["current_trend_context"] = context
+            item["current_trend"] = direction + ("／"+context if context else "")+"（未補正）"
         result[no] = item
     return result
