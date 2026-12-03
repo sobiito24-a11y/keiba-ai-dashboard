@@ -109,7 +109,7 @@ assert.equal(rules.cleanFilter({choice:'AI'},{key:'user',type:'boolean'}),null);
 """)
 
 
-def test_rank_sort_uses_pure_ability_for_ties_and_never_model_score():
+def test_rank_sort_without_verified_ai_rank_uses_horse_number_not_pure_ability():
     node_check("""
 const horses = [
  {no:7,values:{research_sabcd:'B',ability_rank:5,research_sabcd_weight_class_score:.69}},
@@ -122,17 +122,17 @@ const horses = [
 ];
 const original=JSON.stringify(horses);
 const ascending = horses.slice().sort((a,b)=>rules.compareHorses(a,b,'research_sabcd','text','asc'));
-assert.deepEqual(ascending.map(h=>h.no),[5,6,7,4,3,2,1]);
+assert.deepEqual(ascending.map(h=>h.no),[5,6,7,2,3,4,1]);
 const descending = horses.slice().sort((a,b)=>rules.compareHorses(a,b,'research_sabcd','text','desc'));
-// The tier group reverses, but each group retains stronger ability first.
-assert.deepEqual(descending.map(h=>h.no),[4,3,2,6,7,5,1]);
+// Only tier group reverses; unavailable AI ranks use horse number.
+assert.deepEqual(descending.map(h=>h.no),[2,3,4,6,7,5,1]);
 const numeric=horses.slice().sort((a,b)=>rules.compareHorses(a,b,'ability_rank','rank','asc'));
 assert.deepEqual(numeric.map(h=>h.no).slice(0,4),[1,4,6,3]);
 assert.equal(JSON.stringify(horses),original);
 """)
 
 
-def test_rank_sort_ability_missing_last_and_horse_number_is_final_tiebreak():
+def test_rank_sort_without_verified_ai_rank_uses_horse_number():
     node_check("""
 const horses=[
  {no:8,values:{research_sabcd:'B',ability_rank:2}},
@@ -168,8 +168,8 @@ const horses=[
 ];
 const before=JSON.stringify(horses);
 const order=direction=>horses.slice().sort((a,b)=>rules.compareHorses(a,b,'research_sabcd','grade',direction)).map(h=>h.no);
-assert.deepEqual(order('asc'),['5','16','6','14','8','10','9','11','2','12','1','3','7','4']);
-assert.deepEqual(order('desc'),['7','14','8','10','9','11','2','12','1','3','6','16','5','4']);
+assert.deepEqual(order('asc'),['5','16','6','1','2','3','8','9','10','11','12','14','7','4']);
+assert.deepEqual(order('desc'),['7','1','2','3','8','9','10','11','12','14','6','16','5','4']);
 assert.equal(JSON.stringify(horses),before);
 """)
 
@@ -187,7 +187,7 @@ const order=(key,type,direction)=>horses.slice().sort((a,b)=>rules.compareHorses
 assert.deepEqual(order('independent_ai_rank','rank','asc'),['2','3','1','4']);
 assert.deepEqual(order('independent_ai_rank','rank','desc'),['1','3','2','4']);
 assert.deepEqual(order('ability_rank','rank','asc'),['1','2','3','4']);
-assert.deepEqual(order('research_sabcd','grade','asc'),['4','1','2','3']);
+assert.deepEqual(order('research_sabcd','grade','asc'),['4','2','3','1']);
 assert.equal(JSON.stringify(horses),before);
 """)
 
