@@ -139,7 +139,7 @@ def memo_html(horse,row):
     full = "／".join(s for values in groups.values() for s in values)
     if not full:
         return '<span class="ai-evaluation-memo">特記材料なし</span>'
-    labels={"positive":"＋","caution":"△","info":"確認"}
+    labels={"positive":"＋","caution":"注意","info":"確認"}
     # Keep the mobile row compact: one line per category, full facts in title.
     return '<span class="ai-evaluation-memo visual-memo" title="'+plain(full)+'">'+''.join(
         '<small class="memo-'+k+'"><b>'+labels[k]+'</b> '+plain("／".join(v[:2]))+'</small>'

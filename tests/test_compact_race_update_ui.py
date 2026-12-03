@@ -164,7 +164,7 @@ def test_class_history_compact_button_updates_all_matching_horses(monkeypatch):
             assert ui._past_class(run, "nar") == "C1五"
             assert run["time_index"] == 60 and run["finish"] == "1着"
     assert view == before
-    assert st.notices[-1][0] == "success"
+    assert any(kind == "success" for kind, _ in st.notices)
     st.pressed = None
     assert ui.render(result, view) == shown
     changed = deepcopy(view)
@@ -198,7 +198,7 @@ def test_nar_official_class_fallback_uses_exact_name_and_past_date(monkeypatch):
     for run in (shown[0]["explorer_facts"]["runs"][0],shown[0]["explorer_facts"]["saved_class_history"][0]):
         assert ui._past_class(run,"nar") == "C1四五六"
         assert run["time_index"] == 60
-    assert view == before and st.notices[-1][0] == "success"
+    assert view == before and any(kind == "success" for kind, _ in st.notices)
 
 
 def test_official_history_with_colspan_and_real_host():

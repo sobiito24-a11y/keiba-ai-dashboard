@@ -34,8 +34,8 @@
 .race-explorer .explorer-table th{position:sticky;top:0;z-index:4;background:#eaf1f6!important;padding:5px 4px;font-size:11px;font-weight:600}
 .race-explorer .explorer-table td::before{display:none!important}
 .race-explorer .explorer-table tbody tr:nth-child(even) td{background:#f7fafc!important}
-.race-explorer .explorer-table tbody tr.selected td{background:#eaf3f9!important}
-.race-explorer .explorer-table tbody tr:hover td{background:#eef5f9!important}
+.race-explorer .explorer-table:not(#lineup-workspace .explorer-table) tbody tr.selected td{background:#eaf3f9!important}
+.race-explorer .explorer-table:not(#lineup-workspace .explorer-table) tbody tr:hover td{background:#eef5f9!important}
 .race-explorer .explorer-table th.col-user,.race-explorer .explorer-table td.col-user{position:sticky;left:0;width:42px;min-width:42px;padding:4px 1px;z-index:3}
 .race-explorer .explorer-table th.col-frame,.race-explorer .explorer-table td.col-frame{position:sticky;left:42px;width:36px;min-width:36px;z-index:3}
 .race-explorer .explorer-table th.col-number,.race-explorer .explorer-table td.col-number{position:sticky;left:78px;width:44px;min-width:44px;z-index:3;padding:5px 3px}
@@ -80,7 +80,7 @@
 #lineup-workspace .explorer-table th{background:#eaf1f6!important;border-radius:0}
 #lineup-workspace .explorer-table td{background:#fff!important;border-radius:0}
 #lineup-workspace .explorer-table tr:nth-child(even) td{background:#f7fafc!important}
-#lineup-workspace .explorer-table tr.selected td,#lineup-workspace .explorer-table tr:hover td{background:#eaf3f9!important}
+
 #lineup-workspace .explorer-table .lineup-detail td{background:#eef4f8!important}
 .race-explorer .shared-horse-detail{position:sticky;left:0;width:min(1500px,calc(100vw - 52px));max-width:100%;white-space:normal}
 @media(max-width:700px){
@@ -842,9 +842,7 @@
 .race-explorer #lineup-workspace .explorer-table thead th[data-view-group]{background:#eef1f4!important;color:#354657;border-bottom-color:#c9d2db}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td{border-right-color:#e9edf0;border-bottom-color:#dce3e9}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td{background:#f7f8fa!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td,
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td,
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td{background:#eaf2f8!important}
+
 .race-explorer #lineup-workspace .explorer-table :is(.col-record_venue,.col-record_distance,.col-record_venue_distance,.col-class_attention){text-align:center}
 .race-explorer #lineup-workspace .explorer-table .record-counts{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:#26394b;white-space:nowrap}
 .race-explorer #lineup-workspace .explorer-table .record-incomplete{font-size:9px;color:#64748b;margin-left:1px}
@@ -894,24 +892,19 @@
 .race-explorer #lineup-workspace .explorer-table thead th:is(.col-ai_memo,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){background:#d4c4e2!important;box-shadow:inset 0 3px 0 #89729e;color:#26394b}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td:is(.col-ai_memo,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){background:#fcf9fd!important}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td:is(.col-ai_memo,.col-research_sabcd,.col-independent_ai_points,.col-unified_trial_points){background:#f4eff8!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td,
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td,
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td{background:#c9ddf1!important}
+
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.col-ability .metric-value{font-weight:750;color:#203b58}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td.col-research_sabcd .research-sabcd{font-weight:700}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .missing-cell{color:#6a7783;font-weight:400}
 .race-explorer #lineup-workspace .explorer-table thead th.column-section-start{border-left:2px solid #8e9eac}
 
-/* Hover and explicit manual selection override all column bands. */
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover>td[data-view-group],
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td[data-view-group],
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td[data-view-group]{background:#c9ddf1!important}
+/* Manual selection is shown only by its checkbox. Column bands stay unchanged. */
+
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]>td .comparison-metric[data-value=""] .metric-value{font-size:10px;font-weight:400;color:#6c7884}
 
-/* Keep selected rows distinguishable from hover, including the sticky cells. */
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:hover:not(.user-selected):not(.selected)>td[data-view-group]:not(:is(.focus-positive,.focus-caution,.focus-info)){background:#e2edf7!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].user-selected>td[data-view-group],
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse].selected>td[data-view-group]{background:#c9ddf1!important}
+/* Keep the factual cell colors independent of manual selection. */
+
+
 .race-explorer #lineup-workspace .explorer-table tbody td.column-section-start{border-left:1px solid #9eacb9}
 .race-explorer #lineup-workspace .explorer-table thead th.column-section-start{border-left:2px solid #8e9eac}
 .race-explorer #lineup-workspace .explorer-table thead th[data-view-group] .column-sort,
@@ -1106,7 +1099,7 @@
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-positive{background:#dcecf7!important;box-shadow:inset 2px 0 0 #8bb9d6}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-caution{background:#f9e8d5!important;box-shadow:inset 2px 0 0 #ce9c64}
 .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-info{background:#e6edf5!important;box-shadow:inset 2px 0 0 #9baec4}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:is(.selected,.user-selected)>td:is(.focus-positive,.focus-caution,.focus-info){outline:1px solid #7894b0;outline-offset:-1px}
+
 .race-explorer #lineup-workspace .visual-memo{display:grid;gap:2px;line-height:1.18}
 .race-explorer #lineup-workspace .visual-memo small{display:block;margin:0;white-space:normal;overflow-wrap:anywhere;font-size:10px}
 .race-explorer #lineup-workspace .visual-memo .memo-positive{color:#285c7d}

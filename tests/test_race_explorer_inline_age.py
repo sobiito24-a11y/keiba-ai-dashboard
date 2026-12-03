@@ -104,4 +104,7 @@ def test_all_three_podium_finishes_get_highlights_and_css_overrides_striping():
     css = (Path(__file__).resolve().parents[1]/"core/game_ui_assets/race_comparison.css").read_text()
     for kind in ("positive","caution","info"):
         assert f"tr[data-horse]:nth-child(n)>td[data-view-group].focus-{kind}" in css
-    assert ":hover:not(.user-selected):not(.selected)>td[data-view-group]:not(:is(.focus-positive,.focus-caution,.focus-info))" in css
+    # Selection and hover must never overwrite the comparison row colors.
+    for line in css.splitlines():
+        if "#lineup-workspace .explorer-table" in line and ":not(#lineup-workspace .explorer-table)" not in line:
+            assert not ("tr[data-horse]" in line and any(s in line for s in (".user-selected", ".selected", ":hover")) and "td" in line)
