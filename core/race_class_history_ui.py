@@ -59,6 +59,10 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
     from .race_matchup_time_refresh import coverage, fetch_missing_times
     before, _ = _counts(shown, mode)
     before_times, _ = coverage(shown)
+    from .past_finish_margin import finish_margin
+    def margin_count(items):
+        return sum(finish_margin(r.get("finish_margin"),r.get("finish")) is not None for h in items for r in (h.get("explorer_facts") or {}).get("runs", []))
+    before_gaps = margin_count(shown)
     if (st.button("過去走クラスを更新", key="class_refresh_"+rid, disabled=not valid, use_container_width=True)
         if update_requested is None else bool(update_requested) and valid):
         host = "nar.netkeiba.com" if mode == "nar" else "race.netkeiba.com"
@@ -113,6 +117,14 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                 histories[no] = merge_class_history(histories.get(no, []), runs, date)
             shown = _overlay(view, histories, date) if histories else view
             known, total = _counts(shown, mode)
+        if mode == "jra" and (missing_margins or timed < time_total):
+            from .jra_past_history_refresh import fetch_histories as jra_history
+            from .game_ui_frames import merge_class_history
+            supplemental, audit = jra_history(shown, rid, result.race_info or {}, get=requests.get, timeout=timeout)
+            messages.extend(audit)
+            for no, runs in supplemental.items():
+                histories[no] = merge_class_history(histories.get(no, []), runs, date)
+            shown = _overlay(view, histories, date) if histories else view
         # Class coverage and time coverage are independent. Never skip the
         # result lookup simply because every class was identified.
         from .game_ui_frames import merge_class_history
@@ -125,7 +137,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         known, total = _counts(shown, mode)
         timed, time_total = coverage(shown)
         previous_known = sum(bool(_past_class(r, mode)) for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("label") == "前走")
-        if known > before or timed > before_times or (total and known == total):
+        if known > before or timed > before_times or margin_count(shown) > before_gaps or (total and known == total):
             st.success(f"前走クラス：{previous_known}/{len(names)}頭・過去走：{known}/{total}走（新聞 {len(fresh)}頭・NAR公式 {len(official)}頭）")
         else:
             st.warning(f"追加補完なし：前走 {previous_known}/{len(names)}頭・過去走 {known}/{total}走。"+ "・".join(messages or ["照合できるクラスなし"]))
@@ -137,8 +149,11 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         if past_rows:
             gaps = sum(finish_margin(r.get("finish_margin"),r.get("finish")) is not None for r in past_rows)
             st.caption(f"過去走の秒差：{gaps}/{len(past_rows)}件確認済み。")
-            if mode == "jra" and (gaps < len(past_rows) or timed < time_total):
-                st.caption("自動取得で不足する場合は、「中央・過去走HTML補完」から同じレースの新聞HTMLを読み込めます。")
+            if mode == "jra":
+                notes = sum(bool(r.get("past_short_note")) for r in past_rows)
+                st.caption(f"中央短評：原文確認 {notes}件（短評なし・未確認は空欄）。")
+                if gaps < len(past_rows) or timed < time_total:
+                    st.caption("・".join(dict.fromkeys(messages)) or "公開情報から確認できない項目は未取得のままです。")
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
     return shown

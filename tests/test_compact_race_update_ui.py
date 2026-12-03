@@ -284,3 +284,17 @@ def test_matchup_times_refresh_even_when_all_classes_already_known(monkeypatch):
         assert all(h["explorer_facts"]["runs"][0]["time_index"]==60 for h in shown)
         assert times.coverage(ui.render(result,view,update_requested=False))==(2,2)
         assert not times.result_times(html,current)
+
+
+def test_jra_sports_history_extracts_published_seconds_from_profile():
+    from datetime import date
+    from core.jra_past_history_refresh import profile_runs
+    url="https://sports.yahoo.co.jp/keiba/directory/horse/2022106394"
+    html="""<h2>クラスペディア</h2><table><thead><tr><th>日付</th><th>レース</th><th>着順</th><th>タイム<p>差</p></th></tr></thead><tbody>
+    <tr><td>2026/11/29</td><td><a href="/keiba/race/index/2608050812">京阪杯</a><span class="hr-label">GIII</span><p>京都 芝1200m 18頭</p></td><td>5</td><td>1:08.5<p>(+0.3)</p></td></tr>
+    </tbody></table>"""
+    rows=profile_runs(html,url,"2022106394","クラスペディア",date(2026,12,2))
+    assert len(rows)==1 and rows[0]["finish_time"]=="1:08.5"
+    assert rows[0]["finish_margin"]=="+0.3" and rows[0]["race_id"]=="202608050812"
+    assert not profile_runs(html,url,"2022106394","別馬",date(2026,12,2))
+    assert not profile_runs(html,url,"2022106394","クラスペディア",date(2026,11,29))
