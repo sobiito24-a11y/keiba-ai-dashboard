@@ -412,20 +412,6 @@
       refresh();
     });
   }
-  const matchupPanel = byId('matchup-panel');
-  if (matchupPanel) matchupPanel.addEventListener('click', event => {
-    const button = event.target.closest('[data-matchup-target]');
-    if (!button) return;
-    const detail = byId(button.dataset.matchupTarget);
-    if (!detail) return;
-    const open = detail.hidden;
-    matchupPanel.querySelectorAll('.matchup-detail').forEach(el => {el.hidden = true;});
-    matchupPanel.querySelectorAll('[data-matchup-target]').forEach(el => el.setAttribute('aria-expanded','false'));
-    detail.hidden = !open;
-    button.setAttribute('aria-expanded',String(open));
-    resize();
-    if (open) detail.scrollIntoView({block:'nearest'});
-  });
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
   byId('lineup-filter').addEventListener('change', event => {state.selectedOnly = event.target.value === 'selected'; refresh();});

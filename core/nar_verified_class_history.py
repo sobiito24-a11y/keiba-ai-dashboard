@@ -623,6 +623,10 @@ ROWS = [
 ]
 
 
+_FINISH_TIMES = [["1:15.8","1:21.4","1:29.0","1:29.7","1:23.1"],["1:13.7","1:27.7","1:28.4","1:27.4","1:28.3"],["1:15.8","1:00.8","1:13.7","1:30.1","1:14.0"],["1:14.3","1:14.1","1:13.5","1:13.5","1:13.1"],["1:00.7","1:24.8","1:29.3","1:27.7","1:13.2"],["1:43.4","1:30.6","1:29.3","1:29.9","1:56.8"],["1:45.2","1:01.4","1:47.3","1:44.8","1:57.1"],["1:15.7","1:01.2","1:29.6","1:14.0","1:29.0"],["0:56.9","0:56.0","0:55.2","0:55.8","0:56.0"],["1:13.5","1:13.9","1:27.1","1:42.4","1:44.3"],["1:14.9","1:00.8","1:14.0","1:00.8","1:13.9"],["1:29.2","1:01.8","1:29.6","1:29.2","1:27.2"],["1:15.9","1:13.0","1:14.2","1:13.2","1:13.1"]]
+_RACE_TITLES = {"202644111710":"居木賞B3三選抜特別","202644111612":"志村坂賞B3五選抜特別","202644103012":"錦秋特別C1二三四選抜","202644102709":"稲荷坂賞B3六選抜特別","202644100408":"オフト南相馬賞B3四選抜特別","202644091710":"紀尾井坂賞B3五選抜特別","202644090111":"貴船坂賞B3三選抜特別","202644081508":"サンパラソル賞B3六","202644090208":"ハンター賞B3四","202644100712":"日吉坂賞B3二選抜特別"}
+
+
 def verified_histories(rid, names, target_date):
     if str(rid) != RACE_ID or str(target_date)[:10].replace("/", "-") != CUTOFF:
         return {}
@@ -634,9 +638,12 @@ def verified_histories(rid, names, target_date):
         out[no] = [
             dict(date=day, venue=venue, distance=distance, finish=finish,
                  race_id=official_race_id(day, venue, race_no),
+                 finish_time=_FINISH_TIMES[int(no)-1][i],
+                 race_name=_RACE_TITLES.get(official_race_id(day, venue, race_no)),
+                 surface="ダ" if official_race_id(day, venue, race_no) else "芝",
                  class_raw=label, official_class_label=label,
                  source="nar_official_horse_history", source_url=SOURCE+code,
                  time_index=None)
-            for day, venue, race_no, label, distance, finish in rows
+            for i, (day, venue, race_no, label, distance, finish) in enumerate(rows)
         ]
     return out

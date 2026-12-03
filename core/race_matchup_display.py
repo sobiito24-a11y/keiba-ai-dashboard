@@ -4,7 +4,7 @@ from datetime import date
 import re
 import unicodedata
 
-from .race_explorer_common import plain
+from .race_explorer_common import plain, number_badge
 from .race_explorer_columns import _past_class
 
 # Official NAR venue + calendar day + race number map to the NAR provider ID.
@@ -43,6 +43,11 @@ def _distance(v):
     return int(m[1]) if m else None
 
 
+def observed_time(v):
+    raw = unicodedata.normalize("NFKC", str(v or "")).strip()
+    return raw if re.fullmatch(r"[0-9]{1,2}:[0-5][0-9]\.[0-9]{1,2}", raw) else None
+
+
 def _map(v):
     return v if isinstance(v, Mapping) else {}
 
@@ -79,7 +84,8 @@ def _history(horse):
             if rid and rid[4:6] in _NAR_CODES.values() and official_race_id(when,venue,rid[-2:]) != rid:
                 rid = None
             item = dict(id=rid,date=when.isoformat(),venue=venue,distance=dist,finish=finish,
-                        label=_past_class(run,horse.get("mode")),name=run.get("race_name"))
+                        label=_past_class(run,horse.get("mode")),name=run.get("race_name"),
+                        time=observed_time(run.get("finish_time")),surface=run.get("surface"))
             old = by_date.get(when)
             if old:
                 if any(old[k] and item[k] and old[k] != item[k] for k in ("id","venue","distance","finish")):
@@ -123,39 +129,59 @@ def matchups(view):
     return horses,pairs,history
 
 
+def race_columns(view):
+    """Unique historical races shared by at least two current entrants."""
+    horses = sorted((h for h in view if re.fullmatch(r"[1-9][0-9]*", str(h.get("no","")))),
+                    key=lambda h:int(h["no"]))
+    history = {str(h["no"]):_history(h) for h in horses}
+    groups = {}
+    for no, (runs, complete) in history.items():
+        for rid, run in runs.items():
+            groups.setdefault(rid, {})[no] = run
+    columns = []
+    for rid, entries in groups.items():
+        if len(entries) < 2:
+            continue
+        values = list(entries.values())
+        first = values[0]
+        if any(any(r[k] != first[k] for k in ("date","venue","distance")) for r in values):
+            continue
+        label = next((r["label"] for r in values if r["label"]), None)
+        title = next((r["name"] for r in values if r["name"] and r["name"] not in ("未取得","不明","—","-")), None)
+        surfaces = {r["surface"] for r in values if r["surface"] in ("芝","ダ","障","ダート")}
+        surface = next(iter(surfaces)) if len(surfaces)==1 else ""
+        columns.append(dict(id=rid,date=first["date"],venue=first["venue"],distance=first["distance"],
+                            label=label,title=title,surface=surface,entries=entries))
+    columns.sort(key=lambda c:(c["date"],c["id"]),reverse=True)
+    return horses,columns,history
+
+
 def matrix_html(view):
-    horses,pairs,history = matchups(view)
+    horses,columns,history = race_columns(view)
     p = plain
     out = ['<section id="matchup-panel" class="matchup-panel" aria-label="対戦表" hidden>',
-           '<p class="matchup-note">行の馬から見た勝－敗（同着は末尾）。近5走の確認範囲・馬番順。加点なし。</p>',
-           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table"><thead><tr><th scope="col">馬番</th>']
-    for h in horses:
-        out.append('<th scope="col" title="'+p(h.get("name"))+'">'+p(h["no"])+'</th>')
+           '<p class="matchup-note">今回の出走馬が同じ過去レースで対戦した記録（近5走・新しい順）。加点なし。</p>',
+           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table" style="--matchup-width:'+str(122+len(columns)*104)+'px"><colgroup><col class="matchup-horse-col">'+('<col class="matchup-race-col">'*len(columns))+'</colgroup><thead><tr><th scope="col" class="matchup-identity">馬番・馬名</th>']
+    for race in columns:
+        condition = f'{race["venue"]} {race["surface"]} {race["distance"]}m'.replace("  "," ")
+        title = race["title"] or race["label"] or (str(int(race["id"][-2:]))+"R")
+        out.append('<th scope="col" class="matchup-race-head" data-matchup-race="'+p(race["id"])+'"><span>'+p(race["date"].replace("-","/"))+'</span><small>'+p(condition)+'</small><strong>'+p(title)+'</strong></th>')
     out.append('</tr></thead><tbody>')
-    details = []
-    for a in horses:
-        na = str(a["no"])
-        out.append('<tr><th scope="row">'+p(na)+'<small>'+p(a.get("name"))+'</small></th>')
-        for b in horses:
-            nb = str(b["no"])
-            if na == nb:
-                out.append('<td class="matchup-self">—</td>')
+    for horse in horses:
+        no = str(horse["no"])
+        out.append('<tr><th scope="row" class="matchup-identity">'+number_badge(horse)+'<span class="matchup-name">'+p(horse.get("name"))+'</span></th>')
+        for race in columns:
+            run = race["entries"].get(no)
+            if not run:
+                out.append('<td class="matchup-blank"></td>')
                 continue
-            pair = pairs[na,nb]
-            w,l,d = pair["w"],pair["l"],pair["d"]
-            if not pair["runs"]:
-                out.append('<td class="matchup-none">'+("※" if pair["partial"] else "—")+'</td>')
-                continue
-            text = f"{w}-{l}"+(f"-{d}" if d else "")
-            kind = "win" if w>l else "loss" if l>w else "even"
-            ident = "matchup-"+na+"-"+nb
-            aria = f'{na}番対{nb}番 {w}勝{l}敗{d}同着'
-            out.append('<td class="matchup-'+kind+'"><button type="button" data-matchup-target="'+ident+'" aria-label="'+p(aria)+'" aria-expanded="false">'+text+('<sup>※</sup>' if pair["partial"] else '')+'</button></td>')
-            rows = []
-            for r in pair["runs"]:
-                condition = f'{r["venue"]} {r["distance"]}m'
-                rows.append('<tr><td>'+p(r["date"])+'</td><td>'+p(condition)+'<small>'+p(r["label"] or "クラス未取得")+'</small></td><td>'+str(r["a"])+'着</td><td>'+str(r["b"])+'着</td></tr>')
-            details.append('<section id="'+ident+'" class="matchup-detail" hidden><h4>'+p(na+' '+str(a.get("name",""))+' 対 '+nb+' '+str(b.get("name","")))+'</h4><p>'+p(aria)+('（履歴に未確認あり）' if pair["partial"] else '')+'</p><table><thead><tr><th>開催日</th><th>条件・クラス</th><th>'+na+'番</th><th>'+nb+'番</th></tr></thead><tbody>'+''.join(rows)+'</tbody></table></section>')
+            finish = run["finish"]
+            kind = "first" if finish==1 else "second" if finish==2 else "third" if finish==3 else "other"
+            time = '<span class="matchup-time">'+p(run["time"])+'</span>' if run["time"] else '<span class="matchup-time matchup-time-missing">—</span>'
+            out.append('<td class="matchup-result"><span class="matchup-finish matchup-'+kind+'">'+str(finish)+'</span>'+time+'</td>')
         out.append('</tr>')
-    out.append('</tbody></table></div><p class="matchup-note"><span class="matchup-win">勝ち越し</span> <span class="matchup-loss">負け越し</span> <span class="matchup-even">互角</span>　— 確認範囲で対戦なし　※ 履歴不足・照合未完了</p><p class="matchup-note">確認済みレースID：'+str(sum(len(h[0]) for h in history.values()))+'件（馬別延べ）。数字をタップすると対戦詳細を表示。</p><div id="matchup-details" aria-live="polite">'+''.join(details)+'</div></section>')
+    out.append('</tbody></table></div>')
+    if not columns:
+        out.append('<p class="matchup-note">照合できた共通の過去レースはありません。</p>')
+    out.append('<p class="matchup-note">数字＝着順、右＝走破タイム（— 未取得）。空欄＝そのレースでの出走記録未確認。確認済み対戦レース '+str(len(columns))+'件。履歴確認 '+str(sum(len(h[0]) for h in history.values()))+'件（馬別延べ）。</p></section>')
     return ''.join(out)

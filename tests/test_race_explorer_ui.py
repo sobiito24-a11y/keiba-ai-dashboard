@@ -663,7 +663,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-24" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-25" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -822,8 +822,14 @@ def test_matchup_matrix_separate_tab_and_verified_oi_data():
     soup = BeautifulSoup(matrix_html(view),"html.parser")
     assert soup.select_one("#matchup-panel").has_attr("hidden")
     assert len(soup.select(".matchup-table tbody tr")) == 13
-    assert soup.select_one('[data-matchup-target="matchup-1-3"]').text.startswith("1-0")
-    assert soup.select_one("#matchup-1-3").has_attr("hidden")
+    headers = soup.select(".matchup-race-head")
+    assert headers[0]["data-matchup-race"] == "202644111710"
+    assert headers[1]["data-matchup-race"] == "202644111612"
+    assert "志村坂賞" in headers[1].text
+    row = soup.select(".matchup-table tbody tr")[0]
+    assert row.select("td")[1].select_one(".matchup-finish").text == "12"
+    assert row.select("td")[1].select_one(".matchup-time").text == "1:15.8"
+    assert row.select("td")[0].get_text(strip=True) == ""
     assert view == before
 
 

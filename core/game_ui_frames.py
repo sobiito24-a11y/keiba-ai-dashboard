@@ -123,7 +123,10 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
             candidates = titles.get((no, run["race_id"]), set())
             if (not title or title in ("結果", "映像を見る", "レース映像", "動画")) and len(candidates) == 1:
                 title = next(iter(candidates))
+            from .race_matchup_display import observed_time
+            raw_time = re.search(r"\b\d{1,2}:[0-5]\d\.\d{1,2}\b", str((run.get("raw") or {}).get("Data09") or ""))
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
+                finish_time=observed_time(raw_time[0]) if raw_time else None,
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
                 race_name=title, class_raw=run.get("race_data2"),
                 class_grade_raw=run.get("race_grade"), finish=finish,
@@ -177,7 +180,7 @@ def _fill_class_fields(saved, extra):
         out["official_class_source"] = "nar_official_horse_history"
         if extra.get("source_url"):
             out["source_url"] = extra["source_url"]
-    for key in ("race_id", "class_raw", "class_grade_raw", "race_name"):
+    for key in ("race_id", "class_raw", "class_grade_raw", "race_name", "finish_time", "surface"):
         if not _known(out.get(key)) and _known(extra.get(key)):
             out[key] = extra[key]
     # A saved sponsor title is not class evidence. Keep it intact and use
@@ -234,7 +237,9 @@ def saved_class_evidence(source):
         if not isinstance(raw, dict):
             continue
         run = _normalize_nested_run(raw)
+        from .race_matchup_display import observed_time
         run.update(race_id=raw.get("race_id"),
+                   finish_time=next((observed_time(raw.get(k)) for k in ("finish_time","race_time","time","走破タイム","タイム") if observed_time(raw.get(k))), None),
                    class_raw=raw.get("race_data2") or raw.get("class_raw_text") or raw.get("class_raw") or raw.get("class_text"),
                    class_grade_raw=raw.get("race_grade") or raw.get("class_badge_raw"),
                    source="saved_past_block")
