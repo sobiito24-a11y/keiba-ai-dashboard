@@ -178,6 +178,8 @@ def independent_reason_html(horse, cells):
     body.append('<p class="detail-note">数値は標準化した対数オッズへの寄与であり、AI点の増減幅ではありません。参考材料によるランクの自動変更は行いません。</p>')
     from .class_index_context import class_index_html
     body.append(class_index_html(horse))
+    from .research_input_quality import html as input_quality_html
+    body.append(input_quality_html(horse,cells))
     body.append('</section>')
     return ''.join(body)
 

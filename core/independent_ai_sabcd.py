@@ -186,6 +186,8 @@ def annotate_view(view, prediction, *, race_id=None):
         horse['experimental_place_audit'] = trial_audit.get(no, {})
         horse['unified_no_class_trial'] = no_class_trial.get(no, {})
         input_row = verified_inputs.get(no)
+        from .research_input_quality import inspect_packet
+        horse["research_input_evidence"] = inspect_packet(input_row,mode,len(horses)) if trial_audit.get(no) else []
         if input_row is None:
             horse["independent_ai_input_quality"] = {"verified": False}
         else:
