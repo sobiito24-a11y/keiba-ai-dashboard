@@ -92,3 +92,16 @@ def test_visual_highlights_and_memo_do_not_mutate_records():
     doc=BeautifulSoup(memo_html(h,row),"html.parser")
     assert doc.select_one(".memo-positive") and doc.select_one(".memo-caution") and doc.select_one(".memo-info")
     assert (h,row)==before
+
+
+def test_all_three_podium_finishes_get_highlights_and_css_overrides_striping():
+    from pathlib import Path
+    from core.race_display_highlights import highlight
+    h = dict(mode="nar")
+    row = dict(run_old_finish="2着",run_middle_finish="1着",run_latest_finish="3着")
+    for key in ("run_old","run_middle","run_latest","class_attention"):
+        assert highlight(h,row,key)[0]=="focus-positive"
+    css = (Path(__file__).resolve().parents[1]/"core/game_ui_assets/race_comparison.css").read_text()
+    for kind in ("positive","caution","info"):
+        assert f"tr[data-horse]:nth-child(n)>td[data-view-group].focus-{kind}" in css
+    assert ":hover:not(.user-selected):not(.selected)>td[data-view-group]:not(:is(.focus-positive,.focus-caution,.focus-info))" in css
