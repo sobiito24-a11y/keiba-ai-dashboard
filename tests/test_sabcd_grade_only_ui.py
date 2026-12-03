@@ -43,7 +43,7 @@ def test_single_grade_without_betting_labels_for_both_modes():
         }
         html = _cell(h, cells, "research_sabcd")
         parsed = BeautifulSoup(html, "html.parser")
-        assert parsed.get_text(" ", strip=True) == "B 43.1 (2位)"
+        assert parsed.get_text(" ", strip=True) == "B"
         assert len(parsed.select(".research-sabcd-B")) == 1
         assert not parsed.select(".research-role-inline")
         for label in ("軸候補", "軸比較", "押さえ", "V3一致", "N再確認", "適性注目", "後日算出"):
