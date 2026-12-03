@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-30"
+    release = "2026.12.03-31"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
@@ -1847,9 +1847,23 @@ def render_game_prediction(result, *, show_header=False):
             view = importlib.reload(body_weight_ui_module).render(result, view, compact=True, update_requested=update_all)
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
+    # An optional browser-saved source when the host cannot retrieve JRA data.
+    newspaper_html = None
+    manual_source = None
+    if result_race_mode(result) == "jra":
+        manual_source = st.empty()
+        with manual_source.container():
+            with st.expander("中央・過去走HTML補完（自動取得できない場合のみ）", expanded=False):
+                st.caption("同じ開催・レースのnetkeiba競馬新聞（馬柱）をPCブラウザで開き、WebページをHTMLとして保存して読み込んでください。馬名・馬番・過去走の開催日等を照合し、指数・ランクは変更しません。")
+                if re.fullmatch(r"20\d{10}", str(rid)):
+                    st.markdown(f"[対象の競馬新聞を開く](https://race.netkeiba.com/race/newspaper.html?race_id={rid})")
+                past_upload = st.file_uploader("競馬新聞HTML（過去走を含む）", type=["html","htm"], key="past_history_html_"+rid)
+                if past_upload is not None:
+                    newspaper_html = past_upload.getvalue()
     with st.container():
         view = importlib.reload(race_class_history_ui).render(
-            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=update_all)
+            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=update_all,
+            newspaper_html=newspaper_html)
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)

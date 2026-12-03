@@ -189,3 +189,25 @@ def test_seconds_and_short_notes_from_same_verified_past_block():
     assert "2着 (+0.2)" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
     assert "短評：直線詰まる" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
     assert not newspaper_class_history(html,RACE_ID,{"3":"別馬"},"2026-11-08")[0]
+
+
+def test_saved_jra_newspaper_fixture_supplies_times_margins_and_notes():
+    from core.game_ui_frames import newspaper_class_history, supplement_class_facts
+    from core.past_finish_margin import finish_margin
+    html = (Path(__file__).parent / "fixtures/tanabata_20260712/keiba_data-61.html").read_bytes()
+    parsed = parse_newspaper_horse_history(html, expected_race_id="202603020611")
+    names = {no: row["name"] for no,row in parsed.items() if row.get("name")}
+    histories, audit = newspaper_class_history(html,"202603020611",names,"2026-07-12")
+    assert len(histories) >= 10, audit
+    first = histories["1"][0]
+    assert first["date"] == "2026-05-31"
+    assert first["finish_time"] == "2:30.4"
+    assert first["finish_margin"] == "+0.6"
+    assert first["past_short_note"] == "後方まま"
+    saved = dict(date=first["date"],venue=first["venue"],distance=first["distance"],
+                 finish=first["finish"],label="前走",time_index=66)
+    facts = dict(runs=[saved],saved_class_history=[saved])
+    supplement_class_facts(facts,histories["1"],"2026-07-12")
+    assert facts["runs"][0]["finish_margin"] == "+0.6"
+    assert facts["runs"][0]["time_index"] == 66
+    assert not newspaper_class_history(html,"202603020612",names,"2026-07-12")[0]

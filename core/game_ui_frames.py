@@ -113,7 +113,12 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                     if match and title and title not in ("結果", "映像を見る", "レース映像", "動画"):
                         titles.setdefault((no, match[1]), set()).add(title)
     try:
-        parsed = newspaper_runs(html, limit=5)
+        # Reuse the already decoded DOM (browser-saved HTML may be Shift_JIS).
+        # Header-only HorseList blocks are not actual horse rows.
+        for block in soup.select("dl.HorseList"):
+            if not block.select_one("dt.Waku_Horse"):
+                block.decompose()
+        parsed = newspaper_runs(str(soup), limit=5)
     except (ValueError, TypeError):
         return {}, ["新聞の馬番・過去走構造を確認できません"]
     result = {}

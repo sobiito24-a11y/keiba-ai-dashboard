@@ -24,7 +24,7 @@ def _overlay(view, histories, date):
     return shown
 
 
-def render(result, view, *, headers=None, timeout=20, update_requested=None):
+def render(result, view, *, headers=None, timeout=20, update_requested=None, newspaper_html=None):
     import streamlit as st
     mode = str(getattr(result, "race_mode", "") or "").lower()
     rid = race_id(result)
@@ -44,6 +44,17 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
         from .game_ui_frames import merge_class_history
         for no, runs in verified_histories(rid, names, date).items():
             histories = {**histories, no: merge_class_history(histories.get(no, []), runs, date)}
+    if valid and newspaper_html:
+        from .game_ui_frames import merge_class_history
+        supplied, audit = newspaper_class_history(newspaper_html, rid, names, date)
+        if supplied:
+            histories = dict(histories)
+            for no, runs in supplied.items():
+                histories[no] = merge_class_history(histories.get(no, []), runs, date)
+            st.session_state[cache_key] = histories
+            st.caption(f"保存新聞HTML：{len(supplied)}/{len(names)}頭の過去走を照合。")
+        else:
+            st.warning("保存新聞HTMLから補完できません：" + "・".join(audit))
     shown = _overlay(view, histories, date) if histories else view
     from .race_matchup_time_refresh import coverage, fetch_missing_times
     before, _ = _counts(shown, mode)
@@ -61,7 +72,11 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
             fresh, messages = newspaper_class_history(response.text, rid, names, date)
         except requests.RequestException:
             messages = ["netkeiba：接続できません"]
-        if mode == "jra" and (not fresh or not any(r.get("past_short_note") for rows in fresh.values() for r in rows)):
+        if mode == "jra" and (len(fresh) < len(names) or any(
+            len(fresh.get(no, [])) < 3 or any(
+                r.get("finish_margin") is None or not r.get("finish_time") or not r.get("past_short_note")
+                for r in fresh.get(no, [])[:3])
+            for no in names)):
             # JRA newspaper history is also served by the shutuba_past page.
             try:
                 alt = requests.get(f"https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}", headers=headers, timeout=timeout)
@@ -69,11 +84,13 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
                 if alt.apparent_encoding:
                     alt.encoding = alt.apparent_encoding
                 extra, audit = newspaper_class_history(alt.text, rid, names, date)
+                if not extra:
+                    messages.extend("中央別経路："+m for m in audit)
                 from .game_ui_frames import merge_class_history
                 for no, rows in extra.items():
                     fresh[no] = merge_class_history(fresh.get(no, []), rows, date)
             except requests.RequestException:
-                pass
+                messages.append("中央別経路：接続できません")
         if fresh:
             from .game_ui_frames import merge_class_history
             for no, runs in fresh.items():
@@ -120,6 +137,8 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
         if past_rows:
             gaps = sum(finish_margin(r.get("finish_margin"),r.get("finish")) is not None for r in past_rows)
             st.caption(f"過去走の秒差：{gaps}/{len(past_rows)}件確認済み。")
+            if mode == "jra" and (gaps < len(past_rows) or timed < time_total):
+                st.caption("自動取得で不足する場合は、「中央・過去走HTML補完」から同じレースの新聞HTMLを読み込めます。")
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
     return shown
