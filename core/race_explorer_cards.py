@@ -693,9 +693,7 @@ def detail_html(horse, four_trial=None):
         ("統合相対強度（確率ではありません）", cells.get("research_sabcd_score")),
         ("統合評価の根拠", cells.get("research_sabcd_reason")),
         ("統合状態", cells.get("unified_sabcd_status")),
-        ("旧統合SABCD（比較用）", previous_unified.get("grade")),
         ("独立AI参考値（未校正）", ai_score),
-        ("元の研究SABCD（比較用）", cells.get("research_sabcd_weight_class")),
         ("元の研究モデル値（未校正）", cells.get("research_sabcd_weight_class_score")),
         ("旧正式順位（比較用）", (str(cells["rank"]) + "位") if cells.get("rank") is not None else "判定不可"),
         ("旧式25/75順位（研究比較）", (
@@ -714,7 +712,7 @@ def detail_html(horse, four_trial=None):
         research_rows.append(("保存済み予想との関係", "後日算出。発走前の当時予想ではありません"))
     research_html = (
         '<details class="detail-research-model"><summary>研究評価の詳細（任意）</summary>'
-        '<p class="detail-note">通常一覧には独立AI評価を1つだけ表示し、元の研究SABCD・旧正式順位・旧式研究順位はこの比較資料で確認できます。評価の一致・候補ラベルは購入指示ではありません。'
+        '<p class="detail-note">通常一覧と馬別詳細には新SABCDのみ表示します。旧モデルの順位・参考材料は比較資料です。評価の一致・候補ラベルは購入指示ではありません。'
         '正式順位・印・馬券判断は変わりません。</p>'
         + _definition_list(research_rows, "detail-research-facts")
         + '</details>'
@@ -813,7 +811,6 @@ def detail_html(horse, four_trial=None):
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
         _observation_html(cells, facts) +
-        four_rank_reason_html(four_trial,cells.get('research_sabcd')) +
         _four_ability_detail_html(horse,cells,facts) +
         _condition_review_html(cells, facts, horse) +
         _past_run_review_html(horse, cells, facts) +
