@@ -180,6 +180,8 @@ def independent_reason_html(horse, cells):
     body.append(class_index_html(horse))
     from .research_input_quality import html as input_quality_html
     body.append(input_quality_html(horse,cells))
+    from .sabcd_fixed_candidate import detail_html as fixed_candidate_html
+    body.append(fixed_candidate_html(horse))
     body.append('</section>')
     return ''.join(body)
 
