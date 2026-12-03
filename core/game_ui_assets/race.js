@@ -4,7 +4,7 @@ const data=JSON.parse(document.getElementById('race-data').textContent);
 const host=document.getElementById('selected-card');
 const buttons=[...document.querySelectorAll('[data-select]')];
 let selected=-1;
-function resize(){parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*');}
+function resize(){if(typeof window.keibaFrameResize==='function'){window.keibaFrameResize();return;}parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:Math.ceil(document.documentElement.getBoundingClientRect().height)},'*');}
 const horseMap=new Map((data.horses||data.names.map((n,i)=>({no:n.split(' ')[0],sort:{}}))).map((h,i)=>[String(h.no),{...h,index:i}]));
 let selectedHorse=null;
 const comparison=data.experience==='race-comparison'?window.keibaComparison:null;
