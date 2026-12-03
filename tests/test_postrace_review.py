@@ -158,14 +158,18 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     expected_headers.insert(expected_headers.index("オッズ単複") + 1, "人気")
     expected_headers.remove("SABCD")
     expected_headers.insert(expected_headers.index("独立AI点（研究）"), "SABCD")
-    i = expected_headers.index('適性実績（近3走）')
-    expected_headers[i:i+1] = ['同競馬場実績','同距離実績','同競馬場・同距離実績']
+    expected_headers.remove("近走指数推移（参考）")
+    expected_headers.remove("適性実績（近3走）")
+    i = expected_headers.index("コース指数")+1
+    expected_headers[i:i] = ["同競馬場実績","同距離実績","同競馬場・同距離実績"]
+    expected_headers.remove("前走クラス")
+    expected_headers.insert(expected_headers.index("AI評価メモ"),"前走クラス")
     assert "基礎能力（純能力）" in original_headers
     ability_label = "基礎能力（純能力）"
     expected_headers.remove(ability_label)
     expected_headers.insert(expected_headers.index("馬名・性齢") + 1, ability_label)
     assert review_headers[:len(expected_headers)] == expected_headers
-    assert len(review_headers[:len(expected_headers)]) == len(original_headers) + 3
+    assert len(review_headers[:len(expected_headers)]) == len(original_headers) + 2
     assert review_headers[len(expected_headers):] == [
         "実着順", "最終単勝", "最終人気", "実4角", "単勝払戻", "複勝払戻"
     ]
