@@ -1739,10 +1739,11 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-35"
+    release = "2026.12.03-36"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
+                     "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1792,12 +1793,6 @@ def render_game_prediction(result, *, show_header=False):
     # Outcome-free, frozen 2026-11-08 comparisons. Never overwrite the model.
     from core.frozen_research_review import with_frozen_reviews
     view = with_frozen_reviews(view)
-    # Use only the pinned, saved pre-start independent-AI prediction. A missing,
-    # stale, conflicting or unverified snapshot leaves the existing grade intact.
-    # This touches the read-only UI projection, never formal marks or saved data.
-    from core.independent_ai_sabcd import annotate_view as annotate_independent_sabcd
-    view = annotate_independent_sabcd(
-        view, (result.debug_info or {}).get("independent_ai_v3"), race_id=rid)
     if result_race_mode(result) == "jra":
         from core.jra_newspaper_horse_history import with_jra_history_context
         view = with_jra_history_context(view, sources, result.race_info)
@@ -1858,6 +1853,23 @@ def render_game_prediction(result, *, show_header=False):
                 updated=update_all)
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
+    # Final classification comes AFTER all display-data refreshes. The current
+    # refresh providers return reference observations, not model-ready indices.
+    # Reverify the frozen pre-start inputs and reproduce the model values;
+    # never train on or substitute a newly observed finish time, class or odds.
+    from core.independent_ai_sabcd import annotate_view as annotate_independent_sabcd
+    view = annotate_independent_sabcd(
+        view, (result.debug_info or {}).get("independent_ai_v3"), race_id=rid)
+    if update_all:
+        from core.class_index_context import class_index_coverage
+        coverage_before = class_index_coverage(before_class_refresh)
+        coverage_after = class_index_coverage(view)
+        verified = sum(bool(h.get("sabcd_fixed_candidate")) for h in view)
+        st.caption(
+            f"新SABCD確認：{verified}/{len(view)}頭。"
+            f"クラス・指数の照合済み組数 {coverage_before['paired']}→{coverage_after['paired']}走。"
+            "一括更新は参考情報の補完です。現行モデルの入力指数は更新対象外のため、"
+            "発走前保存値を再照合し、ランクの追加補正は行いません。")
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
