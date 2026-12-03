@@ -160,13 +160,13 @@ def test_full_audit_required_and_missing_history_is_not_low_ability():
     assert set(result)==set(source)
     assert result["6"]["grade"]=="D"
     assert result["6"]["low_grade_provisional"]
-    html=detail_html({"sabcd_fixed_candidate":result["6"]})
+    html=detail_html({"mode":"nar","sabcd_fixed_candidate":result["6"]})
     assert "能力不足と確定しません" in html
-    assert "現行ランク不変" in html
+    assert "SABCDの判定根拠" in html
     assert detail_html({})==""
 
 
-def test_annotation_keeps_headline_and_clears_stale_candidate(monkeypatch):
+def test_new_display_grade_only_and_clears_stale_candidate(monkeypatch):
     from core import race_explorer_trial_audit as audit_module
     from core import unified_no_class_trial
     view=[dict(no=str(i),name=f"H{i}",mode="nar",mark="unchanged",
@@ -181,13 +181,20 @@ def test_annotation_keeps_headline_and_clears_stale_candidate(monkeypatch):
     monkeypatch.setattr(audit_module,"verified_place_audit",lambda *args:{})
     monkeypatch.setattr(unified_no_class_trial,"from_verified_prediction",lambda *args:{})
     annotate_view(view,pred,race_id="r")
+    from core.race_explorer_columns import records
     baseline=deepcopy([h["unified_sabcd"] for h in view])
     assert not any("sabcd_fixed_candidate" in h for h in view)
+    assert all(r["research_sabcd"] is None for r in records(view).values())
     monkeypatch.setattr(audit_module,"verified_place_audit",lambda p,i,s:{k:{"observed":[]} for k in s})
     annotate_view(view,pred,race_id="r")
     assert [h["unified_sabcd"] for h in view]==baseline
     assert all("sabcd_fixed_candidate" in h and h["mark"]=="unchanged" for h in view)
+    cells=records(view)
+    assert [cells[h["no"]]["research_sabcd"] for h in view] == [h["sabcd_fixed_candidate"]["grade"] for h in view]
+    assert [cells[h["no"]]["independent_ai_rank"] for h in view] == list(range(1,6))
+    assert cells["1"]["research_sabcd"] != baseline[0]["grade"] or cells["5"]["research_sabcd"] != baseline[4]["grade"]
     assert pred==saved
     pred["generated_at"]="2026-12-02T10:01:00+09:00"
     annotate_view(view,pred,race_id="r")
     assert not any("sabcd_fixed_candidate" in h for h in view)
+    assert all(r["research_sabcd"] is None for r in records(view).values())
