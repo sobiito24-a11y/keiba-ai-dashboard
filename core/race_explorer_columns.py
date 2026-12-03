@@ -167,7 +167,8 @@ def columns(view, *, review=False):
         # Formal pre-race rank, not research SABCD and not pure ability.
         # NAR rows without an actual formal score remain unavailable.
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
-        _spec("ability", "純能力指数", "number", rank_key="ability_rank"),
+        _spec("ability", "基礎能力（純能力）", "number", rank_key="ability_rank"),
+        _spec("current_trend", "近走指数推移（参考）", "text"),
         _spec("ability_rank", "純能力順位", "rank", table_hidden=True),
         _spec("distance", "距離指数", "number", rank_key="distance_rank"),
         _spec("distance_rank", "距離順位", "rank", table_hidden=True),
@@ -275,7 +276,11 @@ def columns(view, *, review=False):
     # schema, but omit its table column and place the current grade beside ability.
     if not review:
         live_keys = [key for key in visible_keys if key not in ("popularity", "research_sabcd")]
-        live_keys.insert(live_keys.index("ability"), "research_sabcd")
+        for key in ("record_venue_distance", "class_attention"):
+            live_keys.remove(key)
+        at = live_keys.index("ability")
+        live_keys[at:at+1] = ["research_sabcd", "ability", "current_trend",
+                             "record_venue_distance", "class_attention"]
         visible_keys = tuple(live_keys)
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}
@@ -597,5 +602,16 @@ def records(view, *, detail=False):
         # The summary uses the exact same class as the latest-run cell.
         # Do not revive sponsor titles or inferred classes from old attention labels.
         item["class_attention"] = item["run_latest_class"]
+        values = [item.get(k) for k in ("run_old", "run_middle", "run_latest")]
+        dates = [item.get(k+"_date") for k in ("run_old", "run_middle", "run_latest")]
+        from .candidate_profile import day
+        parsed_dates = [day(d) for d in dates]
+        item["current_trend"] = None
+        if (all(v is not None for v in values) and all(parsed_dates)
+                and parsed_dates[0] < parsed_dates[1] < parsed_dates[2]
+                and all(item.get(k+"_finish") for k in ("run_old", "run_middle", "run_latest"))):
+            a,b,c = values
+            direction = "連続上昇" if a<b<c else "連続下降" if a>b>c else "横ばい" if a==b==c else "変動"
+            item["current_trend"] = direction+"（未補正）"
         result[no] = item
     return result
