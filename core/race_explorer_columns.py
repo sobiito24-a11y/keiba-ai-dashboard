@@ -579,7 +579,9 @@ def records(view, *, detail=False):
             run = _mapping(runs.get(label))
             # Date-gated explorer facts are the only permitted historical source.
             # When evidence is absent, keep the index/finish/class independent.
-            item[key + "_note"] = _text(notes.get(label))
+            from .past_finish_margin import finish_margin, short_note
+            item[key + "_note"] = (_text(notes.get(label)) or short_note(run.get("past_short_note"))) if horse.get("mode") == "jra" else None
+            item[key + "_margin"] = finish_margin(run.get("finish_margin"), run.get("finish"))
             item[key] = _number(run.get("time_index"))
             item[key + "_condition"] = _text(run.get("condition"))
             item[key + "_date"] = _text(run.get("date"))

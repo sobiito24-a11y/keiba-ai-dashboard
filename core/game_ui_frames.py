@@ -84,6 +84,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
     expected = {str(k): normalize_name(v) for k,v in expected_horses.items()}
     seen, valid = set(), set()
     titles = {}
+    past_fields = {}
     for entry in soup.select("dl.HorseList"):
         number = entry.select_one("dt.Waku_Horse")
         name = entry.select_one("dt.HorseName a")
@@ -98,6 +99,14 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
             valid.add(no)
             # Some cards put the title on the race link instead of .RaceName.
             for past in entry.select(".Past_Wrapper li.Past")[:5]:
+                ids = {m[1] for a in past.select("a[href]") if (m := re.search(r"(?:/race/|race_id=)(20\d{10})", a.get("href", "")))}
+                if len(ids) == 1:
+                    key = (no, next(iter(ids)))
+                    fields = tuple(past.select_one(sel).get_text(" ", strip=True) if past.select_one(sel) else None for sel in (".Data23", ".Data24", ".Data12"))
+                    if key in past_fields and past_fields[key] != fields:
+                        past_fields[key] = (None, None, None)
+                    else:
+                        past_fields[key] = fields
                 for link in past.select("a[href]"):
                     match = re.search(r"(?:/race/|race_id=)(20\d{10})", link.get("href", ""))
                     title = link.get_text(" ", strip=True)
@@ -125,8 +134,12 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 title = next(iter(candidates))
             from .race_matchup_display import observed_time
             raw_time = re.search(r"(?<![0-9])\d{1,2}:[0-5]\d\.\d{1,2}(?![0-9])", str((run.get("raw") or {}).get("Data09") or ""))
+            from .past_finish_margin import finish_margin, short_note
+            gap, note, published_time = past_fields.get((no,run["race_id"]), (None,None,None))
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
-                finish_time=observed_time(raw_time[0]) if raw_time else None,
+                finish_time=observed_time(published_time) or (observed_time(raw_time[0]) if raw_time else None),
+                finish_margin=finish_margin(gap,finish),
+                past_short_note=short_note(note) if str(run["race_id"])[4:6] in {f"{i:02d}" for i in range(1,11)} else None,
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
                 race_name=title, class_raw=run.get("race_data2"),
                 class_grade_raw=run.get("race_grade"), finish=finish,
@@ -188,6 +201,13 @@ def _fill_class_fields(saved, extra):
         out["finish_time"] = extra["finish_time"]
         if extra.get("finish_time_source_url"):
             out["finish_time_source_url"] = extra["finish_time_source_url"]
+    from .past_finish_margin import finish_margin, short_note
+    if finish_margin(out.get("finish_margin"),out.get("finish")) is None:
+        gap = finish_margin(extra.get("finish_margin"),extra.get("finish"))
+        if gap is not None:
+            out["finish_margin"] = gap
+    if not short_note(out.get("past_short_note")) and short_note(extra.get("past_short_note")):
+        out["past_short_note"] = extra["past_short_note"]
     # A saved sponsor title is not class evidence. Keep it intact and use
     # a separate verified literal class label if the newspaper has one.
     label = saved_class(extra)
@@ -243,7 +263,10 @@ def saved_class_evidence(source):
             continue
         run = _normalize_nested_run(raw)
         from .race_matchup_display import observed_time
+        from .past_finish_margin import finish_margin, short_note
         run.update(race_id=raw.get("race_id"),
+                   finish_margin=next((v for k in ("finish_margin","time_diff_seconds","Data23") if (v := finish_margin(raw.get(k),run.get("finish"))) is not None), None),
+                   past_short_note=short_note(raw.get("Data24") or raw.get("past_short_note")),
                    finish_time=next((observed_time(raw.get(k)) for k in ("finish_time","race_time","time","走破タイム","タイム") if observed_time(raw.get(k))), None),
                    class_raw=raw.get("race_data2") or raw.get("class_raw_text") or raw.get("class_raw") or raw.get("class_text"),
                    class_grade_raw=raw.get("race_grade") or raw.get("class_badge_raw"),

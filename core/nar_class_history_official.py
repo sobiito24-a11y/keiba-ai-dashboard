@@ -107,6 +107,8 @@ def parse_history(html, expected_name, cutoff):
                 indices = {k: vals.index(k) for k in required}
                 if "タイム" in vals:
                     indices["タイム"] = vals.index("タイム")
+                if "差" in vals:
+                    indices["差"] = vals.index("差")
                 continue
             if not indices or len(vals) <= max(indices.values()):
                 continue
@@ -126,7 +128,9 @@ def parse_history(html, expected_name, cutoff):
                     klass = v("競走名")
                 else:
                     continue
+            from .past_finish_margin import finish_margin
             result.append(dict(date=when.isoformat(), venue=v("競馬場").removeprefix("J"),
+                finish_margin=finish_margin(v("差"),v("着順"),unsigned=True) if "差" in indices else None,
                 distance=int(distance[1]), finish=int(v("着順")), race_name=v("競走名"),
                 race_id=official_race_id(when, v("競馬場"), v("R")),
                 finish_time=observed_time(v("タイム")) if "タイム" in indices else None,

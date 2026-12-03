@@ -1113,3 +1113,7 @@
 .race-explorer #lineup-workspace .visual-memo .memo-caution{color:#9a551e}
 .race-explorer #lineup-workspace .visual-memo .memo-info{color:#52677e}
 @media(max-width:700px){.race-explorer #lineup-workspace .visual-memo small{font-size:9px;line-height:1.15}.race-explorer #lineup-workspace .horse-transfer{font-size:8.5px}.race-explorer #lineup-workspace .display-focus-legend{font-size:9px}}
+
+/* Published seconds and original JRA notes; no wider columns. */
+.race-explorer #lineup-workspace .run-finish-margin{font-size:.9em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .run-short-review{color:#86531f;white-space:normal;overflow-wrap:anywhere}

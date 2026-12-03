@@ -16,6 +16,7 @@ from .race_explorer_signal_rules import signals
 from .race_explorer_compact_materials import compact_materials_html
 from .rest_interval_attention import attention as rest_attention
 from .race_display_highlights import age_class, transfer_display, highlight, memo_html
+from .past_finish_margin import margin_html
 
 
 def _cell(horse, cells, key):
@@ -72,7 +73,7 @@ def _cell(horse, cells, key):
         # Finish and class are independent read-only labels. If one is absent,
         # do not suppress or guess the other, nor substitute the time index.
         history_line = ('<small class="run-finish-class">'
-                        '<span class="run-finish">着順 '+value(finish)+'</span>'
+                        '<span class="run-finish">着順 '+value(finish)+margin_html(cells.get(key+"_margin"),finish)+'</span>'
                         '<span class="run-class"'+class_title+'>クラス '+value(past_class)+'</span>'
                         '</small>')
         # Only dated, horse-matched pre-race Data24 text; AI-generated text
@@ -221,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-28"
+COMPARISON_UI_RELEASE = "2026.12.03-29"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -275,7 +276,7 @@ def _lineup_cell(horse, cells, key):
         finish, klass = cells.get(key+"_finish"), cells.get(key+"_class")
         fields = []
         if present(finish):
-            fields.append('<span class="run-finish">着順 '+value(finish)+'</span>')
+            fields.append('<span class="run-finish">着順 '+value(finish)+margin_html(cells.get(key+"_margin"),finish)+'</span>')
         if present(klass):
             source = cells.get(key+"_class_source")
             class_title = ' title="'+plain(source)+'"' if source else ''

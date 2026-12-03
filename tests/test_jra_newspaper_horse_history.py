@@ -162,3 +162,30 @@ def test_real_fixture_has_pre_race_past_short_notes_and_full_career_records():
     assert any(h.get("notes") for h in observed.values())
     assert all(h["career"][0]["scope"] == "career_as_of_pre_race_newspaper"
                for h in observed.values() if h.get("career"))
+
+
+def test_seconds_and_short_notes_from_same_verified_past_block():
+    from core.game_ui_frames import newspaper_class_history, supplement_class_facts
+    from core.past_finish_margin import finish_margin
+    from core.race_explorer_ui import _lineup_cell
+    assert finish_margin("(0.2)",2)=="+0.2"
+    assert finish_margin("(-0.2)",1)=="-0.2"
+    assert finish_margin("0.5",1,unsigned=True)=="-0.5"
+    assert finish_margin("0.0",1)=="0.0"
+    assert finish_margin("クビ",2) is None
+    assert finish_margin("-0.2",2) is None
+    html = '<link rel="canonical" href="https://race.netkeiba.com/race/shutuba_past.html?race_id=202608050201"><dl class="HorseList"><dt class="Waku_Horse">3</dt><dt class="HorseName"><a>テストホース</a></dt><dd class="Past_Wrapper"><ul><li class="Past"><span class="Data01">10/25 京都11R</span><a href="/race/202608040811/">過去レース</a><span class="Data04"><span class="Num">2</span></span><span class="Data09">ダ1800</span><span class="Data12">1:51.2</span><span class="Data23">(0.2)</span><span class="Data24">直線詰まる</span></li></ul></dd></dl>'
+    histories,_ = newspaper_class_history(html,RACE_ID,{"3":"テストホース"},"2026-11-08")
+    assert histories["3"][0]["finish_margin"]=="+0.2"
+    assert histories["3"][0]["past_short_note"]=="直線詰まる"
+    assert histories["3"][0]["finish_time"]=="1:51.2"
+    saved=dict(label="前走",date="2026-10-25",venue="京都",distance=1800,surface="ダ",finish=2,time_index=64)
+    facts=dict(runs=[saved],saved_class_history=[saved])
+    supplement_class_facts(facts,histories["3"],"2026-11-08")
+    assert facts["runs"][0]["time_index"]==64
+    h=dict(mode="jra",no="3",name="テストホース",explorer_facts=facts)
+    data=records([h])["3"]
+    assert data["run_latest_margin"]=="+0.2" and data["run_latest_note"]=="直線詰まる"
+    assert "2着 (+0.2)" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
+    assert "短評：直線詰まる" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
+    assert not newspaper_class_history(html,RACE_ID,{"3":"別馬"},"2026-11-08")[0]

@@ -61,6 +61,19 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
             fresh, messages = newspaper_class_history(response.text, rid, names, date)
         except requests.RequestException:
             messages = ["netkeiba：接続できません"]
+        if mode == "jra" and (not fresh or not any(r.get("past_short_note") for rows in fresh.values() for r in rows)):
+            # JRA newspaper history is also served by the shutuba_past page.
+            try:
+                alt = requests.get(f"https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}", headers=headers, timeout=timeout)
+                alt.raise_for_status()
+                if alt.apparent_encoding:
+                    alt.encoding = alt.apparent_encoding
+                extra, audit = newspaper_class_history(alt.text, rid, names, date)
+                from .game_ui_frames import merge_class_history
+                for no, rows in extra.items():
+                    fresh[no] = merge_class_history(fresh.get(no, []), rows, date)
+            except requests.RequestException:
+                pass
         if fresh:
             from .game_ui_frames import merge_class_history
             for no, runs in fresh.items():
@@ -71,7 +84,10 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
         # If the newspaper cannot resolve all horses, try the official
         # horse histories under the same button, using exact field identity.
         timed, time_total = coverage(shown)
-        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names) or timed < time_total):
+        from .past_finish_margin import finish_margin
+        past_rows = [r for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("finish")]
+        missing_margins = any(finish_margin(r.get("finish_margin"),r.get("finish")) is None for r in past_rows)
+        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names) or timed < time_total or missing_margins):
             from .nar_class_history_official import fetch_histories
             from .game_ui_frames import merge_class_history
             official, audit = fetch_histories(rid, names, date, headers=headers, timeout=timeout)
@@ -100,6 +116,10 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
             st.warning(f"対戦表の走破タイム：{timed}/{time_total}件。未確認 {time_total-timed}件（過去結果照合 {requested_races}レース）。")
         elif time_total:
             st.caption(f"対戦表の走破タイム：{timed}/{time_total}件確認済み。")
+        past_rows = [r for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("finish")]
+        if past_rows:
+            gaps = sum(finish_margin(r.get("finish_margin"),r.get("finish")) is not None for r in past_rows)
+            st.caption(f"過去走の秒差：{gaps}/{len(past_rows)}件確認済み。")
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
     return shown
