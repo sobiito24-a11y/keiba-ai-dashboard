@@ -49,12 +49,12 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     assert visible == [
         "user", "frame", "no", "name", "odds",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
-        "research_sabcd", "ability", "jockey", "style",
+        "research_sabcd", "ability", "current_trend", "record_venue_distance", "class_attention", "jockey", "style",
         *(['training'] if mode == 'jra' else []),
-        "distance", "course", "record_venue", "record_distance", "record_venue_distance",
+        "distance", "course", "record_venue", "record_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta",
-        "class_attention", "ai_memo", "independent_ai_points", "unified_trial_points",
+        "ai_memo", "independent_ai_points", "unified_trial_points",
     ]
     if mode == "nar":
         assert "nar_hybrid_score" in keys and "nar_hybrid_rank" in keys
@@ -239,7 +239,7 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     visible=[item["key"] for item in specs if not item.get("table_hidden")]
     assert hidden not in visible
     assert "class_attention" in visible
-    assert visible[-4:] == ["class_attention", "ai_memo", "independent_ai_points", "unified_trial_points"]
+    assert visible[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
     assert "ability" in visible
     assert visible.index("research_sabcd") + 1 == visible.index("ability")
     if mode=="nar":
@@ -498,3 +498,18 @@ def test_trial_score_requires_complete_verified_version_and_field_total():
     assert view == before
     view[0]["unified_no_class_trial"]["version"] = "other"
     assert all(x["unified_trial_points"] is None for x in records(view).values())
+
+
+def test_current_trend_is_unadjusted_and_missing_when_history_incomplete():
+    from core.race_explorer_ui import _lineup_cell
+    h=horse(mode="nar")
+    runs=h["explorer_facts"]["runs"]
+    for row in runs:
+        row["finish"]="2着"
+        row["time_index"]={"3走前":29,"2走前":44,"前走":55}[row["label"]]
+    item=records([h])["7"]
+    assert item["current_trend"] == "連続上昇（未補正）"
+    html=_lineup_cell(h,item,"current_trend")
+    assert "29 → 44 → 55" in html and "未補正" in html and "<svg" in html
+    runs[0]["time_index"]=None
+    assert records([h])["7"]["current_trend"] is None
