@@ -183,5 +183,7 @@ def matrix_html(view):
     out.append('</tbody></table></div>')
     if not columns:
         out.append('<p class="matchup-note">照合できた共通の過去レースはありません。</p>')
-    out.append('<p class="matchup-note">数字＝着順、右＝走破タイム（— 未取得）。空欄＝そのレースでの出走記録未確認。確認済み対戦レース '+str(len(columns))+'件。履歴確認 '+str(sum(len(h[0]) for h in history.values()))+'件（馬別延べ）。</p></section>')
+    entries = [r for race in columns for r in race["entries"].values()]
+    times = sum(bool(r["time"]) for r in entries)
+    out.append('<p class="matchup-note">数字＝着順、右＝走破タイム（— 未取得）。空欄＝そのレースでの出走記録未確認。確認済み対戦レース '+str(len(columns))+'件。走破タイム '+str(times)+'/'+str(len(entries))+'件。未取得は一括更新で補完。</p></section>')
     return ''.join(out)

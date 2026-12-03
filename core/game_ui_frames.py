@@ -124,7 +124,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
             if (not title or title in ("結果", "映像を見る", "レース映像", "動画")) and len(candidates) == 1:
                 title = next(iter(candidates))
             from .race_matchup_display import observed_time
-            raw_time = re.search(r"\b\d{1,2}:[0-5]\d\.\d{1,2}\b", str((run.get("raw") or {}).get("Data09") or ""))
+            raw_time = re.search(r"(?<![0-9])\d{1,2}:[0-5]\d\.\d{1,2}(?![0-9])", str((run.get("raw") or {}).get("Data09") or ""))
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
                 finish_time=observed_time(raw_time[0]) if raw_time else None,
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
@@ -180,9 +180,14 @@ def _fill_class_fields(saved, extra):
         out["official_class_source"] = "nar_official_horse_history"
         if extra.get("source_url"):
             out["source_url"] = extra["source_url"]
-    for key in ("race_id", "class_raw", "class_grade_raw", "race_name", "finish_time", "surface"):
+    for key in ("race_id", "class_raw", "class_grade_raw", "race_name", "surface"):
         if not _known(out.get(key)) and _known(extra.get(key)):
             out[key] = extra[key]
+    from .race_matchup_display import observed_time
+    if not observed_time(out.get("finish_time")) and observed_time(extra.get("finish_time")):
+        out["finish_time"] = extra["finish_time"]
+        if extra.get("finish_time_source_url"):
+            out["finish_time_source_url"] = extra["finish_time_source_url"]
     # A saved sponsor title is not class evidence. Keep it intact and use
     # a separate verified literal class label if the newspaper has one.
     label = saved_class(extra)

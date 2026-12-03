@@ -245,3 +245,39 @@ def test_verified_oi_field_13_horses_fills_actual_previous_slots_without_network
     assert view==before
     assert not verified_histories("202644120211",{"10":"ライペニング"},"2026-12-02")
     assert not verified_histories("202644120212",{"10":"別馬"},"2026-12-02")
+
+
+def test_matchup_times_refresh_even_when_all_classes_already_known(monkeypatch):
+    from core import race_class_history_ui as ui
+    from core import race_matchup_time_refresh as times
+    from core import nar_class_history_official as official
+    st = OnlyButtons()
+    monkeypatch.setitem(sys.modules,"streamlit",st)
+    for mode, current, past, venue in (("nar","202644120211","202644111612","大井"),
+                                       ("jra","202605050811","202605050611","東京")):
+        date = "2026-12-02"
+        result = SimpleNamespace(race_mode=mode,race_info={"race_id":current,"race_date":date})
+        saved = dict(date="2026-11-16",venue=venue,distance=1200,finish=1,race_id=past,
+                     class_raw="B3五" if mode=="nar" else "1勝クラス",time_index=60,label="前走")
+        view = [dict(no=str(i),name="馬"+str(i),mode=mode,race_context={"race_date":date},
+                     explorer_facts=dict(runs=[dict(saved,finish=i)],saved_class_history=[dict(saved,finish=i)]))
+                for i in (1,2)]
+        before = deepcopy(view)
+        fresh = {h["no"]:h["explorer_facts"]["saved_class_history"] for h in view}
+        monkeypatch.setattr(ui,"newspaper_class_history",lambda *a:(fresh,[]))
+        monkeypatch.setattr(official,"fetch_histories",lambda *a,**kw:({},[]))
+        host = "nar.netkeiba.com" if mode=="nar" else "race.netkeiba.com"
+        url = f"https://{host}/race/result.html?race_id={past}"
+        html = f'<link rel="canonical" href="{url}"><table><tr><th>着<br>順</th><th>馬名</th><th>タイム</th></tr><tr><td>1</td><td><a href="/horse/123/">馬1</a></td><td>1:13.5</td></tr><tr><td>2</td><td><a href="/horse/456/">馬2</a></td><td>1:13.9</td></tr></table>'
+        calls = []
+        def get(url_requested, **kwargs):
+            calls.append(url_requested)
+            return SimpleNamespace(text=html if url_requested==url else "",apparent_encoding=None,raise_for_status=lambda:None)
+        monkeypatch.setattr(ui.requests,"get",get)
+        shown = ui.render(result,view,update_requested=True)
+        assert calls.count(url)==1
+        assert times.coverage(shown)==(2,2)
+        assert view==before
+        assert all(h["explorer_facts"]["runs"][0]["time_index"]==60 for h in shown)
+        assert times.coverage(ui.render(result,view,update_requested=False))==(2,2)
+        assert not times.result_times(html,current)

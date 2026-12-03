@@ -45,7 +45,9 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
         for no, runs in verified_histories(rid, names, date).items():
             histories = {**histories, no: merge_class_history(histories.get(no, []), runs, date)}
     shown = _overlay(view, histories, date) if histories else view
+    from .race_matchup_time_refresh import coverage, fetch_missing_times
     before, _ = _counts(shown, mode)
+    before_times, _ = coverage(shown)
     if (st.button("過去走クラスを更新", key="class_refresh_"+rid, disabled=not valid, use_container_width=True)
         if update_requested is None else bool(update_requested) and valid):
         host = "nar.netkeiba.com" if mode == "nar" else "race.netkeiba.com"
@@ -68,7 +70,8 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
         official = {}
         # If the newspaper cannot resolve all horses, try the official
         # horse histories under the same button, using exact field identity.
-        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names)):
+        timed, time_total = coverage(shown)
+        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names) or timed < time_total):
             from .nar_class_history_official import fetch_histories
             from .game_ui_frames import merge_class_history
             official, audit = fetch_histories(rid, names, date, headers=headers, timeout=timeout)
@@ -77,13 +80,26 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None):
                 histories[no] = merge_class_history(histories.get(no, []), runs, date)
             shown = _overlay(view, histories, date) if histories else view
             known, total = _counts(shown, mode)
+        # Class coverage and time coverage are independent. Never skip the
+        # result lookup simply because every class was identified.
+        from .game_ui_frames import merge_class_history
+        time_histories, requested_races = fetch_missing_times(shown, rid, date, headers=headers, timeout=timeout)
+        for no, runs in time_histories.items():
+            histories[no] = merge_class_history(histories.get(no, []), runs, date)
         if histories:
             st.session_state[cache_key] = histories
+            shown = _overlay(view, histories, date)
+        known, total = _counts(shown, mode)
+        timed, time_total = coverage(shown)
         previous_known = sum(bool(_past_class(r, mode)) for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("label") == "前走")
-        if known > before or (total and known == total):
+        if known > before or timed > before_times or (total and known == total):
             st.success(f"前走クラス：{previous_known}/{len(names)}頭・過去走：{known}/{total}走（新聞 {len(fresh)}頭・NAR公式 {len(official)}頭）")
         else:
             st.warning(f"追加補完なし：前走 {previous_known}/{len(names)}頭・過去走 {known}/{total}走。"+ "・".join(messages or ["照合できるクラスなし"]))
+        if time_total and timed < time_total:
+            st.warning(f"対戦表の走破タイム：{timed}/{time_total}件。未確認 {time_total-timed}件（過去結果照合 {requested_races}レース）。")
+        elif time_total:
+            st.caption(f"対戦表の走破タイム：{timed}/{time_total}件確認済み。")
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
     return shown
