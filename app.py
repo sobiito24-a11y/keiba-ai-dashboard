@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-32"
+    release = "2026.12.03-33"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
@@ -1847,9 +1847,17 @@ def render_game_prediction(result, *, show_header=False):
             view = importlib.reload(body_weight_ui_module).render(result, view, compact=True, update_requested=update_all)
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
+    before_class_refresh = view
     with st.container():
         view = importlib.reload(race_class_history_ui).render(
             result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=update_all)
+        from core.class_archive_capture import render as render_class_archive
+        try:
+            render_class_archive(st, before_class_refresh, view, rid,
+                result.race_info.get("race_date") or result.race_info.get("date"),
+                updated=update_all)
+        except (ValueError, TypeError, KeyError, OSError):
+            st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
