@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-43"
+    release = "2026.12.03-44"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
@@ -1894,7 +1894,7 @@ def render_game_prediction(result, *, show_header=False):
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
     render_component(view, rid, current_decision(result,buying_view),
-                     postrace=getattr(result, '_postrace_review', None))
+                     postrace=getattr(result, '_postrace_review', None), refresh=update_all)
     from core.paper_betting_ui import render as render_paper_betting
     with st.expander("馬券判断の記録・結果照合（研究機能）", expanded=False):
         render_paper_betting(result, buying_view)

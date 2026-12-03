@@ -413,7 +413,7 @@ def race_header(result, view=None):
 def recovery_rows(view):
     """Native fallback: same stored grades and verified career values, all horses."""
     from .race_explorer_columns import records
-    from .race_explorer_ui import rank_default_order
+    from .race_explorer_ui import rank_default_order, earlier_condition_rows
     cells=records(view,career=True)
     rows=[]
     for h in sorted(view,key=lambda h:rank_default_order(cells[str(h["no"])])):
@@ -424,15 +424,31 @@ def recovery_rows(view):
         rows.append({"馬番":h["no"],"馬名":h["name"],"SABCD":show("research_sabcd"),
                      "純能力":show("ability"),"同会場":show("record_venue"),
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
-                     "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class")})
+                     "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class"),
+                     "4・5走前の同条件好走":" / ".join(f"{d.month}/{d.day} {klass} {finish}" for d,finish,klass in earlier_condition_rows(h)) or "—"})
     return rows
 
 
-def render_component(view, race_key, paper_decision=None, postrace=None):
+def lineup_mount(session, race_key, refresh=False):
+    """Remount once per deliberate refresh, not on component acknowledgement reruns."""
+    key="lineup_mount_v44_"+race_key
+    generation=session.get(key,0)
+    if refresh:
+        generation+=1
+    session[key]=generation
+    return f"game_lineup_v44_{race_key}_{generation}"
+
+
+def lineup_acknowledged(value, token):
+    return isinstance(value,dict) and value.get("ready")==token
+
+
+def render_component(view, race_key, paper_decision=None, postrace=None, *, refresh=False):
     # Declare from an importable module: Streamlit's __main__ can be transient.
     import streamlit.components.v1 as components
     import streamlit as st
     # Native recovery is outside the custom iframe and survives its failure.
+    token=lineup_mount(st.session_state,race_key,refresh)
     if st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key):
         st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
         return None
@@ -444,7 +460,12 @@ def render_component(view, race_key, paper_decision=None, postrace=None):
     except Exception:
         st.caption("研究JSONの復旧欄を利用できません。馬一覧を続けて表示します。")
     try:
-        shown = component(html=document(view, race_key,paper_decision,portable,postrace=postrace), key='game_lineup_v43_'+race_key, default=None)
+        shown = component(html=document(view, race_key,paper_decision,portable,postrace=postrace),
+                          mount_token=token, key=token, default=None)
+        # No extra click is required even if the custom iframe never starts.
+        if not lineup_acknowledged(shown,token):
+            st.caption("通常一覧の表示確認前のため、簡易一覧を自動表示しています。")
+            st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
     except Exception:
         st.warning("通常の一覧を描画できませんでした。簡易一覧を表示します。")
         st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)

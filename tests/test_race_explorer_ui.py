@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-43" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-44" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -875,6 +875,15 @@ def test_earlier_condition_evidence_uses_dated_five_start_history_only():
     html=_earlier_condition_html(h)
     assert "近3走外・同条件" in html and "9/16" in html and "3着" in html and "C2" in html
     assert "9/2 " not in html and h==before
+    from core.race_explorer_ui import _stacked_condition_html
+    from core.game_race_ui import recovery_rows
+    counts=dict(record_venue="0-1-3-7（通算）",record_distance="0-1-3-5（通算）",
+                record_venue_distance="0-1-3-5（通算）",condition_record_scope="通算")
+    stacked=_stacked_condition_html(h,counts)
+    assert "0-1-3-5" in stacked and "9/16" in stacked and "近3走外・同条件" in stacked
+    incomplete=deepcopy(h)
+    incomplete["explorer_facts"]["saved_class_history"].pop(1)
+    assert not _earlier_condition_html(incomplete)
     for key,val in [("venue","船橋"),("surface","芝"),("distance",1400),("date","2026-12-03"),("finish",4)]:
         changed=deepcopy(h)
         changed["explorer_facts"]["saved_class_history"][3][key]=val
@@ -1021,14 +1030,61 @@ global.ResizeObserver=class {observe(){} disconnect(){}};
 global.requestAnimationFrame=fn=>fn();
 global.setTimeout=fn=>fn();
 """+script+"""
-const event={source:window.parent,data:{type:'streamlit:render',args:{html:'fixture'}}};
+const event={source:window.parent,data:{type:'streamlit:render',args:{html:'fixture',mount_token:'mount-1'}}};
 listeners.message(event);
 assert.ok(body.innerHTML.includes('13 horses'));
 assert.ok(messages.some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=540));
+assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue'&&m.value.ready==='mount-1').length,1);
 const count=messages.length;
 listeners.message(event);
 assert.ok(messages.length>count);
 assert.ok(messages.slice(count).some(m=>m.type==='streamlit:setFrameHeight'));
+assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1);
+listeners.pageshow();
+assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1);
 """
     result=subprocess.run([node,"-e",harness],capture_output=True,text=True)
     assert result.returncode==0,result.stderr
+
+
+def test_lineup_mount_changes_only_on_explicit_refresh():
+    from core.game_race_ui import lineup_mount, lineup_acknowledged
+    session={}
+    original=lineup_mount(session,"race")
+    assert not lineup_acknowledged(None,original)
+    assert lineup_acknowledged({"ready":original},original)
+    assert lineup_mount(session,"race")==original
+    updated=lineup_mount(session,"race",refresh=True)
+    assert updated!=original
+    assert not lineup_acknowledged({"ready":original},updated)
+    assert lineup_mount(session,"race")==updated
+    assert lineup_mount(session,"other")!=updated
+
+
+def test_render_component_automatically_shows_native_rows_until_ack(monkeypatch):
+    import streamlit as st
+    import streamlit.components.v1 as components
+    import core.research_portable as portable
+    import core.game_race_ui as ui
+    _,_,info,view=field("nar",14)
+    tables=[]
+    calls=[]
+    reply={}
+    def fake_component(**kwargs):
+        calls.append(kwargs)
+        return reply.get("value")
+    monkeypatch.setattr(st,"session_state",{})
+    monkeypatch.setattr(st,"checkbox",lambda *a,**k:False)
+    monkeypatch.setattr(st,"caption",lambda *a,**k:None)
+    monkeypatch.setattr(st,"dataframe",lambda rows,**k:tables.append(rows))
+    monkeypatch.setattr(components,"declare_component",lambda *a,**k:fake_component)
+    monkeypatch.setattr(portable,"upload",lambda *a,**k:None)
+    ui.render_component(view,info["race_id"],refresh=True)
+    assert len(tables)==1 and len(tables[0])==14
+    token=calls[-1]["mount_token"]
+    assert token==calls[-1]["key"]
+    reply["value"]={"ready":token}
+    ui.render_component(view,info["race_id"])
+    assert len(tables)==1 and calls[-1]["key"]==token
+    ui.render_component(view,info["race_id"],refresh=True)
+    assert len(tables)==2 and len(tables[-1])==14 and calls[-1]["key"]!=token
