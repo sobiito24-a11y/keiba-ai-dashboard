@@ -641,7 +641,7 @@ def test_verified_new_grade_only_and_clickable():
     assert not doc.select(".independent-ai-points")
     assert not doc.select(".independent-ai-position")
     assert doc.select_one('#lineup-sort option[value="research_sabcd"]').text == "SABCD順"
-    assert len(doc.select("td.col-research_sabcd button[data-horse-open]")) == 3
+    assert len(doc.select("td.col-research_sabcd button.sabcd-center-button[data-horse-open]")) == 3
     for cell in doc.select(".independent-ai-evaluation"):
         assert cell.select_one(".independent-ai-grade-row").text == "B"
         assert not cell.select_one(".independent-ai-score-row")
