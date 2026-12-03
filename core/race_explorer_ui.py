@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-37"
+COMPARISON_UI_RELEASE = "2026.12.03-38"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "current_trend",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -269,7 +269,7 @@ def _lineup_cell(horse, cells, key):
     item = cells.get(key)
     if key == "research_sabcd" and item in tuple("SABCD"):
         no = plain(str(horse.get("no") or ""))
-        return ('<button type="button" class="horse-select" data-horse-open="'+no+'"'
+        return ('<button type="button" class="horse-select sabcd-center-button" data-horse-open="'+no+'"'
                 ' aria-expanded="false" aria-controls="horse-detail-'+no+'"'
                 ' aria-label="SABCDの評価根拠を開く">'+_cell(horse,cells,key)+'</button>')
     if key == "ability":
@@ -280,13 +280,11 @@ def _lineup_cell(horse, cells, key):
         vals=[cells.get(k) for k in ("run_old","run_middle","run_latest")]
         if any(type(v) not in (int,float) for v in vals):
             return '<span class="missing-cell">比較材料不足</span>'
-        lo,hi=min(vals),max(vals)
-        points=" ".join(f"{x},{22-16*(v-lo)/max(hi-lo,1):.1f}" for x,v in zip((5,32,59),vals))
-        arrow="↗" if item.startswith("連続上昇") else "↘" if item.startswith("連続下降") else "→" if item.startswith("横ばい") else "〜"
+        label=item.replace("（未補正）","")
         return ('<span class="raw-trend" title="条件・クラス差未補正。能力変化や加減点を示すものではありません。">'
-                '<svg width="64" height="25" viewBox="0 0 64 25" aria-hidden="true"><polyline points="'+plain(points)+'" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
-                '<small>'+plain(arrow+" "+item.replace("（未補正）",""))+'・未補正</small>'
-                '<small>'+plain(" → ".join(f"{v:g}" for v in vals))+'</small></span>')
+                '<span class="raw-trend-label">'+plain(label)+'</span>'
+                '<small class="raw-trend-values">'+plain(" → ".join(f"{v:g}" for v in vals))+'</small>'
+                '<small class="raw-trend-note">未補正</small></span>')
     if key == "ai_memo":
         return memo_html(horse,cells)
     if key in ("run_old", "run_middle", "run_latest"):
