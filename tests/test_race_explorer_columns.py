@@ -201,7 +201,7 @@ def test_removed_final_and_reference_scores_are_not_available_as_columns():
     labels=[spec["label"] for spec in columns([h])]
     assert "NAR最終評価スコア" not in labels
     assert "参考スコア（正式評価外）" not in labels
-    assert "純能力指数" in labels and "コース指数" in labels
+    assert "基礎能力（純能力）" in labels and "コース指数" in labels
     assert "今回評価" in labels
     assert "NAR前走参考順位" not in labels
     assert "NAR見直し" not in labels
