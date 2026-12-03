@@ -123,10 +123,21 @@ def render(st, original, shown, rid, target_date, *, updated):
         journal=merge(st.session_state.get(STATE,{}),rows)
         st.session_state[STATE]=journal
         st.caption(f"クラスDB研究用：照合済み過去走 {len(journal)}件をこのセッションに蓄積。")
+        if journal:
+            from .class_archive_store import append
+            try:
+                saved = append(journal)
+                if saved is not None:
+                    st.caption(f"永続DBへの保存処理完了（新規 {saved}件、重複は除外）。")
+                else:
+                    st.caption("永続DB未接続：差分を保存してください。")
+            except Exception:
+                # Preserve session fallback; never print connection details or credentials.
+                st.warning("永続DBへの保存に失敗しました。セッションの差分は保持しています。")
     journal=st.session_state.get(STATE,{})
     if journal:
         with st.expander("クラス別DB・研究用保存",expanded=False):
-            st.caption("指数・ランクは変更しません。公開アプリの再起動で蓄積が失われる場合があるため、差分を保存してローカルDBに追加してください。")
+            st.caption("指数・ランクは変更しません。永続DB未接続・保存失敗の場合は、再起動前に差分を保存してください。")
             st.download_button("クラスDBの蓄積データを保存",data=export(journal),
                 file_name="keiba_class_observations.json",mime="application/json",
                 key="class_archive_export_"+str(rid))
