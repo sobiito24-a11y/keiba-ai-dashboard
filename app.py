@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-40"
+    release = "2026.12.03-41"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
@@ -1853,6 +1853,18 @@ def render_game_prediction(result, *, show_header=False):
                 updated=update_all)
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
+    # Career records are display-only; keep race-specific verified data in session.
+    from core import career_condition_records
+    mode = result_race_mode(result)
+    identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
+    career_cache = st.session_state.get(identity_key, {})
+    if update_all:
+        fresh_career = career_condition_records.fetch(view, rid, result.race_info or {}, mode,
+            get=requests.get, timeout=FETCH_TIMEOUT_SECONDS)
+        career_cache = {**career_cache, **fresh_career}
+        st.session_state[identity_key] = career_cache
+        st.caption(f"通算適性実績：{len(career_cache)}/{len(view)}頭確認（未確認の条件は未取得）。")
+    view = career_condition_records.overlay(view, career_cache)
     # Final classification comes AFTER all display-data refreshes. The current
     # refresh providers return reference observations, not model-ready indices.
     # Reverify the frozen pre-start inputs and reproduce the model values;
