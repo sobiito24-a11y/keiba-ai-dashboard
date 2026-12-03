@@ -9,7 +9,11 @@ from .candidate_profile import day
 from .condition_fit import _venue_key, _distance_int
 from .recent_condition_facts import surface
 from .class_index_context import NAR_CLASSES, JRA_VENUES
-from .nar_class_history_official import VENUES, horse_links, _compact
+import unicodedata
+
+
+def _compact(value):
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(value or "")))
 
 KEYS=("record_venue","record_distance","record_venue_distance")
 SKIP={"取消","除外","取止","取止め","競走取止","出走取消","競走除外","中止前"}
@@ -185,6 +189,7 @@ def fetch(view,rid,info,mode,*,get,timeout=10):
         return {}
     try:
         if mode=="nar":
+            from .nar_class_history_official import VENUES
             meet=VENUES.get(rid[4:6]) if re.fullmatch(r"20\d{10}",rid) else None
             if not meet or rid[:4]+rid[6:10]!=cutoff.strftime("%Y%m%d"):
                 return {}
