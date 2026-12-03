@@ -52,7 +52,7 @@ def test_saved_start_and_corner_display_two_lines_without_prediction_mutation():
         assert next(x for x in columns(view) if x["key"] == "corner")["type"] == "rank"
         assert next(x for x in columns(view) if x["key"] == "corner")["table_hidden"] is True
         assert not any(x['key'] == 'start_rank' for x in columns(view))
-        assert len(doc.select("thead th")) == len([s for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")])
+        assert len(doc.select(".explorer-table thead th")) == len([s for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")])
 
 
 @pytest.mark.parametrize("start", [None, 0, -1, "NaN", "未取得", True, "7.5"])

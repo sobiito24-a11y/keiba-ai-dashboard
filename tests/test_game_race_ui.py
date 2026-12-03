@@ -24,7 +24,7 @@ def test_projection_is_readonly_and_keeps_every_horse(mode,count):
         assert h['ability']==r['純能力']
     html=document(view)
     assert 'AI推定勝率' not in html and 'AI独立判断' not in html
-    assert len(BeautifulSoup(html,'html.parser').select('tbody tr'))==count
+    assert len(BeautifulSoup(html,'html.parser').select('.explorer-table tbody tr[data-horse]'))==count
     assert all('probability' not in h for h in view)
 
 @pytest.mark.parametrize('cell,badge',[('113 / 1位','◎'),('113 / 2位','○'),('0 / 5位','△'),('13 / 8位','—'),('—','未取得'),('113','未取得')])
