@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-40" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-41" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -882,3 +882,57 @@ def test_earlier_condition_evidence_uses_dated_five_start_history_only():
     changed=deepcopy(h)
     changed["explorer_facts"]["runs"][2]["date"]=None
     assert not _earlier_condition_html(changed)
+
+
+def test_verified_career_counts_not_recent_three_in_live_payload():
+    from core.career_condition_records import overlay, VERSION
+    from core.race_explorer_columns import records
+    import json
+    _, _, info, view = field("nar", 4)
+    h=view[0]
+    date=h["race_context"].get("race_date") or h["race_context"].get("date")
+    from core.candidate_profile import day
+    current=h["explorer_facts"]["current_condition"]
+    from core.game_ui_frames import normalize_name
+    no=str(h["no"])
+    data=dict(version=VERSION,cutoff=day(date).isoformat(),name=normalize_name(h["name"]),
+              current=current,scope="通算",counts={"record_venue":[0,1,3,7],
+              "record_distance":[0,1,3,6],"record_venue_distance":[0,1,3,5]})
+    before=deepcopy(view)
+    new=overlay(view,{no:data})
+    assert records(new,career=True)[no]["record_venue_distance"]=="0-1-3-5（通算）"
+    assert records(new,career=True)[str(view[1]["no"])]["record_venue_distance"] is None
+    assert records(new)==records(view)
+    doc=BeautifulSoup(document(new,info["race_id"]),"html.parser")
+    assert doc.select_one("th.col-record_venue_distance .column-label").text=="適性実績（通算）"
+    cell=doc.select_one(f'tr[data-row="{no}"] .col-record_venue_distance')
+    assert "0-1-3-5" in cell.get_text()
+    assert "近3走外" not in cell.get_text()
+    payload=json.loads(doc.select_one("#race-data").string)
+    assert next(x for x in payload["horses"] if str(x["no"])==no)["values"]["record_venue_distance"]=="0-1-3-5（通算）"
+    assert view==before
+    data["cutoff"]="1900-01-01"
+    assert records(overlay(view,{no:data}),career=True)[no]["record_venue_distance"] is None
+
+
+def test_nar_career_parser_requires_totals_and_excludes_future_and_cancelled():
+    from datetime import date
+    from core.career_condition_records import nar_card,nar_rows,summarize
+    cutoff=date(2026,12,3)
+    card='<h2>2026年12月3日 大井 第9競走</h2><table><tr><td>8</td><td><a href="/KeibaWeb/DataRoom/HorseMarkInfo?k_lineageLoginCode=30006404096">ジャスミン</a></td><td>全 0-1-1-2</td></tr></table>'
+    assert nar_card(card,{"8":"ジャスミン"},cutoff,"大井",9)=={"8":("30006404096",(0,1,1,2))}
+    rows=[("2026/12/03","大井",9,"1200","1"),
+          ("2026/11/18","大井",7,"1200","8"),
+          ("2026/10/29","大井",6,"1400","8"),
+          ("2026/09/16","大井",5,"1200","3"),
+          ("2026/05/20","大井",10,"1200","2"),
+          ("2025/09/11","川崎",2,"1400","取止")]
+    html='<h4>ジャスミン</h4><table><tr>'+''.join('<th>'+x+'</th>' for x in ("年月日","競馬場","R","距離","着順"))+'</tr>'+''.join('<tr>'+''.join('<td>'+str(x)+'</td>' for x in row)+'</tr>' for row in rows)+'</table>'
+    past=nar_rows(html,"ジャスミン",cutoff,(0,1,1,2))
+    assert len(past)==4
+    assert summarize(past,dict(venue="大井",surface="ダ",distance=1200))=={
+        "record_venue":[0,1,1,2],"record_distance":[0,1,1,1],"record_venue_distance":[0,1,1,1]}
+    assert nar_rows(html,"ジャスミン",cutoff,(0,1,1,3)) is None
+    assert nar_rows(html,"別馬",cutoff,(0,1,1,2)) is None
+    assert summarize(past+[dict(venue="京都",surface=None,distance=1200,finish=4)],dict(venue="大井",surface="ダ",distance=1200))=={
+        "record_venue":[0,1,1,2],"record_venue_distance":[0,1,1,1]}
