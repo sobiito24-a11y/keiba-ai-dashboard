@@ -641,7 +641,7 @@ def test_verified_new_grade_only_and_clickable():
     assert not doc.select(".independent-ai-points")
     assert not doc.select(".independent-ai-position")
     assert doc.select_one('#lineup-sort option[value="research_sabcd"]').text == "SABCD順"
-    assert len(doc.select("td.col-research_sabcd button[data-horse-open]")) == 3
+    assert len(doc.select("td.col-research_sabcd button.sabcd-center-button[data-horse-open]")) == 3
     for cell in doc.select(".independent-ai-evaluation"):
         assert cell.select_one(".independent-ai-grade-row").text == "B"
         assert not cell.select_one(".independent-ai-score-row")
@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-37" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-38" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]

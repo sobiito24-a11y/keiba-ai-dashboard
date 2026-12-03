@@ -92,6 +92,37 @@ def _past_class(run, mode=None):
     return _text(label) if label not in (None, "不明") else None
 
 
+def _trend_context(runs, classes):
+    """Compare saved race conditions, never infer transfer or ability change."""
+    from .class_index_context import JRA_VENUES, NAR_CLASSES, parse_class
+    venues = [unicodedata.normalize("NFKC", str(r.get("venue") or "")).strip().removesuffix("競馬場").removeprefix("J") for r in runs]
+    modes = ["中央" if v in JRA_VENUES else "地方" if v in NAR_CLASSES else None for v in venues]
+    if "中央" in modes and "地方" in modes:
+        if all(modes):
+            sequence = [m for i,m in enumerate(modes) if i == 0 or m != modes[i-1]]
+            if len(sequence) == 2:
+                return "→".join(sequence)
+        return "中央・地方混在"
+    surfaces = []
+    distances = []
+    for r in runs:
+        surface = unicodedata.normalize("NFKC", str(r.get("surface") or "")).strip()
+        surfaces.append({"芝":"芝","ダ":"ダ","ダート":"ダ","障":"障","障害":"障"}.get(surface))
+        distance = unicodedata.normalize("NFKC", str(r.get("distance") or "")).strip().removesuffix("m")
+        distances.append(int(distance) if distance.isdecimal() and int(distance)>0 else None)
+    if len(set(v for v,m in zip(venues,modes) if m)) > 1:
+        return "競馬場変更"
+    if len(set(x for x in surfaces if x)) > 1 or len(set(x for x in distances if x)) > 1:
+        return "馬場・距離変更"
+    parsed = [parse_class(v,c) if c else None for v,c in zip(venues,classes)]
+    signatures = [tuple(p[k] for k in ("kind","classes","groups","age","flags","grade")) for p in parsed if p]
+    if len(set(signatures)) > 1:
+        return "クラス変更"
+    if not all(modes) or not all(surfaces) or not all(distances) or not all(parsed):
+        return "条件未確認"
+    return None
+
+
 def _mapping(item):
     return item if isinstance(item, Mapping) else {}
 
@@ -609,9 +640,11 @@ def records(view, *, detail=False):
         item["current_trend"] = None
         if (all(v is not None for v in values) and all(parsed_dates)
                 and parsed_dates[0] < parsed_dates[1] < parsed_dates[2]
-                and all(item.get(k+"_finish") for k in ("run_old", "run_middle", "run_latest"))):
+                and all(re.fullmatch(r"[1-9][0-9]?着", item.get(k+"_finish") or "") for k in ("run_old", "run_middle", "run_latest"))):
             a,b,c = values
             direction = "連続上昇" if a<b<c else "連続下降" if a>b>c else "横ばい" if a==b==c else "変動"
-            item["current_trend"] = direction+"（未補正）"
+            context = _trend_context([runs[label] for _,label in _RUNS],
+                                     [item[k+"_class"] for k,_ in _RUNS])
+            item["current_trend"] = (context or direction)+"（未補正）"
         result[no] = item
     return result
