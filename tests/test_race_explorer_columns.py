@@ -201,7 +201,7 @@ def test_removed_final_and_reference_scores_are_not_available_as_columns():
     labels=[spec["label"] for spec in columns([h])]
     assert "NAR最終評価スコア" not in labels
     assert "参考スコア（正式評価外）" not in labels
-    assert "基礎能力（純能力）" in labels and "コース指数" in labels
+    assert "純能力" in labels and "コース指数" in labels
     assert "今回評価" in labels
     assert "NAR前走参考順位" not in labels
     assert "NAR見直し" not in labels
@@ -509,10 +509,10 @@ def test_current_trend_is_unadjusted_and_missing_when_history_incomplete():
                    race_name="1勝クラス", class_raw="1勝クラス")
         row["time_index"]={"3走前":29,"2走前":44,"前走":55}[row["label"]]
     item=records([h])["7"]
-    assert item["current_trend"] == "連続上昇（未補正）"
+    assert item["current_trend"] == "指数上昇（未補正）"
     html=_lineup_cell(h,item,"current_trend")
     assert "29 → 44 → 55" in html and "未補正" in html and "<svg" not in html
-    assert "raw-trend-label" in html and "連続上昇" in html
+    assert "raw-trend-label" in html and "指数上昇" in html
     runs[0]["time_index"]=None
     assert records([h])["7"]["current_trend"] is None
 
@@ -531,10 +531,27 @@ def test_trend_does_not_label_cross_circuit_or_class_change_as_ability_decline()
         row.update(venue=venue,surface="ダート",distance=distance,
                    class_raw=klass,race_name=klass,time_index=index,finish="2着")
     item=records([h])["7"]
-    assert item["current_trend"]=="中央→地方（未補正）"
+    assert item["current_trend"]=="指数下降／中央→地方（未補正）"
     html=_lineup_cell(h,item,"current_trend")
-    assert "中央→地方" in html and "69 → 56 → 51" in html
+    assert "中央→地方・未補正" in html and "69 → 56 → 51" in html
+    assert "指数下降" in html and "能力下降" not in html
     assert "連続下降" not in html and "<svg" not in html
     assert _trend_context([dict(venue="園田",surface="ダ",distance=1400)]*3,["C2","C2","C1"])=="クラス変更"
     assert _trend_context([dict(venue="園田",surface="ダ",distance=1400)]*3,["C1",None,"C1"])=="条件未確認"
     assert _trend_context([dict(venue="園田",surface="ダ",distance=d) for d in (1400,1700,1400)],["C1"]*3)=="馬場・距離変更"
+
+
+@pytest.mark.parametrize("values,expected", [
+    ((78,78,59),"指数下降"), ((29,44,44),"指数上昇"),
+    ((57,38,44),"指数変動"), ((40,40,40),"横ばい"),
+])
+def test_trend_direction_is_numeric_only_and_keeps_context(values,expected):
+    h=horse(mode="jra")
+    for row in h["explorer_facts"]["runs"]:
+        i=("3走前","2走前","前走").index(row["label"])
+        row.update(finish="2着", venue="京都", surface="芝", distance=1800 if i==2 else 1600,
+                   race_name="1勝クラス", class_raw="1勝クラス",time_index=values[i])
+    item=records([h])["7"]
+    assert item["current_trend_direction"]==expected
+    assert item["current_trend_context"]=="馬場・距離変更"
+    assert item["current_trend"]==expected+"／馬場・距離変更（未補正）"
