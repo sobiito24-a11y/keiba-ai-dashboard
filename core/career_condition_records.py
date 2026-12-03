@@ -1,5 +1,7 @@
 """Read-only dated career condition counts. Never infer completeness from five runs."""
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
+from collections.abc import Mapping
+from time import monotonic
 from datetime import date
 import re
 from urllib.parse import urlparse, parse_qs
@@ -179,7 +181,8 @@ def summarize(rows,current):
     return result
 
 
-def fetch(view,rid,info,mode,*,get,timeout=10):
+def fetch(view,rid,info,mode,*,get,timeout=10, budget=6):
+    deadline=monotonic()+budget
     from .jra_body_weight_history import _response
     cutoff=day(info.get("race_date") or info.get("date") or info.get("開催日"))
     if not cutoff:
@@ -195,14 +198,14 @@ def fetch(view,rid,info,mode,*,get,timeout=10):
                 return {}
             baba,venue=meet
             card=f"https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/DebaTable?k_babaCode={baba}&k_raceDate={cutoff:%Y/%m/%d}&k_raceNo={int(rid[-2:])}"
-            mapping=nar_card(_response(get,card,timeout=min(timeout,10)),names,cutoff,venue,int(rid[-2:]))
+            mapping=nar_card(_response(get,card,timeout=min(timeout,3)),names,cutoff,venue,int(rid[-2:]))
             jobs=[(no,names[no],hid,expected) for no,(hid,expected) in mapping.items()]
         elif mode=="jra":
             from .jra_body_weight_sports_history import parse_racecard_ids
             from .jra_body_weight_alternates import sources
             identity=dict(mode="jra",race_id=rid,horses=[dict(horse_no=int(n),name=v) for n,v in names.items()])
             card=dict(sources(identity,info))["sportsnavi"]
-            mapping=parse_racecard_ids(_response(get,card,timeout=min(timeout,7)),card,identity,info)
+            mapping=parse_racecard_ids(_response(get,card,timeout=min(timeout,3)),card,identity,info)
             jobs=[(str(no),name,hid,None) for no,(name,hid) in mapping.items()]
         else:
             return {}
@@ -214,7 +217,7 @@ def fetch(view,rid,info,mode,*,get,timeout=10):
         try:
             url=("https://www.keiba.go.jp/KeibaWeb/DataRoom/HorseMarkInfo?k_lineageLoginCode="+hid if mode=="nar"
                  else "https://sports.yahoo.co.jp/keiba/directory/horse/"+hid)
-            raw=_response(get,url,timeout=min(timeout,10))
+            raw=_response(get,url,timeout=min(timeout,3))
             rows=nar_rows(raw,name,cutoff,expected) if mode=="nar" else jra_rows(raw,url,hid,name,cutoff)
             if rows is None:
                 return no,None
@@ -236,8 +239,25 @@ def fetch(view,rid,info,mode,*,get,timeout=10):
                            counts=counts,source=url,starts=len(rows))
         except Exception:
             return no,None
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        return {no:r for no,r in pool.map(one,jobs) if r}
+    remaining=deadline-monotonic()
+    if not jobs or remaining<=0:
+        return {}
+    pool=ThreadPoolExecutor(max_workers=4)
+    futures=[]
+    try:
+        futures=[pool.submit(one,job) for job in jobs]
+        done,_=wait(futures,timeout=remaining)
+        output={}
+        for f in done:
+            try:
+                no,r=f.result()
+                if r:
+                    output[no]=r
+            except Exception:
+                continue
+        return output
+    finally:
+        pool.shutdown(wait=False,cancel_futures=True)
 
 
 def overlay(view,cache):
@@ -269,3 +289,29 @@ def display_cells(h):
                   and all(type(n)==int and n>=0 for n in counts) else None)
     out["condition_record_scope"]=scope
     return out
+
+
+def safe_refresh(view,rid,info,mode,cache,*,get,requested=False,timeout=3,budget=6,fetcher=None):
+    """Optional read-only enrichment must never block the primary view."""
+    cache=dict(cache) if isinstance(cache,Mapping) else {}
+    status="unchanged"
+    if requested:
+        pool=ThreadPoolExecutor(max_workers=1)
+        future=None
+        try:
+            future=pool.submit(fetcher or fetch,view,rid,info,mode,get=get,timeout=timeout,budget=budget)
+            fresh=future.result(timeout=budget+0.2)
+            if isinstance(fresh,Mapping):
+                cache.update({str(k):v for k,v in fresh.items() if isinstance(v,dict)})
+                status="updated" if fresh else "unavailable"
+            else:
+                status="unavailable"
+        except Exception:
+            status="unavailable"
+        finally:
+            pool.shutdown(wait=False,cancel_futures=True)
+    try:
+        shown=overlay(view,cache)
+        return shown,cache,status
+    except Exception:
+        return view,{},"unavailable"
