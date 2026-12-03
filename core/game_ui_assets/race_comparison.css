@@ -1110,3 +1110,23 @@
 /* Published seconds and original JRA notes; no wider columns. */
 .race-explorer #lineup-workspace .run-finish-margin{font-size:.9em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .race-explorer #lineup-workspace .run-short-review{color:#86531f;white-space:normal;overflow-wrap:anywhere}
+
+
+/* Text-only trend and centered clickable grade, scoped to the live lineup. */
+.race-explorer #lineup-workspace .explorer-table tbody td.col-research_sabcd{
+ text-align:center!important;vertical-align:middle!important;
+}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .sabcd-center-button{
+ display:flex;align-items:center;justify-content:center;width:100%;min-width:0;
+ box-sizing:border-box;margin:0 auto;padding:0;text-align:center;
+}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .independent-ai-evaluation{
+ width:100%;align-items:center;justify-content:center;text-align:center;
+}
+.race-explorer #lineup-workspace .raw-trend{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;line-height:1.25;text-align:center;white-space:nowrap;
+}
+.race-explorer #lineup-workspace .raw-trend-label{font-size:12px;font-weight:600}
+.race-explorer #lineup-workspace .raw-trend-values{font-size:10px;font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .raw-trend-note{font-size:9px;opacity:.8}
