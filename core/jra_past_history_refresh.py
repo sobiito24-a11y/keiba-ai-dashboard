@@ -91,7 +91,10 @@ def fetch_histories(view, rid, info, *, get, timeout=7):
     jobs=[]
     for no,(name,hid) in mapping.items():
         facts=by_no[str(no)].get("explorer_facts") or {}
-        saved=facts.get("runs") or []
+        saved = list(facts.get("runs") or [])
+        known_dates = {day(r.get("date")) for r in saved if isinstance(r,dict)}
+        saved.extend(r for r in facts.get("saved_class_history") or []
+                     if isinstance(r,dict) and day(r.get("date")) not in known_dates)
         missing=[r for r in saved if isinstance(r,dict) and day(r.get("date"))
                  and day(r["date"])<cutoff and (not observed_time(r.get("finish_time"))
                      or finish_margin(r.get("finish_margin"),r.get("finish")) is None)]

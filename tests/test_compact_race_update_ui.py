@@ -275,7 +275,7 @@ def test_matchup_times_refresh_even_when_all_classes_already_known(monkeypatch):
         calls = []
         def get(url_requested, **kwargs):
             calls.append(url_requested)
-            return SimpleNamespace(text=html if url_requested==url else "",apparent_encoding=None,raise_for_status=lambda:None)
+            return SimpleNamespace(text=html if url_requested==url else "", content=(html if url_requested==url else "").encode(), status_code=200, apparent_encoding=None,raise_for_status=lambda:None)
         monkeypatch.setattr(ui.requests,"get",get)
         shown = ui.render(result,view,update_requested=True)
         assert calls.count(url)==1
@@ -298,3 +298,26 @@ def test_jra_sports_history_extracts_published_seconds_from_profile():
     assert rows[0]["finish_margin"]=="+0.3" and rows[0]["race_id"]=="202608050812"
     assert not profile_runs(html,url,"2022106394","別馬",date(2026,12,2))
     assert not profile_runs(html,url,"2022106394","クラスペディア",date(2026,11,29))
+
+
+def test_jra_single_button_sports_fallback_fills_nonshared_past_run(monkeypatch):
+    from core import race_class_history_ui as ui
+    from core import jra_past_history_refresh as sports
+    st=OnlyButtons()
+    monkeypatch.setitem(sys.modules,"streamlit",st)
+    result=SimpleNamespace(race_mode="jra",race_info={"race_id":"202605050811","race_date":"2026-12-02"})
+    saved=dict(date="2026-11-29",venue="京都",distance=1200,surface="芝",finish=5,
+               race_id="202608050812",label="前走",time_index=60)
+    view=[dict(no="1",name="クラスペディア",mode="jra",score=80,race_context={"race_date":"2026-12-02"},
+               explorer_facts=dict(runs=[saved],saved_class_history=[saved]))]
+    before=deepcopy(view)
+    monkeypatch.setattr(ui,"newspaper_class_history",lambda *a:({},["新聞なし"]))
+    monkeypatch.setattr(ui.requests,"get",lambda *a,**kw:SimpleNamespace(text="",content=b"",status_code=200,apparent_encoding=None,raise_for_status=lambda:None))
+    monkeypatch.setattr(sports,"_response",lambda *a,**kw:b"card")
+    monkeypatch.setattr(sports,"parse_racecard_ids",lambda *a:{1:("クラスペディア","2022106394")})
+    monkeypatch.setattr(sports,"profile_runs",lambda *a:[dict(saved,finish_time="1:08.5",finish_margin="+0.3")])
+    shown=ui.render(result,view,update_requested=True)
+    run=shown[0]["explorer_facts"]["runs"][0]
+    assert run["finish_margin"]=="+0.3" and run["finish_time"]=="1:08.5"
+    assert run["time_index"]==60 and view==before
+    assert not st.buttons
