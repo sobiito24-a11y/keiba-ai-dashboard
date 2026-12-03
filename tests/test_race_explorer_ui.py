@@ -94,8 +94,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
-    assert '基礎能力（純能力）' in headers
-    assert headers.index('SABCD') + 1 == headers.index('基礎能力（純能力）')
+    assert '純能力' in headers
+    assert headers.index('SABCD') + 1 == headers.index('純能力')
     assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'research_sabcd'
     assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
     assert lineup.select_one('#lineup-grade-visible').has_attr('checked')
@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-38" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-39" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
