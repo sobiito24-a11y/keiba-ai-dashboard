@@ -164,12 +164,10 @@ def _cell(horse, cells, key):
         if item not in ('S', 'A', 'B', 'C', 'D') or score is None or rank is None:
             return '<span class="missing-cell">未取得</span>'
         provisional = cells.get("research_sabcd_provisional") is True
-        no = plain(str(horse.get("no") or ""))
-        tip = "新SABCD・評価根拠不足のため暫定" if provisional else "新SABCD・評価根拠を開く"
-        return ('<button type="button" class="horse-select comparison-metric independent-ai-evaluation"'
-                ' data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'" title="'+plain(tip)+'">'
+        tip = "新SABCD・評価根拠不足のため暫定" if provisional else "新SABCD"
+        return ('<span class="comparison-metric independent-ai-evaluation" title="'+plain(tip)+'">'
                 '<span class="independent-ai-grade-row"><span class="research-sabcd research-sabcd-'+plain(item)+'">'+value(item)+'</span></span>'
-                + ('<small class="grade-provisional">暫定</small>' if provisional else '') + '</button>')
+                + ('<small class="grade-provisional">暫定</small>' if provisional else '') + '</span>')
     if key == 'class_attention':
         return ('<span class="comparison-class-label">'+value(item)+'</span>'
                 if item is not None else '<span class="missing-cell">未取得</span>')
@@ -268,6 +266,11 @@ def lineup_widths():
 def _lineup_cell(horse, cells, key):
     """Compact evidence only; keep full source text in the records and tooltip."""
     item = cells.get(key)
+    if key == "research_sabcd" and item in tuple("SABCD"):
+        no = plain(str(horse.get("no") or ""))
+        return ('<button type="button" class="horse-select" data-horse-open="'+no+'"'
+                ' aria-expanded="false" aria-controls="horse-detail-'+no+'"'
+                ' aria-label="SABCDの評価根拠を開く">'+_cell(horse,cells,key)+'</button>')
     if key == "ai_memo":
         return memo_html(horse,cells)
     if key in ("run_old", "run_middle", "run_latest"):
