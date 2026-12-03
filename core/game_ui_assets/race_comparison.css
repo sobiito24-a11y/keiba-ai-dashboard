@@ -1063,3 +1063,29 @@
  .race-explorer #lineup-workspace .explorer-table .ai-evaluation-memo{gap:0;line-height:1.15}
  .race-explorer #lineup-workspace .explorer-table .ai-evaluation-memo small{line-height:1.15}
 }
+
+/* Independent, compact horse-number matchup matrix. No ordinary columns added. */
+.race-explorer #matchup-panel[hidden],.race-explorer #matchup-panel [hidden]{display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-matchup:checked) :is(.explorer-table-scroll,.lineup-toolbar,.lineup-evaluation-switches,.lineup-record-legend,.lineup-reading-guide,#lineup-filters,#active-column-filters,#lineup-empty){display:none!important}
+.race-explorer #matchup-panel{margin-top:6px;min-width:0}
+.race-explorer .matchup-scroll{overflow:auto;max-width:100%;max-height:70vh;border:1px solid #cbd8e2;border-radius:6px}
+.race-explorer .matchup-table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-size:12px;table-layout:fixed}
+.race-explorer .matchup-table :is(th,td){box-sizing:border-box;min-width:34px;width:34px;height:34px;padding:0;text-align:center;white-space:nowrap;border-right:1px solid #d1dce4;border-bottom:1px solid #d1dce4;color:#263d50}
+.race-explorer .matchup-table thead th{position:sticky;top:0;z-index:3;background:#e6edf3}
+.race-explorer .matchup-table tr>th:first-child{position:sticky;left:0;z-index:2;min-width:92px;max-width:92px;width:92px;background:#e6edf3;padding:2px;white-space:normal;overflow-wrap:anywhere}
+.race-explorer .matchup-table thead tr>th:first-child{z-index:4}
+.race-explorer .matchup-table th small{display:block;font-size:10px;line-height:1.15;font-weight:500}
+.race-explorer .matchup-table td button{display:block;width:100%;min-height:34px;padding:1px;border:0;background:transparent;color:inherit;font-size:11px;font-weight:700;cursor:pointer}
+.race-explorer .matchup-table td button[aria-expanded="true"]{outline:2px solid #345b78;outline-offset:-2px}
+.race-explorer .matchup-win{background:#dcefe4;color:#235441}
+.race-explorer .matchup-loss{background:#f5dddd;color:#7e3030}
+.race-explorer .matchup-even{background:#f6edcf;color:#674d12}
+.race-explorer .matchup-self,.race-explorer .matchup-none{background:#f1f4f6;color:#617485}
+.race-explorer .matchup-note{font-size:11px;line-height:1.4;color:#42576a;margin:5px 0}
+.race-explorer .matchup-note span{padding:1px 4px;border-radius:3px}
+.race-explorer .matchup-detail{margin-top:8px;padding:7px;border:1px solid #cbd8e2;border-radius:6px;overflow-x:auto;background:#fff}
+.race-explorer .matchup-detail h4,.race-explorer .matchup-detail p{margin:4px 0;font-size:12px}
+.race-explorer .matchup-detail table{width:100%;border-collapse:collapse;font-size:11px}
+.race-explorer .matchup-detail :is(th,td){border:1px solid #d5dfe7;padding:3px;text-align:center}
+.race-explorer .matchup-detail th{background:#e6edf3}
+.race-explorer .matchup-detail small{display:block;font-size:10px}

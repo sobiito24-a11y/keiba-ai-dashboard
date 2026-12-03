@@ -71,7 +71,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
         assert row.select_one('.col-name button[data-horse-open]')['data-horse-open'] == row['data-horse']
-    headers = [header.select_one('.column-label').text for header in lineup.select('th')]
+    headers = [header.select_one('.column-label').text for header in lineup.select('.explorer-table th')]
     assert headers[headers.index('3走前'):headers.index('3走前')+5] == ['3走前', '2走前', '前走', '3走平均', '★最高指数']
     assert ('調教' in headers) == (mode == 'jra')
     if mode == 'jra':
@@ -83,7 +83,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     specs=columns(view)
     keys=[spec['key'] for spec in specs]
     table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden') and spec['key'] not in ('record_venue','record_distance')]
-    assert [header['data-column'] for header in lineup.select('th')]==table_keys
+    assert [header['data-column'] for header in lineup.select('.explorer-table th')]==table_keys
     assert not lineup.select('th.col-popularity, td.col-popularity')
     assert lineup.select('th.col-odds, td.col-odds')
     assert lineup.select_one('#lineup-sort option[value="independent_ai_rank"]').text == '独立AI順'
@@ -663,9 +663,9 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.02-23" in lineup.select_one(".comparison-release").text
+    assert "2026.12.03-24" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position"]
+    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
     for key in ("no", "name", "odds", "ability", "research_sabcd",
                 "independent_ai_points", "unified_trial_points"):
@@ -730,7 +730,7 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     _, _, info, view = field(mode, 4)
     before = deepcopy(view)
     lineup = BeautifulSoup(document(view, info["race_id"]), "html.parser").select_one("#lineup-workspace")
-    keys = [x["data-column"] for x in lineup.select("thead th")]
+    keys = [x["data-column"] for x in lineup.select(".explorer-table thead th")]
     assert "jockey_change" not in keys
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
@@ -803,3 +803,40 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
         assert "four-rank-explanation" not in card
         assert "four-ability-detail" in card
     assert view==before
+
+def test_matchup_matrix_separate_tab_and_verified_oi_data():
+    from core.race_matchup_display import matchups, matrix_html
+    from core.nar_verified_class_history import ROWS, verified_histories
+    names = {no:name for no,name,_,_ in ROWS}
+    history = verified_histories("202644120212",names,"2026-12-02")
+    view = [dict(no=no,name=name,mode="nar",race_context={"race_date":"2026-12-02"},
+                 explorer_facts={"saved_class_history":history[no]}) for no,name in names.items()]
+    before = deepcopy(view)
+    horses,pairs,coverage = matchups(view)
+    assert len(horses) == 13
+    # 1 and 3 met on 11/16: 12th vs 13th.
+    assert pairs["1","3"]["w"] == 1 and pairs["1","3"]["l"] == 0
+    assert pairs["3","1"]["l"] == 1
+    assert pairs["1","3"]["runs"][0]["date"] == "2026-11-16"
+    assert pairs["10","9"]["runs"] == []
+    soup = BeautifulSoup(matrix_html(view),"html.parser")
+    assert soup.select_one("#matchup-panel").has_attr("hidden")
+    assert len(soup.select(".matchup-table tbody tr")) == 13
+    assert soup.select_one('[data-matchup-target="matchup-1-3"]').text.startswith("1-0")
+    assert soup.select_one("#matchup-1-3").has_attr("hidden")
+    assert view == before
+
+
+def test_matchup_excludes_current_conflicts_and_unidentified_runs():
+    from core.race_matchup_display import matchups
+    base = dict(date="2026-11-20",venue="大井",distance=1200,finish=1,race_id="202644112010")
+    def horse(no, rows):
+        return dict(no=no,mode="nar",race_context={"race_date":"2026-12-02"},
+                    explorer_facts={"saved_class_history":rows})
+    a = horse("1",[base,dict(base,date="2026-12-02",race_id="202644120212")])
+    b = horse("2",[dict(base,finish=2),dict(base,date="2026-12-02",finish=2,race_id="202644120212")])
+    _,pairs,_ = matchups([a,b])
+    assert pairs["1","2"]["w"] == 1 and pairs["1","2"]["partial"]
+    for row in (dict(base,finish=2,race_id=None),dict(base,finish=2,distance=1400)):
+        _,pairs,_ = matchups([a,horse("2",[row])])
+        assert not pairs["1","2"]["runs"] and pairs["1","2"]["partial"]

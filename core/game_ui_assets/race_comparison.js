@@ -120,7 +120,7 @@
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
-    view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position'].includes(saved.view) ? saved.view : 'all',
+    view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
     sort: preserveSort ? saved.sort : (specs.has('research_sabcd') ? 'research_sabcd' : 'no'),
     direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
     selectedOnly: saved.selectedOnly === true,
@@ -361,6 +361,8 @@
       const filterButton = header.querySelector('[data-column-filter]');
       if (filterButton) filterButton.dataset.active = String(Boolean(state.filters[key]));
     });
+    const matchupPanel = byId("matchup-panel");
+    if (matchupPanel) matchupPanel.hidden = state.view !== "matchup";
     renderChips();
     persist();
     resize();
@@ -410,6 +412,20 @@
       refresh();
     });
   }
+  const matchupPanel = byId('matchup-panel');
+  if (matchupPanel) matchupPanel.addEventListener('click', event => {
+    const button = event.target.closest('[data-matchup-target]');
+    if (!button) return;
+    const detail = byId(button.dataset.matchupTarget);
+    if (!detail) return;
+    const open = detail.hidden;
+    matchupPanel.querySelectorAll('.matchup-detail').forEach(el => {el.hidden = true;});
+    matchupPanel.querySelectorAll('[data-matchup-target]').forEach(el => el.setAttribute('aria-expanded','false'));
+    detail.hidden = !open;
+    button.setAttribute('aria-expanded',String(open));
+    resize();
+    if (open) detail.scrollIntoView({block:'nearest'});
+  });
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
   byId('lineup-filter').addEventListener('change', event => {state.selectedOnly = event.target.value === 'selected'; refresh();});

@@ -86,6 +86,7 @@ def parse_history(html, expected_name, cutoff):
     if not any(normalize_name(h.get_text(" ", strip=True)) == normalize_name(expected_name)
                for h in soup.select("h1,h2,h3,h4,h5,caption,li,span") if not h.find("table")):
         return []
+    from .race_matchup_display import official_race_id
     result = []
     for table in soup.select("table"):
         rows = table.select("tr")
@@ -125,6 +126,7 @@ def parse_history(html, expected_name, cutoff):
                     continue
             result.append(dict(date=when.isoformat(), venue=v("競馬場").removeprefix("J"),
                 distance=int(distance[1]), finish=int(v("着順")), race_name=v("競走名"),
+                race_id=official_race_id(when, v("競馬場"), v("R")),
                 class_raw=klass, official_class_label=klass, source="nar_official_horse_history",
                 time_index=None))
     result.sort(key=lambda r:r["date"], reverse=True)

@@ -626,12 +626,14 @@ ROWS = [
 def verified_histories(rid, names, target_date):
     if str(rid) != RACE_ID or str(target_date)[:10].replace("/", "-") != CUTOFF:
         return {}
+    from .race_matchup_display import official_race_id
     out = {}
     for no, name, code, rows in ROWS:
         if normalize_name(names.get(no)) != normalize_name(name):
             continue
         out[no] = [
             dict(date=day, venue=venue, distance=distance, finish=finish,
+                 race_id=official_race_id(day, venue, race_no),
                  class_raw=label, official_class_label=label,
                  source="nar_official_horse_history", source_url=SOURCE+code,
                  time_index=None)
