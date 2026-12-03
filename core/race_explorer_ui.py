@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-38"
+COMPARISON_UI_RELEASE = "2026.12.03-39"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "current_trend",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -280,11 +280,13 @@ def _lineup_cell(horse, cells, key):
         vals=[cells.get(k) for k in ("run_old","run_middle","run_latest")]
         if any(type(v) not in (int,float) for v in vals):
             return '<span class="missing-cell">比較材料不足</span>'
-        label=item.replace("（未補正）","")
+        label=cells.get("current_trend_direction") or item.replace("（未補正）","")
+        context=cells.get("current_trend_context")
+        note=(context+"・未補正") if context else "未補正"
         return ('<span class="raw-trend" title="条件・クラス差未補正。能力変化や加減点を示すものではありません。">'
                 '<span class="raw-trend-label">'+plain(label)+'</span>'
                 '<small class="raw-trend-values">'+plain(" → ".join(f"{v:g}" for v in vals))+'</small>'
-                '<small class="raw-trend-note">未補正</small></span>')
+                '<small class="raw-trend-note">'+plain(note)+'</small></span>')
     if key == "ai_memo":
         return memo_html(horse,cells)
     if key in ("run_old", "run_middle", "run_latest"):
