@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-39"
+COMPARISON_UI_RELEASE = "2026.12.03-40"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "current_trend",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -348,6 +348,58 @@ def _lineup_cell(horse, cells, key):
     return _cell(horse, cells, key)
 
 
+def _earlier_condition_html(horse):
+    """Factual extra evidence from dated prior starts, not a model adjustment."""
+    from collections.abc import Mapping
+    from .candidate_profile import day
+    from .condition_fit import _distance_int, _venue_key
+    from .recent_condition_facts import surface
+    from .race_explorer_columns import _past_class, _past_finish
+    from .race_condition_index_display import display_facts
+    facts = display_facts(horse)
+    current = facts.get("current_condition") or {}
+    context = horse.get("race_context") or {}
+    target = day(context.get("race_date") or context.get("date"))
+    venue = _venue_key(current.get("venue") or "")
+    distance = _distance_int(current.get("distance"))
+    ground = surface(current.get("surface"))
+    if not all((target, venue, distance, ground)):
+        return ""
+    recent = {}
+    for run in facts.get("runs") or []:
+        if not isinstance(run, Mapping) or run.get("label") not in ("前走","2走前","3走前"):
+            continue
+        when = day(run.get("date"))
+        finish = _past_finish(run.get("finish"))
+        if when and when < target and finish and re.fullmatch(r"[1-9][0-9]?着",finish):
+            recent[run["label"]] = when
+    if len(recent) != 3 or len(set(recent.values())) != 3:
+        return ""
+    if not recent["前走"] > recent["2走前"] > recent["3走前"]:
+        return ""
+    history = facts.get("saved_class_history") or []
+    dated = [(day(run.get("date")),run) for run in history if isinstance(run,Mapping)]
+    dates = [d for d,_ in dated if d and d < target]
+    if len(dates) != len(set(dates)):
+        return ""
+    items = []
+    for when, run in sorted(((d,r) for d,r in dated if d and d < target), key=lambda x:x[0], reverse=True)[:5]:
+        finish = _past_finish(run.get("finish"))
+        if when >= recent["3走前"] or finish not in ("1着","2着","3着"):
+            continue
+        if (_venue_key(run.get("venue") or "") != venue
+                or _distance_int(run.get("distance")) != distance
+                or surface(run.get("surface")) != ground):
+            continue
+        klass = _past_class(run, mode=horse.get("mode")) or "クラス未確認"
+        items.append((when,finish,klass))
+    if not items:
+        return ""
+    return '<div class="earlier-condition-facts" title="近3走外の同会場・同距離・同芝ダートの保存実績。ランク補正なし。"><small>近3走外・同条件</small>'+''.join(
+        '<small>'+plain(f"{d.month}/{d.day} {klass} {finish}")+'</small>' for d,finish,klass in items
+    )+'</div>'
+
+
 def _stacked_condition_html(horse, cells):
     from .race_condition_index_display import display_facts
     current = display_facts(horse).get("current_condition") or {}
@@ -360,7 +412,7 @@ def _stacked_condition_html(horse, cells):
     keys = ("record_venue","record_distance","record_venue_distance")
     return '<div class="stacked-condition-record">'+''.join(
         '<div class="stacked-condition-line"><span class="stacked-condition-label" title="'+plain(label)+'">'+plain(label)+'</span>'
-        +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+'</div>'
+        +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+_earlier_condition_html(horse)+'</div>'
 
 
 def rank_default_order(row):
