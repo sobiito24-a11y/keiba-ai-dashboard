@@ -420,7 +420,7 @@ def recovery_rows(view):
         row=cells[str(h["no"])]
         def show(key):
             v=row.get(key)
-            return "未取得" if v is None or v=="" else v
+            return "未取得" if v is None or v=="" else str(v)
         rows.append({"馬番":h["no"],"馬名":h["name"],"SABCD":show("research_sabcd"),
                      "純能力":show("ability"),"同会場":show("record_venue"),
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
