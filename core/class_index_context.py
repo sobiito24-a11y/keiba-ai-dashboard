@@ -290,7 +290,7 @@ def class_index_html(horse):
 
 
 # Display-only comparison; keep the original research comparator and models frozen.
-DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v5"
+DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v6"
 
 def _display_venue(value):
     return _text(value).removesuffix("競馬場").removesuffix("ば")
@@ -331,10 +331,59 @@ def _joined_nankan_groups(raw):
         return " ".join(candidates[0]) if len(candidates)==1 else token
     return re.sub(r"[一二三四五六七八九十]{2,}",expand,raw)
 
+def _jra_display_class(venue, label):
+    """Explicit condition from saved race title, grade or race_data2.
+    Never interpret an isolated sponsor name or the legacy NAR-like C級.
+    """
+    raw=_text(label)
+    if not raw:
+        return None
+    text=re.sub(r"\s+"," ",raw).strip()
+    text=re.sub(r"^サラ系","",text)
+    # race_data2 is a full condition sentence, e.g. 5回 京都 8日目
+    # サラ系２歳 １勝クラス (混) 牝(特指) 馬齢 ...
+    m=re.search(r"(?:サラ系|障害)\s*([234]歳(?:以上|上)?)\s*(未勝利|新馬|[123]勝クラス|オープン|OP|[Gg][123]|[Ll])(?=\s|[（(]|$)",text)
+    if m:
+        prefix="障害" if m[0].startswith("障害") else ""
+        parsed=parse_class(venue,prefix+m[1]+m[2])
+        return dict(parsed,raw=m[1]+prefix+m[2]) if parsed else None
+    # Explicit title/label variants, including age before 障害 and old 万下.
+    simple=re.sub(r"^([234]歳(?:以上|上)?)障害",r"障害\1",text)
+    simple=re.sub(r"\s*牝馬限定$","",simple)
+    simple=re.sub(r"(?i)^(.*?)(?:\s*[\(（]((?:G|J・G|J-G)[123ⅠⅡⅢ]|L|OP)[\)）])$",r"\2",simple)
+    simple=simple.replace("J・G","JG").replace("J-G","JG")
+    if re.fullmatch(r"[234]歳(?:以上|上)?\s*[123]勝クラス\s*牝",simple):
+        simple=simple.removesuffix("牝").strip()
+    # 旧表記の「万円以下」は賞金条件なので flags=範囲 を付けない。
+    simple=re.sub(r"(500|1000|1600)万円以下$",lambda m:{"500":"1勝クラス","1000":"2勝クラス","1600":"3勝クラス"}[m[1]],simple)
+    return parse_class(venue,simple)
+
+def _jra_context(venue, labels):
+    candidates=[p for label in labels if (p:=_jra_display_class(venue,label))]
+    if not candidates:
+        return None
+    def key(p):
+        return p["grade"] if p["kind"]=="grade" else p["classes"][0] if len(p["classes"])==1 else None
+    # An explicit grade is more precise than an OP condition sentence.
+    grades=[p for p in candidates if p["kind"]=="grade" or (p["kind"]=="jra_flat" and key(p)=="L")]
+    if grades and all(key(p)==key(grades[0]) for p in grades):
+        if all(key(p) in (key(grades[0]),"OP") and p["kind"] in ("grade","jra_flat") for p in candidates):
+            chosen=grades[0]
+            age=next((p["age"] for p in candidates if p["age"]),None)
+            return dict(chosen,age=age)
+    if any((p["kind"],key(p))!=(candidates[0]["kind"],key(candidates[0])) for p in candidates):
+        return None
+    known={p["age"] for p in candidates if p["age"]}
+    if len(known)>1:
+        return None
+    return next((p for p in candidates if p["age"]),candidates[0])
+
 def display_parse_class(venue,label):
     """Additional explicitly published age-restricted tiers, display only."""
     raw=_text(label)
     venue=_display_venue(venue)
+    if venue in JRA_VENUES:
+        return _jra_display_class(venue,raw)
     # Official NAR titles often append the general age floor to the class.
     # Keep 2/3-year-old restricted races separate; general 3+ is not a tier.
     if venue in NAR_CLASSES:
@@ -381,6 +430,14 @@ def display_current_class(horse):
     if not isinstance(condition,Mapping):
         return None
     venue=_display_venue(condition.get("venue") or ctx.get("racecourse") or ctx.get("venue"))
+    if venue in JRA_VENUES:
+        # Saved condition sentence is authoritative for ordinary races.
+        # A valid explicit grade refines an OP sentence; reject legacy C級.
+        primary=(ctx.get("race_data2"),ctx.get("raw_class_text"),ctx.get("race_grade"),ctx.get("race_name"))
+        saved_grade=_jra_display_class(venue,ctx.get("class_label"))
+        if saved_grade and (saved_grade["kind"]=="grade" or saved_grade["classes"]==("L",)):
+            primary=primary+(ctx.get("class_label"),)
+        return _jra_context(venue,primary) or (_jra_context(venue,(ctx.get("class_label"),)) if not any(_jra_display_class(venue,v) for v in primary) else None)
     if venue in NAR_CLASSES:
         official=horse.get("official_current_class_display")
         if isinstance(official,Mapping) and official.get("venue")==venue and _day(official.get("date"))==_day(ctx.get("race_date") or ctx.get("date")):
@@ -419,15 +476,12 @@ def display_past_class(run):
         # Conflicting specific labels remain unconfirmed.
         return _choose_context(candidates)
     if venue in JRA_VENUES:
-        return _choose_context([p for label in (run.get("race_name"),run.get("class_raw"),run.get("class_grade_raw"))
-                                if (p:=display_parse_class(venue,label))])
+        return _jra_context(venue,(run.get("race_name"),run.get("class_raw"),run.get("class_grade_raw"),run.get("official_class_label")))
     return None
 
 def display_relation(past,current,*,past_date=None,current_date=None):
     """Past race relative to today's race; never a horse's formal regrading."""
     if not past or not current or past["flags"] or current["flags"]:
-        return None
-    if past["age"]!=current["age"]:
         return None
     a,b=past,current
     # JRA flat races share a national condition system across venues.
@@ -439,10 +493,14 @@ def display_relation(past,current,*,past_date=None,current_date=None):
                 return p["classes"][0]
             return None
         x,y=jra_key(a),jra_key(b)
-        if x not in JRA_CLASSES or y not in JRA_CLASSES or "新馬" in (x,y):
+        if x not in JRA_CLASSES or y not in JRA_CLASSES:
             return None
-        i,j=JRA_CLASSES.index(x),JRA_CLASSES.index(y)
+        # Flat class is a national tier. Age/sex eligibility remains separate.
+        # Newcomer and maiden are the same entry tier, not a promotion.
+        i,j=(JRA_CLASSES.index("未勝利" if k=="新馬" else k) for k in (x,y))
         return "上位" if i<j else "下位" if i>j else "同級"
+    if a["age"]!=b["age"]:
+        return None
     if a["venue"]!=b["venue"]:
         from .annual_class_rules import rule_for,shared_region
         # Shared regional administrative tiers, not cross-track group rank.
