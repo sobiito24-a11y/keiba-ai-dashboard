@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.04-52"
+COMPARISON_UI_RELEASE = "2026.12.04-53"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -311,7 +311,7 @@ def _lineup_cell(horse, cells, key):
         relation = cells.get(key+"_relation")
         if present(relation) and present(klass):
             kind = {"上位":"higher","同級":"same","下位":"lower"}.get(relation,"unknown")
-            fields.append('<span class="run-class-relation class-relation-'+kind+'" title="今回のクラスに対する過去走の位置">'+plain(relation)+'</span>')
+            fields.append('<span class="run-class-relation class-relation-'+kind+'" title="今回との番組上の比較。範囲・条件違いは確定的な上下関係ではありません。">'+plain(relation)+'</span>')
         if fields:
             parts.append('<small class="run-finish-class">'+''.join(fields)+'</small>')
         for suffix, cls in (("_condition","run-condition"),("_date","run-date")):
