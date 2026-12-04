@@ -35,7 +35,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
              and all(re.fullmatch(r"[1-9]\d*", no) and normalize_name(name)
                      for no, name in names.items()))
     # Cache only within the current browser session and exact field identity.
-    key = ("class_history_oneclick_v4", mode, rid, str(date),
+    key = ("class_history_oneclick_v5", mode, rid, str(date),
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
@@ -57,7 +57,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             st.warning("保存新聞HTMLから補完できません：" + "・".join(audit))
     if valid and mode=="nar":
         from .nar_current_class_official import overlay, fetch, verified
-        class_key="nar_current_class_v2_"+rid
+        class_key="nar_current_class_v3_"+rid
         current=st.session_state.get(class_key) or verified(rid,result.race_info or {})
         if update_requested and not current:
             current=fetch(rid,result.race_info or {},headers=headers,timeout=timeout)
