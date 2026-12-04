@@ -115,7 +115,9 @@ def capture(view,rid,target_date,prediction,*,now=None):
             continue
         grade=display_grade(h) if authenticated else None
         label,note=attention(h)
-        rows.append(dict(race_id=str(rid),race_date=target.isoformat(),horse_no=no,horse_name=name,
+        from .class_index_context import class_display_evidence
+        class_evidence=class_display_evidence(h)
+        rows.append(dict(class_comparison=class_evidence,race_id=str(rid),race_date=target.isoformat(),horse_no=no,horse_name=name,
             mode=h.get("mode"),observed_at=now.isoformat(),observation_phase=phase,
             post_time=post.isoformat() if authenticated else None,
             prediction_generated_at=generated.isoformat() if authenticated else None,
