@@ -615,7 +615,7 @@ def records(view, *, detail=False, career=False):
         if not isinstance(raw_runs, (list, tuple)):
             raw_runs = metrics.get("runs")
         runs = {run.get("label"): run for run in raw_runs if isinstance(run, Mapping)} if isinstance(raw_runs, (list, tuple)) else {}
-        from .class_index_context import class_display_evidence, display_run_relation, _day
+        from .class_index_context import class_display_evidence, run_relation_description, _day
         class_evidence = class_display_evidence(horse) if career else None
         current_class = class_evidence["current"] if class_evidence else None
         cutoff = _day((horse.get("race_context") or {}).get("race_date") or (horse.get("race_context") or {}).get("date"))
@@ -633,7 +633,7 @@ def records(view, *, detail=False, career=False):
             item[key + "_finish"] = _past_finish(run.get("finish"))
             item[key + "_class"] = _past_class(run, mode=horse.get("mode"))
             if career:
-                item[key + "_relation"] = display_run_relation(run,current_class,cutoff)
+                item[key + "_relation"] = run_relation_description(run,current_class,cutoff)
             from .nar_past_class_display import official_class
             item[key + "_class_source"] = official_class(run)[1] if horse.get("mode") == "nar" else None
             item[key + "_is_maximum"] = run.get("is_maximum") is True and item[key] is not None
