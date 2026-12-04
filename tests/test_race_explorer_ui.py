@@ -1121,3 +1121,25 @@ def test_full_lineup_restored_without_overview_and_keeps_evidence():
         assert headers[headers.index("name")+1]=="odds"
         assert headers[headers.index("research_sabcd")+1]=="ability"
         assert view==before
+
+
+def test_lineup_class_relations_use_current_race_and_preserve_scores():
+    _,_,info,view=field("nar",9)
+    for horse in view:
+        horse["race_context"].update(venue="笠松",race_name="C11")
+        horse["explorer_facts"]["current_condition"]["venue"]="笠松"
+        horse["explorer_facts"]["runs"]=[
+            dict(label=label,date=when,venue="笠松",race_name=klass,finish=finish,time_index=score)
+            for label,when,klass,finish,score in [
+                ("前走","2026-10-19","C11",3,8),
+                ("2走前","2026-10-12","C10",6,16),
+                ("3走前","2026-10-07","C15",3,33)]]
+        horse["explorer_facts"]["saved_class_history"]=[]
+    before=deepcopy(view)
+    soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
+    lineup=soup.select_one("#lineup-workspace")
+    assert "今回クラス：C11" in lineup.select_one(".comparison-release").text
+    row=lineup.select_one("tbody tr[data-horse]")
+    assert [row.select_one("td.col-"+key+" .run-class-relation").text for key in ("run_old","run_middle","run_latest")]==["下位","上位","同級"]
+    assert row.select_one("td.col-condition_attention .raw-trend-label").text=="同級好走あり"
+    assert view==before
