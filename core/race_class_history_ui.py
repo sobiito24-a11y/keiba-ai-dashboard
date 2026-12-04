@@ -55,6 +55,17 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             st.caption(f"保存新聞HTML：{len(supplied)}/{len(names)}頭の過去走を照合。")
         else:
             st.warning("保存新聞HTMLから補完できません：" + "・".join(audit))
+    if valid and mode=="nar":
+        from .nar_current_class_official import overlay, fetch, verified
+        class_key="nar_current_class_v1_"+rid
+        current=st.session_state.get(class_key) or verified(rid,result.race_info or {})
+        if update_requested and not current:
+            current=fetch(rid,result.race_info or {},headers=headers,timeout=timeout)
+        if current:
+            st.session_state[class_key]=current
+        if update_requested:
+            st.caption("今回クラス："+current["label"]+"（地方競馬公式）" if current else "今回クラス：公式組番号未確認")
+        view=overlay(view,rid,result.race_info or {},current)
     shown = _overlay(view, histories, date) if histories else view
     from .race_matchup_time_refresh import coverage, fetch_missing_times
     before, _ = _counts(shown, mode)

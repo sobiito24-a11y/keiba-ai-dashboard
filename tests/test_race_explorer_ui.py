@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-50" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-51" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1214,3 +1214,27 @@ def test_annual_rules_reference_2026_and_shared_region():
     assert comp("園田","3歳A","園田","3歳C1")=="上位"
     assert comp("金沢","3歳A2組","金沢","3歳B1組")=="上位"
     assert comp("園田","3歳C1","園田","C1") is None
+
+
+def test_official_current_class_kasamatsu_c8():
+    from core.nar_current_class_official import parse_menu,overlay,verified
+    from core.class_index_context import display_current_class,display_past_class,display_relation,class_display_evidence
+    rid="202647120404"
+    info=dict(race_date="2026-12-04",racecourse="笠松",race_name="夢見ルビィ配信一周年記念(C)")
+    html='<h2>2026年12月4日（金） 笠松競馬</h2><a href="/KeibaWeb/TodayRaceInfo/DebaTable?k_babaCode=23&amp;k_raceDate=2026/12/04&amp;k_raceNo=4">夢見ルビィ配信一周年記念Ｃ８</a>'
+    record=parse_menu(html,rid,info)
+    assert record and record["label"]=="C8"
+    assert verified(rid,info)==record
+    assert parse_menu(html,rid,{**info,"race_date":"2026-12-03"}) is None
+    assert parse_menu(html,rid,{**info,"racecourse":"名古屋"}) is None
+    assert parse_menu(html.replace("k_raceNo=4","k_raceNo=5"),rid,info) is None
+    h=dict(race_context=info,explorer_facts=dict(current_condition=dict(venue="笠松"),runs=[
+       dict(label="前走",date="2026-11-20",venue="笠松",race_name="小町花特別",class_raw="C1-2",finish=10),
+       dict(label="2走前",date="2026-11-02",venue="笠松",class_raw="C14",finish=1),
+       dict(label="3走前",date="2026-10-23",venue="笠松",class_raw="C11",finish=6)]))
+    before=deepcopy(h)
+    shown=overlay([h],rid,info,record)[0]
+    assert display_current_class(shown)["raw"]=="C8"
+    assert [row["relation"] for row in class_display_evidence(shown)["rows"]]==["上位","下位","下位"]
+    assert class_display_evidence(shown)["movement"]=="今回下位"
+    assert h==before

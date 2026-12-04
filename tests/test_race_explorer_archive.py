@@ -164,7 +164,7 @@ def test_ordinary_app_route_never_requests_or_projects_research_b(mode, failure,
     # Simulate the already-refreshed worker: the release reload would otherwise
     # replace the mocked render_component before this route test observes it.
     import core.race_explorer_ui as comparison_ui
-    monkeypatch.setattr(comparison_ui, "_dashboard_release_refreshed", "2026.12.04-50", raising=False)
+    monkeypatch.setattr(comparison_ui, "_dashboard_release_refreshed", "2026.12.04-51", raising=False)
     monkeypatch.setattr(race_ui, "render_component", lambda view, *a, **k: rendered.append(deepcopy(view)))
     monkeypatch.setattr(model_b, "resolve", forbidden)
     monkeypatch.setattr(model_b, "predict", forbidden)
