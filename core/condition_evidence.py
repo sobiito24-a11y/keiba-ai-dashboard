@@ -85,3 +85,19 @@ def exact_condition_positive(horse):
     if label in ("近走好走","過去に好走"):
         return "同場同距離好走あり",note
     return None,None
+
+
+def exact_condition_status(horse):
+    """Compact, independent exact-course label. Unknown is not a negative."""
+    label,note=exact_condition_positive(horse)
+    if label:
+        return "好走実績あり",note
+    from .career_condition_records import overlay
+    record=overlay([horse],{str(horse.get("no")):horse.get("career_condition_records")})[0].get("career_condition_records") or {}
+    counts=_map(record.get("counts")).get("record_venue_distance")
+    if (record.get("scope") in ("通算","中央通算") and isinstance(counts,list) and len(counts)==4
+            and all(type(x)==int and x>=0 for x in counts)):
+        if not sum(counts):
+            return "未経験","確認済み通算0戦"
+        return "好走実績なし",f"3着内0/{sum(counts)}回"
+    return "未確認","同会場・同距離・同芝ダートの通算未確認"
