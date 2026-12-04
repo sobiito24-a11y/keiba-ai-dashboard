@@ -1160,11 +1160,11 @@
 .race-explorer #lineup-workspace .explorer-table .focus-caution :is(.metric-number,.run-finish,.weight-delta){color:#945921}
 .race-explorer #lineup-workspace .explorer-table .lineup-pure-value{display:block;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;color:#203b50}
 .race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .independent-ai-evaluation .research-sabcd{font-size:19px;font-weight:600;border-radius:5px;width:32px;height:29px;min-height:29px}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-S{background:#d7eee4;color:#215d49}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-A{background:#dce9f8;color:#285a86}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-B{background:#f6ebcf;color:#735d2c}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-C{background:#e8edf1;color:#47596a}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-D{background:#f3e0df;color:#854d4c}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-S{background:#d7eee4!important;color:#215d49!important}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-A{background:#dce9f8!important;color:#285a86!important}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-B{background:#f6ebcf!important;color:#735d2c!important}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-C{background:#e8edf1!important;color:#47596a!important}
+.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-D{background:#f3e0df!important;color:#854d4c!important}
 .race-explorer #lineup-workspace .explorer-table :is(th,td).col-research_sabcd{position:sticky;left:232px;z-index:3;border-right-color:#c5d1db;box-shadow:2px 0 3px #294c6317!important}
 .race-explorer #lineup-workspace .explorer-table thead th.col-research_sabcd{z-index:6}
 .race-explorer #lineup-workspace .explorer-table .stacked-condition-record{padding:0 1px;gap:1px}
@@ -1187,3 +1187,7 @@
  .race-explorer #lineup-workspace .condition-note{font-size:10px}
  .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group]{padding:3px 2px}
 }
+
+/* Retain dated evidence in overview without duplicating its summary line. */
+.race-explorer #lineup-workspace .overview-condition .earlier-condition-facts{font-size:10px;border-top:0;padding-top:0;text-align:center}
+.race-explorer #lineup-workspace .overview-condition .earlier-condition-facts small:first-child{display:none}
