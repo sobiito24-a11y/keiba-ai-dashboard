@@ -1064,14 +1064,19 @@
 .race-explorer #matchup-panel{margin-top:6px;min-width:0;max-width:100%}
 .race-explorer #matchup-panel .matchup-scroll{overflow:auto;max-width:100%;max-height:70vh;border:1px solid #cbd8e2;border-radius:6px;isolation:isolate;position:relative;overscroll-behavior-x:contain}
 .race-explorer #matchup-panel .matchup-table{border-collapse:separate;border-spacing:0;width:var(--matchup-width);min-width:var(--matchup-width);max-width:none;table-layout:fixed;font-size:11px}
-.race-explorer #matchup-panel .matchup-horse-col{width:122px}
+.race-explorer #matchup-panel .matchup-horse-col{width:146px}
 .race-explorer #matchup-panel .matchup-race-col{width:104px}
 .race-explorer #matchup-panel .matchup-table :is(th,td){box-sizing:border-box;position:static!important;inset:auto!important;z-index:auto!important;box-shadow:none!important;width:104px!important;min-width:104px!important;max-width:104px!important;height:33px;padding:3px;text-align:center;white-space:nowrap;border:0;border-right:1px solid #d1dce4;border-bottom:1px solid #d1dce4;color:#263d50;background:#fff;line-height:1.25}
 .race-explorer #matchup-panel .matchup-table thead th{position:sticky!important;top:0!important;z-index:3!important;height:60px;background:#e6edf3;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere}
-.race-explorer #matchup-panel .matchup-table th.matchup-identity{position:sticky!important;left:0!important;z-index:4!important;width:122px!important;min-width:122px!important;max-width:122px!important;background:#f3f6f9;text-align:left;white-space:normal;box-shadow:2px 0 0 #cbd8e2!important}
+.race-explorer #matchup-panel .matchup-table th.matchup-identity{position:sticky!important;left:0!important;z-index:4!important;width:146px!important;min-width:146px!important;max-width:146px!important;background:#f3f6f9;text-align:left;white-space:normal;box-shadow:2px 0 0 #cbd8e2!important}
 .race-explorer #matchup-panel .matchup-table thead th.matchup-identity{top:0!important;z-index:5!important;background:#e6edf3;vertical-align:middle;text-align:center}
 .race-explorer #matchup-panel .matchup-identity .number-badge{display:inline-grid;vertical-align:middle;min-width:19px;width:19px;height:22px;font-size:11px;margin-right:3px}
-.race-explorer #matchup-panel .matchup-name{display:inline-block;vertical-align:middle;width:91px;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.race-explorer #matchup-panel .matchup-name{display:block;flex:1;min-width:0;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.race-explorer #matchup-panel .matchup-check-target{display:flex;align-items:center;gap:4px;min-height:26px;cursor:pointer}
+.race-explorer #matchup-panel .matchup-check-target .number-badge{flex:none;margin-right:0}
+.race-explorer #matchup-panel .matchup-horse-check{appearance:auto;accent-color:#356988;width:18px;height:18px;min-width:18px;margin:0;flex:none;cursor:pointer}
+.race-explorer #matchup-panel .matchup-table tbody tr.user-selected th.matchup-identity{background:#deedf7;color:#174b6d}
+.race-explorer #matchup-panel .matchup-table tbody tr.user-selected .matchup-name{font-weight:700}
 .race-explorer #matchup-panel .matchup-race-head span,.race-explorer #matchup-panel .matchup-race-head small,.race-explorer #matchup-panel .matchup-race-head strong{display:block;font-size:10px;margin:0;line-height:1.25}
 .race-explorer #matchup-panel .matchup-race-head strong{color:#254c75;font-weight:700}
 .race-explorer #matchup-panel .matchup-table tbody td.matchup-blank{background:#f2f4f6}
