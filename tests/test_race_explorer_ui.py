@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-52" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-53" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1276,3 +1276,20 @@ def test_verified_oi_and_sonoda_menus_preserve_exact_class():
         result=verified(rid,dict(race_date="2026-12-04",racecourse=venue))
         assert result["label"]==label
         assert display_parse_class(venue,label)
+
+
+def test_oi_joined_groups_and_explanations():
+    from core.class_index_context import display_parse_class, display_relation, relation_description, display_past_class
+    current=display_parse_class("大井","C2二")
+    for raw,want in [("C2七八九","下位"),("C2四五六","下位"),("C2一","上位"),("C2二三四","同級〜下位"),("C2一二三","上位〜下位"),("C2二","同級"),("C2十一十二十三","下位")]:
+        past=display_parse_class("大井",raw)
+        assert past is not None,raw
+        assert relation_description(past,current)==want,raw
+    assert display_relation(display_parse_class("大井","C2二三四"),current) is None
+    assert display_relation(display_parse_class("大井","C2七八九"),display_parse_class("大井","C2七 八 九"))=="同級"
+    assert relation_description(display_parse_class("福島","3歳未勝利"),current)=="中央経験"
+    assert relation_description(display_parse_class("門別","C4-2"),current)=="他地区経験"
+    assert relation_description(display_parse_class("大井","3歳一二三"),current)=="年齢条件違い"
+    assert relation_description(None,current)=="過去クラス未確認"
+    assert display_parse_class("大井","C2七三") is None
+    assert display_past_class(dict(venue="大井",race_name="C2",class_raw="C2七八九"))["groups"]==display_parse_class("大井","C2七八九")["groups"]
