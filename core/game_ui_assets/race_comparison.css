@@ -1135,73 +1135,8 @@
 .race-explorer #lineup-workspace .earlier-condition-facts{border-top:1px solid #8aa99a36;padding-top:3px;text-align:left;display:flex;flex-direction:column;gap:1px;line-height:1.25}
 .race-explorer #lineup-workspace .earlier-condition-facts small{font-size:10px;color:inherit;white-space:normal;overflow-wrap:anywhere}
 
-
-/* 2026.12.04-46: quiet, scoped all-runner grid; no changes to data or details. */
-.race-explorer #lineup-workspace .overview-condition{display:none}
-.race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-number,.col-name,.col-research_sabcd,.col-ability,.col-odds,.col-jra_body_weight,.col-nar_body_weight,.col-record_venue_distance,.col-class_attention,.col-jockey,.col-style,.col-independent_ai_points,.col-unified_trial_points)){display:none!important}
-.race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table{width:calc(var(--comparison-overview-width) - var(--hidden-desktop));min-width:calc(var(--comparison-overview-width) - var(--hidden-desktop))}
-.race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .overview-condition{display:grid;gap:3px;text-align:center}
-.race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .stacked-condition-record{display:none}
-.race-explorer #lineup-workspace .overview-condition-count{display:grid;gap:1px;border-top:1px solid #e1e7e9;padding-top:3px}
-.race-explorer #lineup-workspace .condition-summary{display:grid;gap:2px;line-height:1.25}
-.race-explorer #lineup-workspace .condition-label{font-size:12px;font-weight:650;color:#31465b}
-.race-explorer #lineup-workspace .condition-note{font-size:10px;color:#486b67}
-.race-explorer #lineup-workspace .explorer-table thead tr>th[data-view-group]{background:#edf1f4!important;box-shadow:none!important;border-color:#d5dde4;color:#2c3c4b}
-.race-explorer #lineup-workspace .explorer-table thead tr>th:is(.col-research_sabcd,.col-ability,.col-record_venue_distance){background:#e5edf2!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group]{background:#fff!important;box-shadow:none;border-color:#e7ebef;vertical-align:middle;padding-top:4px;padding-bottom:4px;line-height:1.2}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td[data-view-group]{background:#f7f9fb!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-positive{background:#fff!important;box-shadow:inset 2px 0 #79a99b}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td[data-view-group].focus-positive{background:#f7f9fb!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-caution{background:#fff!important;box-shadow:inset 2px 0 #d9a465}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td[data-view-group].focus-caution{background:#f7f9fb!important}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-info{background:#fff!important;box-shadow:none}
-.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(even)>td[data-view-group].focus-info{background:#f7f9fb!important}
-.race-explorer #lineup-workspace .explorer-table .focus-positive :is(.metric-number,.record-counts,.run-finish,.jockey-stat){color:#27655d}
-.race-explorer #lineup-workspace .explorer-table .focus-caution :is(.metric-number,.run-finish,.weight-delta){color:#945921}
-.race-explorer #lineup-workspace .explorer-table .lineup-pure-value{display:block;font-size:17px;font-weight:650;font-variant-numeric:tabular-nums;color:#203b50}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .independent-ai-evaluation .research-sabcd{font-size:19px;font-weight:600;border-radius:5px;width:32px;height:29px;min-height:29px}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-S{background:#d7eee4!important;color:#215d49!important}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-A{background:#dce9f8!important;color:#285a86!important}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-B{background:#f6ebcf!important;color:#735d2c!important}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-C{background:#e8edf1!important;color:#47596a!important}
-.race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .research-sabcd-D{background:#f3e0df!important;color:#854d4c!important}
-.race-explorer #lineup-workspace .explorer-table :is(th,td).col-research_sabcd{position:sticky;left:232px;z-index:3;border-right-color:#c5d1db;box-shadow:2px 0 3px #294c6317!important}
-.race-explorer #lineup-workspace .explorer-table thead th.col-research_sabcd{z-index:6}
-.race-explorer #lineup-workspace .explorer-table .stacked-condition-record{padding:0 1px;gap:1px}
-.race-explorer #lineup-workspace .explorer-table .stacked-condition-line+.stacked-condition-line{padding-top:1px}
-.race-explorer #lineup-workspace .explorer-table .stacked-condition-label{color:#536879}
-.race-explorer #lineup-workspace .explorer-table .stacked-condition-line:last-of-type .record-counts{font-size:13px}
-.race-explorer #lineup-workspace .explorer-table .earlier-condition-facts{gap:0;padding-top:2px}
-.race-explorer #lineup-workspace .explorer-table .run-finish-class{line-height:1.15}
-.race-explorer #lineup-workspace .explorer-table .run-finish{font-size:12px;font-weight:650}
-.race-explorer #lineup-workspace .explorer-table .run-class{font-size:10px;font-weight:400}
-.race-explorer #lineup-workspace .explorer-table td:is(.col-run_old,.col-run_middle,.col-run_latest) .metric-number{font-size:14px}
-.race-explorer #lineup-workspace .explorer-table td.col-ai_memo .visual-memo{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
-@media(max-width:700px){
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(.col-odds,.col-jra_body_weight,.col-nar_body_weight,.col-jockey,.col-style){display:none!important}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table{width:calc(var(--comparison-overview-mobile-width) - var(--hidden-phone));min-width:calc(var(--comparison-overview-mobile-width) - var(--hidden-phone))}
- .race-explorer #lineup-workspace .explorer-table :is(th,td).col-research_sabcd{left:142px}
- .race-explorer #lineup-workspace .explorer-table .lineup-pure-value{font-size:15px}
- .race-explorer #lineup-workspace .explorer-table td.col-research_sabcd .independent-ai-evaluation .research-sabcd{font-size:17px;width:28px;height:25px;min-height:25px}
- .race-explorer #lineup-workspace .condition-label{font-size:11px}
- .race-explorer #lineup-workspace .condition-note{font-size:10px}
- .race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group]{padding:3px 2px}
-}
-
-/* Retain dated evidence in overview without duplicating its summary line. */
-.race-explorer #lineup-workspace .overview-condition .earlier-condition-facts{font-size:10px;border-top:0;padding-top:0;text-align:center}
-.race-explorer #lineup-workspace .overview-condition .earlier-condition-facts small:first-child{display:none}
-
-@media(max-width:700px){
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-user{width:24px;min-width:24px;max-width:24px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-number{width:26px;min-width:26px;max-width:26px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-name{width:78px;min-width:78px;max-width:78px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-research_sabcd{width:36px;min-width:36px;max-width:36px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-ability{width:44px;min-width:44px;max-width:44px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-record_venue_distance{width:112px;min-width:112px;max-width:112px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-class_attention{width:56px;min-width:56px;max-width:56px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-number{left:24px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-name{left:50px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-research_sabcd{left:128px}
- .race-explorer #lineup-workspace:has(#lineup-view-overview:checked):not(:has(#lineup-grade-visible:checked)) .explorer-table{--grade-phone-cut:36px}
-}
+/* Restore familiar information groups; improve legibility only, not density or column order. */
+.race-explorer #lineup-workspace .explorer-table .lineup-pure-value{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:#203b50}
+.race-explorer #lineup-workspace .explorer-table .raw-trend-note{font-size:10px;opacity:1;color:#506477}
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-line .record-counts{font-weight:600}
+@media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .lineup-pure-value{font-size:13px}}
