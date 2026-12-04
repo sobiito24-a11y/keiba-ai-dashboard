@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.04-45"
+COMPARISON_UI_RELEASE = "2026.12.04-46"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -242,6 +242,13 @@ _SECTION_STARTS = frozenset(("odds", "ability", "jockey", "style", "distance",
 def _view_groups(key):
     return "common" if key in _VIEW_COMMON else " ".join(
         group for group, fields in _VIEW_FIELDS.items() if key in fields)
+
+
+# Overview is a visual subset; all columns remain available in the full view.
+_OVERVIEW = frozenset(("user","frame","no","name","research_sabcd","ability",
+    "odds","jra_body_weight","nar_body_weight","record_venue_distance","class_attention",
+    "jockey","style","independent_ai_points","unified_trial_points"))
+_OVERVIEW_PHONE = _OVERVIEW - {"frame","odds","jra_body_weight","nar_body_weight","jockey","style"}
 
 
 def lineup_widths():
@@ -273,13 +280,13 @@ def _lineup_cell(horse, cells, key):
                 ' aria-expanded="false" aria-controls="horse-detail-'+no+'"'
                 ' aria-label="SABCDの評価根拠を開く">'+_cell(horse,cells,key)+'</button>')
     if key == "ability":
-        return '<span style="font-size:11px;font-weight:400">'+value(item)+'</span><small>'+value(cells.get("ability_rank"))+'位</small>' if item is not None else '<span class="missing-cell">未取得</span>'
+        return '<span class="lineup-pure-value">'+value(item)+'</span><small>'+value(cells.get("ability_rank"))+'位</small>' if item is not None else '<span class="missing-cell">未取得</span>'
     if key == "condition_attention":
         label=item or "評価材料不足"
         note=cells.get("condition_attention_note") or "未確認"
-        return ('<span class="raw-trend" title="同会場・同距離・同芝ダートの確認済み実績。ランク補正なし。">'
-                '<span class="raw-trend-label">'+plain(label)+'</span>'
-                '<small class="raw-trend-note">'+plain(note)+'</small></span>')
+        return ('<span class="condition-summary" title="同会場・同距離・同芝ダートの確認済み実績。ランク補正なし。">'
+                '<span class="condition-label">'+plain(label)+'</span>'
+                '<small class="condition-note">'+plain(note)+'</small></span>')
     if key == "current_trend":
         if not item:
             return '<span class="missing-cell">比較材料不足</span>'
@@ -299,7 +306,8 @@ def _lineup_cell(horse, cells, key):
         def present(v):
             return v is not None and str(v).strip() not in ("","未取得","—","―","-","不明")
         star = ' <span class="maximum-match">★</span>' if item is not None and cells.get(key+"_is_maximum") else ''
-        parts = ['<b class="metric-number">'+value(item)+star+'</b>'] if present(item) else []
+        parts = []
+        index_html = '<b class="metric-number">'+value(item)+star+'</b>' if present(item) else ''
         finish, klass = cells.get(key+"_finish"), cells.get(key+"_class")
         fields = []
         if present(finish):
@@ -310,6 +318,8 @@ def _lineup_cell(horse, cells, key):
             fields.append('<span class="run-class"'+class_title+'>クラス '+value(klass)+'</span>')
         if fields:
             parts.append('<small class="run-finish-class">'+''.join(fields)+'</small>')
+        if index_html:
+            parts.append(index_html)
         for suffix, cls in (("_condition","run-condition"),("_date","run-date")):
             v = cells.get(key+suffix)
             if present(v):
@@ -425,7 +435,12 @@ def _stacked_condition_html(horse, cells):
     labels = (venue, ground+dist if distance else dist,
               venue+ground+dist if current.get("venue") and distance else "同会場・同距離")
     keys = ("record_venue","record_distance","record_venue_distance")
-    return '<div class="stacked-condition-record">'+''.join(
+    summary = ('<div class="overview-condition">'+_lineup_cell(horse,cells,"condition_attention")
+               +'<div class="overview-condition-count"><small>'+plain(labels[2])+'</small>'
+               +_lineup_cell(horse,cells,"record_venue_distance")+'</div>'
+               + ('<small>中央通算</small>' if cells.get("condition_record_scope")=="中央通算" else '')
+               +'</div>')
+    return summary+'<div class="stacked-condition-record">'+''.join(
         '<div class="stacked-condition-line"><span class="stacked-condition-label" title="'+plain(label)+'">'+plain(label)+'</span>'
         +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+ ('<small class="career-scope">中央通算</small>' if cells.get("condition_record_scope")=="中央通算" else '') +_earlier_condition_html(horse)+'</div>'
 
@@ -476,6 +491,11 @@ def lineup_html(view):
     shown_schema = [dict(spec, label="適性実績（通算）") if spec["key"] == "record_venue_distance" else spec
                     for spec in schema if not spec.get("table_hidden")
                     and spec["key"] not in ("record_venue", "record_distance")]
+    # Keep the grade adjacent to the sticky identity in every visual tab.
+    grade=next((spec for spec in shown_schema if spec["key"]=="research_sabcd"),None)
+    if grade:
+        shown_schema.remove(grade)
+        shown_schema.insert(next(i for i,spec in enumerate(shown_schema) if spec["key"]=="name")+1,grade)
     widths, mobile_widths = lineup_widths()
     def cell_width(key):
         return f"--cell-width:{widths.get(key, 88)}px;--cell-phone-width:{mobile_widths.get(key, 72)}px"
@@ -485,6 +505,8 @@ def lineup_html(view):
         f";--comparison-{group}-width:{sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in fields or spec['key'] in _VIEW_COMMON)}px"
         f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
+    group_widths += ";--comparison-overview-width:"+str(sum(widths.get(k,88) for k in _OVERVIEW if any(s["key"]==k for s in shown_schema)))+"px"
+    group_widths += ";--comparison-overview-mobile-width:"+str(sum(mobile_widths.get(k,72) for k in _OVERVIEW_PHONE if any(s["key"]==k for s in shown_schema)))+"px"
     headers = []
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
@@ -544,7 +566,8 @@ def lineup_html(view):
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-overview" value="overview" checked><span>要点</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all"><span>全項目</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>脚質・位置</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
@@ -560,7 +583,7 @@ def lineup_html(view):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
+            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認<br><span class="display-focus-legend">青緑文字＝注目実績　橙の線＝注意　灰色＝確認事項　色は評価への加点なし</span></p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+
