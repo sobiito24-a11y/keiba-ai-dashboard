@@ -48,6 +48,10 @@ def _past_class(run, mode=None):
         from .class_index_context import display_past_class
         parsed=display_past_class(run)
         if parsed:
+            if parsed["kind"] in ("grade","jump_grade"):
+                return parsed["grade"]
+            if parsed["kind"]=="jra_flat" and len(parsed["classes"])==1:
+                return parsed["classes"][0]
             return parsed["raw"]
     if mode == "nar":
         if (run.get("official_class_source") == "nar_official_horse_history" or run.get("source") == "nar_official_horse_history") and _text(run.get("official_class_label")):
