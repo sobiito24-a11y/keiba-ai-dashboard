@@ -199,7 +199,8 @@ def columns(view, *, review=False):
         # NAR rows without an actual formal score remain unavailable.
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
         _spec("ability", "純能力", "number", rank_key="ability_rank"),
-        _spec("current_trend", "近走指数推移（参考）", "text"),
+        _spec("current_trend", "近走指数推移（参考）", "text", table_hidden=True),
+        _spec("condition_attention", "条件適性・確認事項", "text"),
         _spec("ability_rank", "純能力順位", "rank", table_hidden=True),
         _spec("distance", "距離指数", "number", rank_key="distance_rank"),
         _spec("distance_rank", "距離順位", "rank", table_hidden=True),
@@ -310,7 +311,7 @@ def columns(view, *, review=False):
         for key in ("record_venue_distance", "class_attention"):
             live_keys.remove(key)
         at = live_keys.index("ability")
-        live_keys[at:at+1] = ["research_sabcd", "ability", "current_trend",
+        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention",
                              "record_venue_distance", "class_attention"]
         visible_keys = tuple(live_keys)
     visible = set(visible_keys)
@@ -654,5 +655,7 @@ def records(view, *, detail=False, career=False):
         if career:
             from .career_condition_records import display_cells
             item.update(display_cells(horse))
+            from .condition_evidence import attention
+            item["condition_attention"], item["condition_attention_note"] = attention(horse)
         result[no] = item
     return result
