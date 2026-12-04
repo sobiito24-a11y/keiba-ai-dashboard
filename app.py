@@ -1739,11 +1739,11 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.04-49"
+    release = "2026.12.04-50"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
-                     "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
+                     "annual_class_rules", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui", "game_race_ui"):
