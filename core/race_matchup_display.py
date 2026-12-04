@@ -160,8 +160,8 @@ def matrix_html(view):
     horses,columns,history = race_columns(view)
     p = plain
     out = ['<section id="matchup-panel" class="matchup-panel" aria-label="対戦表" hidden>',
-           '<p class="matchup-note">今回の出走馬が同じ過去レースで対戦した記録（近5走・新しい順）。加点なし。</p>',
-           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table" style="--matchup-width:'+str(122+len(columns)*104)+'px"><colgroup><col class="matchup-horse-col">'+('<col class="matchup-race-col">'*len(columns))+'</colgroup><thead><tr><th scope="col" class="matchup-identity">馬番・馬名</th>']
+           '<p class="matchup-note">今回の出走馬が同じ過去レースで対戦した記録（近5走・新しい順）。自分の✓は全頭比較と共通です。加点なし。</p>',
+           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table" style="--matchup-width:'+str(146+len(columns)*104)+'px"><colgroup><col class="matchup-horse-col">'+('<col class="matchup-race-col">'*len(columns))+'</colgroup><thead><tr><th scope="col" class="matchup-identity">✓・馬番・馬名</th>']
     for race in columns:
         condition = f'{race["venue"]} {race["surface"]} {race["distance"]}m'.replace("  "," ")
         title = race["title"] or race["label"] or (str(int(race["id"][-2:]))+"R")
@@ -169,7 +169,10 @@ def matrix_html(view):
     out.append('</tr></thead><tbody>')
     for horse in horses:
         no = str(horse["no"])
-        out.append('<tr><th scope="row" class="matchup-identity">'+number_badge(horse)+'<span class="matchup-name">'+p(horse.get("name"))+'</span></th>')
+        out.append('<tr><th scope="row" class="matchup-identity"><label class="matchup-check-target">'
+                   '<input type="checkbox" class="user-horse-check matchup-horse-check" data-matchup-check="'+p(no)+'"'
+                   ' aria-label="自分のチェック '+p(no)+' '+p(horse.get("name"))+'">'+number_badge(horse)
+                   +'<span class="matchup-name">'+p(horse.get("name"))+'</span></label></th>')
         for race in columns:
             run = race["entries"].get(no)
             if not run:

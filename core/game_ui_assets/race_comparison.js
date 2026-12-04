@@ -91,9 +91,27 @@
     return Math.max(0, Math.min(visibleTop - tableTop, tableBottom - tableTop - headerHeight));
   }
 
+  // Both views use the current race's horse number and the same selection set.
+  const checkHorseNo = input => input.dataset.userCheck ?? input.dataset.matchupCheck;
+  function syncUserChecks(inputs, selection) {
+    for (const input of inputs) {
+      const checked = selection.has(checkHorseNo(input));
+      input.checked = checked;
+      input.closest('tr')?.classList.toggle('user-selected', checked);
+    }
+  }
+  function bindUserChecks(inputs, horses, selection, refresh) {
+    for (const input of inputs) input.addEventListener('change', () => {
+      const no = checkHorseNo(input);
+      if (!horses.has(no)) return;
+      if (input.checked) selection.add(no); else selection.delete(no);
+      refresh();
+    });
+  }
+
   // The pure comparison/filter rules can also be checked without a browser.
   if (typeof module !== 'undefined' && module.exports)
-    module.exports = {compareValues, compareHorses, compareFourTrial, cleanFilter, matchesFilter, missing, headerInset};
+    module.exports = {compareValues, compareHorses, compareFourTrial, cleanFilter, matchesFilter, missing, headerInset, syncUserChecks, bindUserChecks};
   if (typeof document === 'undefined') return;
   const data = JSON.parse(document.getElementById('race-data').textContent);
   if (data.experience !== 'race-comparison' || !Array.isArray(data.columns)) return;
@@ -106,6 +124,7 @@
   const tableScroll = document.querySelector('.explorer-table-scroll');
   const stateKey = 'keiba-comparison-workspace:' + data.race_key;
   const manualKey = 'keiba-manual-comparison:' + data.race_key;
+  const userChecks = document.querySelectorAll('[data-user-check], [data-matchup-check]');
   let saved = {};
   let disposed = false;
   try {
@@ -315,14 +334,12 @@
       const no = row.dataset.horse, horse = horses.get(no), checked = selection.has(no);
       row.hidden = (state.selectedOnly && !checked)
         || Object.entries(state.filters).some(([key, filter]) => !passes(horse, key, filter));
-      row.classList.toggle('user-selected', checked);
-      const input = row.querySelector('[data-user-check]');
-      if (input) input.checked = checked;
       const detail = detailFor(no);
       body.appendChild(row);
       if (detail) { detail.hidden = row.hidden; body.appendChild(detail); }
       if (!row.hidden) visible++;
     }
+    syncUserChecks(userChecks, selection);
     byId('selection-count').textContent = '自分の✓ ' + selection.size + '頭 / 表示 ' + visible + '頭';
     byId('lineup-empty').hidden = visible > 0;
     byId('lineup-filter').value = state.selectedOnly ? 'selected' : 'all';
@@ -423,12 +440,7 @@
     renderEditor();
     byId('lineup-filters').scrollIntoView({block: 'nearest'});
   }));
-  document.querySelectorAll('[data-user-check]').forEach(input => input.addEventListener('change', () => {
-    const no = input.dataset.userCheck;
-    if (!horses.has(no)) return;
-    if (input.checked) selection.add(no); else selection.delete(no);
-    refresh();
-  }));
+  bindUserChecks(userChecks, horses, selection, refresh);
   byId('clear-user-selection').addEventListener('click', () => {selection.clear(); refresh();});
   byId('filter-column').addEventListener('change', renderEditor);
   byId('add-column-filter').addEventListener('click', () => {

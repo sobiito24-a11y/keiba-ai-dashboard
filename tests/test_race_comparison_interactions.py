@@ -201,3 +201,34 @@ assert.equal(rules.headerInset(-600,0,50,60),0);
 assert.equal(rules.headerInset(0,10,50,5),0);
 assert.equal(rules.headerInset(NaN,600,50,0),0);
 """)
+
+
+def test_shared_selection_syncs_matchup_and_lineup_in_both_directions():
+    node_check("""
+function input(dataset) {
+ const row={selected:false,classList:{toggle:(_name,checked)=>{row.selected=checked;}}};
+ return {dataset,checked:false,row,closest:()=>row,addEventListener:(_event,fn)=>{},change:null,
+   ...{addEventListener(_event,fn){this.change=fn;}}};
+}
+const main1=input({userCheck:'1'}), main2=input({userCheck:'2'});
+const matchup1=input({matchupCheck:'1'}), matchup2=input({matchupCheck:'2'});
+const inputs=[main1,main2,matchup1,matchup2];
+const horses=new Map([['1',{}],['2',{}]]);
+const selection=new Set(['2']);
+const refresh=()=>rules.syncUserChecks(inputs,selection);
+rules.bindUserChecks(inputs,horses,selection,refresh);
+refresh();
+assert.deepEqual(inputs.map(i=>i.checked),[false,true,false,true]);
+main1.checked=true; main1.change();
+assert.deepEqual(inputs.map(i=>i.checked),[true,true,true,true]);
+assert.equal(matchup1.row.selected,true);
+matchup2.checked=false; matchup2.change();
+assert.deepEqual([...selection],['1']);
+assert.equal(main2.checked,false);
+assert.equal(main2.row.selected,false);
+matchup1.checked=false; matchup1.change();
+assert.equal(main1.checked,false);
+main2.checked=true; main2.change();
+selection.clear(); refresh();
+assert.deepEqual(inputs.map(i=>i.checked),[false,false,false,false]);
+""")
