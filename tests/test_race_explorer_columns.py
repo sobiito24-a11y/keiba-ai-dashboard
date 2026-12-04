@@ -49,7 +49,7 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     assert visible == [
         "user", "frame", "no", "name", "odds",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
-        "research_sabcd", "ability", "condition_attention", "exact_condition_status", "record_venue_distance", "class_attention", "jockey", "style",
+        "research_sabcd", "ability", "condition_attention", "record_venue_distance", "class_attention", "jockey", "style",
         *(['training'] if mode == 'jra' else []),
         "distance", "course", "record_venue", "record_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",

@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.04-56"
+COMPARISON_UI_RELEASE = "2026.12.04-57"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -247,8 +247,7 @@ def _view_groups(key):
 def lineup_widths():
     """Compact normal-table widths; the post-race mirror keeps its own sizing."""
     widths, phone = comparison_widths()
-    widths["condition_attention"], phone["condition_attention"] = 86, 70
-    widths["exact_condition_status"], phone["exact_condition_status"] = 86, 70
+    widths["condition_attention"], phone["condition_attention"] = 112, 92
     widths.update(user=30, frame=24, no=34, name=144, odds=94, popularity=48,
                   jra_body_weight=96, nar_body_weight=96, ability=74, jockey=142,
                   style=94, training=42, distance=70, course=70,
@@ -278,8 +277,11 @@ def _lineup_cell(horse, cells, key):
     if key == "condition_attention":
         label=item or "未確認"
         note=cells.get("condition_attention_note") or "未確認"
+        example=cells.get("condition_attention_example")
         return ('<span class="raw-trend" title="'+plain(note)+'">'
-                '<span class="raw-trend-label">'+plain(label)+'</span></span>')
+                '<span class="raw-trend-label">'+plain(label)+'</span>'
+                + ('<small class="raw-trend-note">'+plain(example)+'</small>' if example else '')
+                + '</span>')
     if key == "exact_condition_status":
         label=item or "未確認"
         note=cells.get("exact_condition_status_note") or "未確認"
@@ -437,7 +439,7 @@ def _stacked_condition_html(horse, cells):
     keys = ("record_venue","record_distance","record_venue_distance")
     return '<div class="stacked-condition-record">'+''.join(
         '<div class="stacked-condition-line"><span class="stacked-condition-label" title="'+plain(label)+'">'+plain(label)+'</span>'
-        +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+ ('<small class="career-scope">中央通算</small>' if cells.get("condition_record_scope")=="中央通算" else '') +_earlier_condition_html(horse)+'</div>'
+        +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+ _lineup_cell(horse,cells,"exact_condition_status") +_earlier_condition_html(horse)+'</div>'
 
 
 def rank_default_order(row):

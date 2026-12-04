@@ -321,7 +321,7 @@ def columns(view, *, review=False):
         for key in ("record_venue_distance", "class_attention"):
             live_keys.remove(key)
         at = live_keys.index("ability")
-        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention", "exact_condition_status",
+        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention",
                              "record_venue_distance", "class_attention"]
         visible_keys = tuple(live_keys)
     visible = set(visible_keys)
@@ -676,6 +676,11 @@ def records(view, *, detail=False, career=False):
             item.update(display_cells(horse))
             item["condition_attention"] = class_evidence["label"]
             item["condition_attention_note"] = class_evidence["note"]
+            signals = class_evidence["signals"]
+            example = signals[0]["example"] if signals else None
+            item["condition_attention_example"] = (
+                f'{example["class_label"]}・{example["finish"]}着'
+                if example and example.get("class_label") and example.get("finish") is not None else None)
             from .condition_evidence import exact_condition_positive, exact_condition_status
             item["exact_condition_label"], item["exact_condition_note"] = exact_condition_positive(horse)
             item["exact_condition_status"], item["exact_condition_status_note"] = exact_condition_status(horse)
