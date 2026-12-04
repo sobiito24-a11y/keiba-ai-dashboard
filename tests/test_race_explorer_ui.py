@@ -1088,3 +1088,31 @@ def test_render_component_automatically_shows_native_rows_until_ack(monkeypatch)
     assert len(tables)==1 and calls[-1]["key"]==token
     ui.render_component(view,info["race_id"],refresh=True)
     assert len(tables)==2 and len(tables[-1])==14 and calls[-1]["key"]!=token
+
+
+def test_quiet_overview_keeps_all_full_view_cells_and_phone_widths():
+    from core.race_explorer_ui import _OVERVIEW_PHONE_WIDTHS, _OVERVIEW_PHONE
+    from core.race_explorer_columns import records
+    for mode in ("jra", "nar"):
+        _,_,info,view=field(mode,14)
+        before=deepcopy(view)
+        doc=BeautifulSoup(document(view,info["race_id"]),"html.parser")
+        lineup=doc.select_one("#lineup-workspace")
+        assert lineup.select_one("#lineup-view-overview").has_attr("checked")
+        assert not lineup.select_one("#lineup-view-all").has_attr("checked")
+        headers=[h["data-column"] for h in lineup.select("thead th[data-column]")]
+        assert headers[headers.index("name")+1:headers.index("name")+6]==[
+            "research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
+        assert {"odds","jockey","style","run_latest","ai_memo"}.issubset(headers)
+        assert len(lineup.select("tbody tr[data-horse]"))==14
+        assert len(lineup.select(".overview-condition"))==14
+        assert len(lineup.select(".stacked-condition-line"))==42
+        assert len(lineup.select(".overview-condition-count"))==14
+        payload=json.loads(doc.select_one("#race-data").string)
+        expected=records(view,career=True)
+        for h in payload["horses"]:
+            for key in ("research_sabcd","ability","record_venue_distance","condition_attention","condition_attention_note"):
+                assert h["values"][key]==expected[str(h["no"])][key]
+        assert view==before
+    assert sum(_OVERVIEW_PHONE_WIDTHS.values())==376
+    assert set(_OVERVIEW_PHONE_WIDTHS)<=_OVERVIEW_PHONE
