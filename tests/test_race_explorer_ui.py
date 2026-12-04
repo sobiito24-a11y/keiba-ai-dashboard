@@ -1267,3 +1267,12 @@ def test_current_class_official_titles_all_regions():
     assert compare("笠松","A5B2","A3")=="下位"
     assert compare("帯広","B4-4","B4-3")=="下位"
     assert compare("大井","B3四選抜特別","B3五") is None
+
+
+def test_verified_oi_and_sonoda_menus_preserve_exact_class():
+    from core.nar_current_class_official import verified
+    from core.class_index_context import display_parse_class
+    for rid,venue,label in [("202644120402","大井","C2三 四 五"),("202644120407","大井","2歳一選抜"),("202650120404","園田","C3一3歳以上"),("202650120411","園田","A2B1 3歳以上")]:
+        result=verified(rid,dict(race_date="2026-12-04",racecourse=venue))
+        assert result["label"]==label
+        assert display_parse_class(venue,label)
