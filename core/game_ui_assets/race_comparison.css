@@ -1154,6 +1154,7 @@
 .race-explorer #lineup-workspace .class-relation-unknown{color:#657786;font-weight:400}
 
 /* Independent factual same-course evidence, below class evidence. */
-.race-explorer #lineup-workspace .exact-condition-evidence{display:block;border-top:1px solid #c7d9e5;margin-top:4px;padding-top:4px;color:#255b7e;line-height:1.25;white-space:normal}
+.race-explorer #lineup-workspace .exact-condition-evidence{display:block;line-height:1.25;white-space:normal;color:inherit}
+.race-explorer #lineup-workspace .exact-condition-positive{color:#255b7e}
 .race-explorer #lineup-workspace .exact-condition-evidence strong{display:block;font-size:10px;font-weight:700}
 .race-explorer #lineup-workspace .exact-condition-evidence small{display:block;font-size:9px;color:#476a80}
