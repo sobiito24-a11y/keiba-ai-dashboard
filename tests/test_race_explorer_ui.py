@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-47" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-48" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -791,6 +791,8 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     assert len(lineup.select("tr[data-horse]"))==9
     assert not lineup.select(".four-slot-cell,.four-original-cell,.four-slot-heading")
     assert len(lineup.select("input[data-user-check]"))==9
+    assert {c["data-user-check"] for c in lineup.select("input[data-user-check]")} == {
+        c["data-matchup-check"] for c in lineup.select("input[data-matchup-check]")}
     assert len(lineup.select("button[data-horse-open]"))==9
     assert view==before
 
@@ -830,6 +832,10 @@ def test_matchup_matrix_separate_tab_and_verified_oi_data():
     soup = BeautifulSoup(matrix_html(view),"html.parser")
     assert soup.select_one("#matchup-panel").has_attr("hidden")
     assert len(soup.select(".matchup-table tbody tr")) == 13
+    checks = soup.select(".matchup-identity input[data-matchup-check]")
+    assert [c["data-matchup-check"] for c in checks] == [str(h["no"]) for h in horses]
+    assert all(c["type"] == "checkbox" and c.has_attr("aria-label") and not c.has_attr("checked") for c in checks)
+    assert not soup.select(".matchup-race-head input, .matchup-result input, .matchup-blank input")
     headers = soup.select(".matchup-race-head")
     assert headers[0]["data-matchup-race"] == "202644111710"
     assert headers[1]["data-matchup-race"] == "202644111612"
