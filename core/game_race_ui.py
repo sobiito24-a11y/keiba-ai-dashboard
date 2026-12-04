@@ -422,7 +422,7 @@ def recovery_rows(view):
             v=row.get(key)
             return "未取得" if v is None or v=="" else str(v)
         rows.append({"馬番":h["no"],"馬名":h["name"],"SABCD":show("research_sabcd"),
-                     "純能力":show("ability"),"同会場":show("record_venue"),
+                     "純能力":show("ability"),"条件適性・確認事項":show("condition_attention")+" / "+show("condition_attention_note"),"同会場":show("record_venue"),
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
                      "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class"),
                      "4・5走前の同条件好走":" / ".join(f"{d.month}/{d.day} {klass} {finish}" for d,finish,klass in earlier_condition_rows(h)) or "—"})
