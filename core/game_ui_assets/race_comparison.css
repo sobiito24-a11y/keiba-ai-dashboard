@@ -1145,3 +1145,10 @@
 .race-explorer #lineup-workspace .explorer-table .raw-trend-note{font-size:10px;opacity:1;color:#506477}
 .race-explorer #lineup-workspace .explorer-table .stacked-condition-line .record-counts{font-weight:600}
 @media(max-width:700px){.race-explorer #lineup-workspace .explorer-table .lineup-pure-value{font-size:13px}}
+
+/* Historical class relative to today's explicitly saved competition. */
+.race-explorer #lineup-workspace .run-class-relation{display:block;font-size:10px;font-weight:700;line-height:1.15}
+.race-explorer #lineup-workspace .class-relation-higher{color:#285d88}
+.race-explorer #lineup-workspace .class-relation-same{color:#376c50}
+.race-explorer #lineup-workspace .class-relation-lower{color:#916329}
+.race-explorer #lineup-workspace .class-relation-unknown{color:#657786;font-weight:400}

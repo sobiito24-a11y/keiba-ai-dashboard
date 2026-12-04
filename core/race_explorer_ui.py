@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.04-48"
+COMPARISON_UI_RELEASE = "2026.12.04-49"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -277,7 +277,7 @@ def _lineup_cell(horse, cells, key):
     if key == "condition_attention":
         label=item or "評価材料不足"
         note=cells.get("condition_attention_note") or "未確認"
-        return ('<span class="raw-trend" title="同会場・同距離・同芝ダートの確認済み実績。ランク補正なし。">'
+        return ('<span class="raw-trend" title="近5走の今回クラスとの比較。今回上位／下位は番組上の比較で正式な昇降級ではありません。ランク補正なし。">'
                 '<span class="raw-trend-label">'+plain(label)+'</span>'
                 '<small class="raw-trend-note">'+plain(note)+'</small></span>')
     if key == "current_trend":
@@ -308,6 +308,10 @@ def _lineup_cell(horse, cells, key):
             source = cells.get(key+"_class_source")
             class_title = ' title="'+plain(source)+'"' if source else ''
             fields.append('<span class="run-class"'+class_title+'>クラス '+value(klass)+'</span>')
+        relation = cells.get(key+"_relation")
+        if present(relation) and present(klass):
+            kind = {"上位":"higher","同級":"same","下位":"lower"}.get(relation,"unknown")
+            fields.append('<span class="run-class-relation class-relation-'+kind+'" title="今回のクラスに対する過去走の位置">'+plain(relation)+'</span>')
         if fields:
             parts.append('<small class="run-finish-class">'+''.join(fields)+'</small>')
         for suffix, cls in (("_condition","run-condition"),("_date","run-date")):
@@ -472,6 +476,8 @@ def lineup_html(view):
     from .race_matchup_display import matrix_html
     view = restore_display_indices(view)
     schema, cells = columns(view), records(view, career=True)
+    current_labels = {row.get("current_class_label") for row in cells.values()}
+    current_label = next(iter(current_labels)) if len(current_labels)==1 else None
     # Consolidate only the visual table; individual source fields and filters remain.
     shown_schema = [dict(spec, label="適性実績（通算）") if spec["key"] == "record_venue_distance" else spec
                     for spec in schema if not spec.get("table_hidden")
@@ -537,7 +543,7 @@ def lineup_html(view):
                 '馬名の詳細で根拠を確認できます。印・正式順位・純能力は変更しません。</p>'
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
-            '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'</p>'
+            '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
             +retro_note+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, 'no')+'</select></label>'

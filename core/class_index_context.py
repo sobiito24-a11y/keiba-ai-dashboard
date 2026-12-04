@@ -287,3 +287,183 @@ def class_index_html(horse):
                     +' <small>'+escape(source+' / '+comparison)+'</small></p>')
     body.append('<p>クラス・組は会場別体系で保持。指数の価値や昇降級による補正量は未学習。独立AI点・ランクは変更しません。</p></details>')
     return ''.join(body)
+
+
+# Display-only comparison; keep the original research comparator and models frozen.
+DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v1"
+
+def _display_venue(value):
+    return _text(value).removesuffix("競馬場")
+
+def _choose_context(parsed):
+    """Accept identical explicit facts or a compatible less-specific label."""
+    if not parsed:
+        return None
+    def base(x):
+        return tuple(x[k] for k in ("venue","kind","classes","age","flags","grade"))
+    if any(base(p)!=base(parsed[0]) for p in parsed):
+        return None
+    def specific(p):
+        return any(groups for _,groups in p["groups"]) if p["kind"]=="nar_general" else bool(p["groups"])
+    precise=[p for p in parsed if specific(p)]
+    if precise and any(p["groups"]!=precise[0]["groups"] for p in precise):
+        return None
+    return precise[0] if precise else parsed[0]
+
+def display_current_class(horse):
+    ctx=horse.get("race_context") or {}
+    facts=horse.get("explorer_facts") or {}
+    if not isinstance(ctx,Mapping) or not isinstance(facts,Mapping):
+        return None
+    condition=facts.get("current_condition") or {}
+    if not isinstance(condition,Mapping):
+        return None
+    venue=_display_venue(condition.get("venue") or ctx.get("racecourse") or ctx.get("venue"))
+    if venue in NAR_CLASSES:
+        from .nar_past_class_display import official_class
+        saved,_=official_class(dict(race_id=ctx.get("race_id"),date=ctx.get("race_date") or ctx.get("date"),venue=venue))
+        if saved and (parsed:=parse_class(venue,saved)):
+            return parsed
+    # Do not promote the model's broad inferred profile class to an exact group.
+    labels=(ctx.get("raw_class_text"),ctx.get("race_data2"),ctx.get("race_grade"),ctx.get("race_name"))
+    return _choose_context([p for label in labels if (p:=parse_class(venue,label))])
+
+def display_past_class(run):
+    if not isinstance(run,Mapping):
+        return None
+    venue=_display_venue(run.get("venue"))
+    if venue in NAR_CLASSES:
+        if (run.get("official_class_source")=="nar_official_horse_history" or run.get("source")=="nar_official_horse_history"):
+            return parse_class(venue,run.get("official_class_label"))
+        from .nar_past_class_display import official_class
+        official,_=official_class(run)
+        if official:
+            return parse_class(venue,official)
+        # Only complete explicitly saved race labels; never a substring of a
+        # mixed title or a legacy inferred class_raw.
+        return _choose_context([p for label in (run.get("race_name"),run.get("display_class_label"))
+                                if (p:=parse_class(venue,label))])
+    if venue in JRA_VENUES:
+        return _choose_context([p for label in (run.get("race_name"),run.get("class_raw"),run.get("class_grade_raw"))
+                                if (p:=parse_class(venue,label))])
+    return None
+
+def display_relation(past,current):
+    """Past race relative to today's race; never a horse's formal regrading."""
+    if not past or not current or past["flags"] or current["flags"]:
+        return None
+    if past["age"]!=current["age"]:
+        return None
+    a,b=past,current
+    # JRA flat races share a national condition system across venues.
+    if a["venue"] in JRA_VENUES and b["venue"] in JRA_VENUES:
+        def jra_key(p):
+            if p["kind"]=="grade" and p["grade"] in ("G1","G2","G3"):
+                return p["grade"]
+            if p["kind"]=="jra_flat" and len(p["classes"])==1:
+                return p["classes"][0]
+            return None
+        x,y=jra_key(a),jra_key(b)
+        if x not in JRA_CLASSES or y not in JRA_CLASSES or "新馬" in (x,y):
+            return None
+        i,j=JRA_CLASSES.index(x),JRA_CLASSES.index(y)
+        return "上位" if i<j else "下位" if i>j else "同級"
+    if a["venue"]!=b["venue"]:
+        return None
+    if a["kind"]==b["kind"]=="grade" and a["grade"]==b["grade"]:
+        return "同級"
+    if a["kind"]==b["kind"]=="age_limited" and a["classes"]==b["classes"]:
+        ga,gb=a["groups"],b["groups"]
+        if len(ga)==len(gb)==1 and not ga[0][1] and not gb[0][1]:
+            return "上位" if ga[0][0]<gb[0][0] else "下位" if ga[0][0]>gb[0][0] else "同級"
+        return None
+    relation=compare_admin(a,b)
+    if relation=="同級・組比較不能":
+        # Tokai A/B/C alone cannot establish equality of the actual groups.
+        if a["venue"] in ("笠松","名古屋"):
+            return None
+        ga,gb=(p["groups"][0][1] if p["groups"] else () for p in (a,b))
+        return "同級" if not ga and not gb else None
+    return {"上位級":"上位","上位組":"上位","下位級":"下位","下位組":"下位","同一組":"同級","同級":"同級"}.get(relation)
+
+def display_run_relation(run,current,cutoff):
+    when=_day(run.get("date")) if isinstance(run,Mapping) else None
+    if not when or not cutoff or when>=cutoff:
+        return None
+    return display_relation(display_past_class(run),current) or "比較不能"
+
+def class_display_evidence(horse):
+    """Dated recent-five comparison, separate from exact-condition career facts."""
+    ctx=horse.get("race_context") or {}
+    facts=horse.get("explorer_facts") or {}
+    cutoff=_day(ctx.get("race_date") or ctx.get("date"))
+    current=display_current_class(horse)
+    from .game_ui_frames import _same_start
+    by_date={}; conflicts=set()
+    for run in list(facts.get("saved_class_history") or [])+list(facts.get("runs") or []):
+        if not isinstance(run,Mapping):
+            continue
+        when=_day(run.get("date"))
+        if not when or not cutoff or when>=cutoff:
+            continue
+        if str(run.get("finish")) in ("取消","除外"):
+            continue
+        old=by_date.get(when)
+        if old:
+            if not _same_start(old,run):
+                conflicts.add(when)
+                continue
+            first,second=display_past_class(old),display_past_class(run)
+            if first and second and _choose_context([first,second]) is None:
+                conflicts.add(when)
+                continue
+            merged=dict(old)
+            for k,v in run.items():
+                if merged.get(k) in (None,"") and v not in (None,""):
+                    merged[k]=v
+            by_date[when]=merged
+        else:
+            by_date[when]=dict(run)
+    rows=[]
+    for when in sorted(by_date,reverse=True)[:5]:
+        if when in conflicts:
+            rows.append(dict(date=when.isoformat(),relation="比較不能",class_label=None,finish=None))
+            continue
+        run=by_date[when]
+        parsed=display_past_class(run)
+        m=re.fullmatch(r"([1-9][0-9]*)(?:\.0)?(?:着)?",_text(run.get("finish")))
+        rows.append(dict(date=when.isoformat(),relation=display_run_relation(run,current,cutoff),
+                         class_label=parsed["raw"] if parsed else None,finish=int(m[1]) if m else None))
+    previous=rows[0]["relation"] if rows else None
+    move={"上位":"今回下位","下位":"今回上位","同級":"同級継続"}.get(previous)
+    groups=[("同級好走あり","同級",1,3),("同級凡走あり","同級",4,999),
+            ("上位好走あり","上位",1,3),("上位善戦あり","上位",4,6),
+            ("下位好走あり","下位",1,3)]
+    hits=[]
+    for label,rel,lo,hi in groups:
+        matched=[row for row in rows if row["relation"]==rel and row["finish"] is not None and lo<=row["finish"]<=hi]
+        if matched:
+            hits.append(dict(label=label,count=len(matched),example=matched[0]))
+    if not current or not rows:
+        label="未確認"
+    elif hits:
+        label=hits[0]["label"]
+    elif all(row["relation"] in ("上位","下位") and row["finish"] is not None for row in rows):
+        label="近5走内同級なし"
+    elif all(row["relation"]=="比較不能" for row in rows):
+        label="比較不能"
+    else:
+        label="同級実績未確認"
+    note=[]
+    if hits:
+        x=hits[0]["example"]
+        note.append(f'{x["class_label"]}・{x["finish"]}着')
+        if len(hits)>1:
+            note.append("／".join(x["label"] for x in hits[1:]))
+    if move:
+        note.append(move)
+    if not any(row["relation"]=="同級" for row in rows) and rows and all(row["relation"] in ("上位","下位") for row in rows):
+        if label!="近5走内同級なし":
+            note.append("近5走内同級なし")
+    return dict(version=DISPLAY_COMPARISON_VERSION,current=current,rows=rows,signals=hits,
+                movement=move,label=label,note="・".join(note) or "近5走・確認済み履歴のみ")

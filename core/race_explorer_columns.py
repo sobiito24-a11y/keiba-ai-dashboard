@@ -200,7 +200,7 @@ def columns(view, *, review=False):
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
         _spec("ability", "純能力", "number", rank_key="ability_rank"),
         _spec("current_trend", "近走指数推移（参考）", "text", table_hidden=True),
-        _spec("condition_attention", "条件適性・確認事項", "text"),
+        _spec("condition_attention", "クラス実績・確認事項", "text"),
         _spec("ability_rank", "純能力順位", "rank", table_hidden=True),
         _spec("distance", "距離指数", "number", rank_key="distance_rank"),
         _spec("distance_rank", "距離順位", "rank", table_hidden=True),
@@ -615,6 +615,10 @@ def records(view, *, detail=False, career=False):
         if not isinstance(raw_runs, (list, tuple)):
             raw_runs = metrics.get("runs")
         runs = {run.get("label"): run for run in raw_runs if isinstance(run, Mapping)} if isinstance(raw_runs, (list, tuple)) else {}
+        from .class_index_context import class_display_evidence, display_run_relation, _day
+        class_evidence = class_display_evidence(horse) if career else None
+        current_class = class_evidence["current"] if class_evidence else None
+        cutoff = _day((horse.get("race_context") or {}).get("race_date") or (horse.get("race_context") or {}).get("date"))
         notes = _mapping(horse.get("jra_past_short_notes")) if horse.get("mode") == "jra" else {}
         for key, label in _RUNS:
             run = _mapping(runs.get(label))
@@ -628,6 +632,8 @@ def records(view, *, detail=False, career=False):
             item[key + "_date"] = _text(run.get("date"))
             item[key + "_finish"] = _past_finish(run.get("finish"))
             item[key + "_class"] = _past_class(run, mode=horse.get("mode"))
+            if career:
+                item[key + "_relation"] = display_run_relation(run,current_class,cutoff)
             from .nar_past_class_display import official_class
             item[key + "_class_source"] = official_class(run)[1] if horse.get("mode") == "nar" else None
             item[key + "_is_maximum"] = run.get("is_maximum") is True and item[key] is not None
@@ -657,7 +663,9 @@ def records(view, *, detail=False, career=False):
         if career:
             from .career_condition_records import display_cells
             item.update(display_cells(horse))
-            from .condition_evidence import attention
-            item["condition_attention"], item["condition_attention_note"] = attention(horse)
+            item["condition_attention"] = class_evidence["label"]
+            item["condition_attention_note"] = class_evidence["note"]
+            item["current_class_label"] = current_class["raw"] if current_class else None
+            item["class_comparison_version"] = class_evidence["version"]
         result[no] = item
     return result
