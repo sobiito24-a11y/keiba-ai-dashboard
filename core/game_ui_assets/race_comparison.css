@@ -1191,3 +1191,17 @@
 /* Retain dated evidence in overview without duplicating its summary line. */
 .race-explorer #lineup-workspace .overview-condition .earlier-condition-facts{font-size:10px;border-top:0;padding-top:0;text-align:center}
 .race-explorer #lineup-workspace .overview-condition .earlier-condition-facts small:first-child{display:none}
+
+@media(max-width:700px){
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-user{width:24px;min-width:24px;max-width:24px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-number{width:26px;min-width:26px;max-width:26px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-name{width:78px;min-width:78px;max-width:78px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-research_sabcd{width:36px;min-width:36px;max-width:36px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-ability{width:44px;min-width:44px;max-width:44px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-record_venue_distance{width:112px;min-width:112px;max-width:112px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-class_attention{width:56px;min-width:56px;max-width:56px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-number{left:24px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-name{left:50px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked) .explorer-table :is(th,td).col-research_sabcd{left:128px}
+ .race-explorer #lineup-workspace:has(#lineup-view-overview:checked):not(:has(#lineup-grade-visible:checked)) .explorer-table{--grade-phone-cut:36px}
+}
