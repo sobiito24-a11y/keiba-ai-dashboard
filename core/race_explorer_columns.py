@@ -209,7 +209,8 @@ def columns(view, *, review=False):
         _spec("rank", "旧正式順位（比較用）", "rank", table_hidden=True),
         _spec("ability", "純能力", "number", rank_key="ability_rank"),
         _spec("current_trend", "近走指数推移（参考）", "text", table_hidden=True),
-        _spec("condition_attention", "クラス実績・確認事項", "text"),
+        _spec("condition_attention", "クラス", "text"),
+        _spec("exact_condition_status", "条件", "text"),
         _spec("ability_rank", "純能力順位", "rank", table_hidden=True),
         _spec("distance", "距離指数", "number", rank_key="distance_rank"),
         _spec("distance_rank", "距離順位", "rank", table_hidden=True),
@@ -320,7 +321,7 @@ def columns(view, *, review=False):
         for key in ("record_venue_distance", "class_attention"):
             live_keys.remove(key)
         at = live_keys.index("ability")
-        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention",
+        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention", "exact_condition_status",
                              "record_venue_distance", "class_attention"]
         visible_keys = tuple(live_keys)
     visible = set(visible_keys)
@@ -669,11 +670,15 @@ def records(view, *, detail=False, career=False):
             item["current_trend"] = direction + ("／"+context if context else "")+"（未補正）"
         item["condition_attention"] = None
         item["condition_attention_note"] = None
+        item["exact_condition_status"] = None
         if career:
             from .career_condition_records import display_cells
             item.update(display_cells(horse))
             item["condition_attention"] = class_evidence["label"]
             item["condition_attention_note"] = class_evidence["note"]
+            from .condition_evidence import exact_condition_positive, exact_condition_status
+            item["exact_condition_label"], item["exact_condition_note"] = exact_condition_positive(horse)
+            item["exact_condition_status"], item["exact_condition_status_note"] = exact_condition_status(horse)
             item["current_class_label"] = current_class["raw"] if current_class else None
             item["class_comparison_version"] = class_evidence["version"]
         result[no] = item

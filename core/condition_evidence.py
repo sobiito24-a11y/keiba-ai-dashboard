@@ -57,3 +57,47 @@ def attention(horse):
     if not hits:
         return "好走実績なし",f"同条件{n}戦・3着内0回"+suffix
     return "同条件実績あり",f"3着内{hits}/{n}回（{hits/n*100:.1f}%）"+suffix
+
+
+def exact_condition_positive(horse):
+    """Independent positive evidence for same venue, surface and distance.
+    Prefer verified dated career totals; otherwise show a known prior
+    positive start, never infer a zero or a complete career from recent runs.
+    """
+    from .career_condition_records import overlay
+    facts=_map(horse.get("explorer_facts"))
+    ctx=_map(horse.get("race_context"))
+    cutoff=day(ctx.get("race_date") or ctx.get("date"))
+    if not cutoff or not all(condition_key(_map(facts.get("current_condition")))):
+        return None,None
+    record=overlay([horse],{str(horse.get("no")):horse.get("career_condition_records")})[0].get("career_condition_records") or {}
+    counts=_map(record.get("counts")).get("record_venue_distance")
+    scope=record.get("scope")
+    if (scope in ("通算","中央通算") and isinstance(counts,list) and len(counts)==4
+            and all(type(x)==int and x>=0 for x in counts)):
+        hits=sum(counts[:3])
+        if hits:
+            return "同場同距離好走あり",f"{scope}・3着内{hits}/{sum(counts)}回"
+        # A verified zero is not positive evidence. A conflicting history
+        # must not silently override it.
+        return None,None
+    label,note=attention(horse)
+    if label in ("近走好走","過去に好走"):
+        return "同場同距離好走あり",note
+    return None,None
+
+
+def exact_condition_status(horse):
+    """Compact, independent exact-course label. Unknown is not a negative."""
+    label,note=exact_condition_positive(horse)
+    if label:
+        return "好走実績あり",note
+    from .career_condition_records import overlay
+    record=overlay([horse],{str(horse.get("no")):horse.get("career_condition_records")})[0].get("career_condition_records") or {}
+    counts=_map(record.get("counts")).get("record_venue_distance")
+    if (record.get("scope") in ("通算","中央通算") and isinstance(counts,list) and len(counts)==4
+            and all(type(x)==int and x>=0 for x in counts)):
+        if not sum(counts):
+            return "未経験","確認済み通算0戦"
+        return "好走実績なし",f"3着内0/{sum(counts)}回"
+    return "未確認","同会場・同距離・同芝ダートの通算未確認"
