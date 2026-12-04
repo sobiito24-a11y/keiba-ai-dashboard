@@ -13,7 +13,7 @@ from .nar_class_history_official import VENUES
 BASE="https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/RaceList"
 CODES={**VENUES,"65":("3","帯広")}
 VERIFIED_KASAMATSU={"01":"C11","02":"C10","03":"C9","04":"C8","05":"A3","06":"C7",
-                    "07":"C6","08":"C5","09":"C4","10":"A2","11":"3歳以上オープン","12":"C級選抜"}
+                    "07":"C6","08":"C5","09":"C4","10":"A2"}
 
 def compact(value):
     return re.sub(r"\s+","",unicodedata.normalize("NFKC",str(value or "")))
@@ -43,6 +43,10 @@ def label_from_title(venue,title):
     if not text:
         return None
     if display_parse_class(venue,text):
+        return text
+    # Full-width letters are normalized above. Official special class labels
+    # may end with a selection suffix; retain it rather than force an order.
+    if venue=="笠松" and re.fullmatch(r"[ABC]級サバイバル選抜",text):
         return text
     # Explicit suffix at the end of the official race title; start with the
     # longest possible valid suffix, preserving age and mixed tiers.
