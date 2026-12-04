@@ -670,6 +670,7 @@ def records(view, *, detail=False, career=False):
             item["current_trend"] = direction + ("／"+context if context else "")+"（未補正）"
         item["condition_attention"] = None
         item["condition_attention_note"] = None
+        item["exact_condition_status"] = None
         if career:
             from .career_condition_records import display_cells
             item.update(display_cells(horse))
