@@ -249,6 +249,8 @@ _OVERVIEW = frozenset(("user","frame","no","name","research_sabcd","ability",
     "odds","jra_body_weight","nar_body_weight","record_venue_distance","class_attention",
     "jockey","style","independent_ai_points","unified_trial_points"))
 _OVERVIEW_PHONE = _OVERVIEW - {"frame","odds","jra_body_weight","nar_body_weight","jockey","style"}
+_OVERVIEW_PHONE_WIDTHS = dict(user=24,no=26,name=78,research_sabcd=36,ability=44,
+                              record_venue_distance=112,class_attention=56)
 
 
 def lineup_widths():
@@ -501,7 +503,7 @@ def lineup_html(view):
         f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
     group_widths += ";--comparison-overview-width:"+str(sum(widths.get(k,88) for k in _OVERVIEW if any(s["key"]==k for s in shown_schema)))+"px"
-    group_widths += ";--comparison-overview-mobile-width:"+str(sum(mobile_widths.get(k,72) for k in _OVERVIEW_PHONE if any(s["key"]==k for s in shown_schema)))+"px"
+    group_widths += ";--comparison-overview-mobile-width:"+str(sum(_OVERVIEW_PHONE_WIDTHS.get(k,mobile_widths.get(k,72)) for k in _OVERVIEW_PHONE if any(s["key"]==k for s in shown_schema)))+"px"
     headers = []
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
@@ -583,7 +585,7 @@ def lineup_html(view):
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px'+group_widths+'"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
-            '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
+            '<p class="help">「要点」は主要項目に絞り、適性の通算と好走履歴を一つにまとめます。「全項目」で従来の全列、スマートフォンのオッズ・馬体重・騎手・位置情報も確認できます。自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +nar_help+sabcd_help+class_help+
             '<p class="help">プラス・注意材料は馬別詳細・レースピックアップで確認できます。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
