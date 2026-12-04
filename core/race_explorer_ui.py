@@ -309,7 +309,7 @@ def _lineup_cell(horse, cells, key):
             class_title = ' title="'+plain(source)+'"' if source else ''
             fields.append('<span class="run-class"'+class_title+'>クラス '+value(klass)+'</span>')
         relation = cells.get(key+"_relation")
-        if present(relation):
+        if present(relation) and present(klass):
             kind = {"上位":"higher","同級":"same","下位":"lower"}.get(relation,"unknown")
             fields.append('<span class="run-class-relation class-relation-'+kind+'" title="今回のクラスに対する過去走の位置">'+plain(relation)+'</span>')
         if fields:
