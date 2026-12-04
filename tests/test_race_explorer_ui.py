@@ -1092,7 +1092,14 @@ def test_render_component_automatically_shows_native_rows_until_ack(monkeypatch)
 
 def test_full_lineup_restored_without_overview_and_keeps_evidence():
     for mode in ("jra", "nar"):
-        _,_,info,view=field(mode,14)
+        rows,_,info,view=field(mode,14)
+        if mode == "nar":
+            # NAR uses its own saved ability field, not the JRA ver3 field.
+            # Keep one horse unscored to verify missing values stay missing.
+            for row in rows[:-1]:
+                row["nar_pure_ability_score"] = 85 - row["馬番"]
+            records=prediction_table_records(rows,rows,info,mode)
+            view=build_view(rows,records,rows,mode,info)
         before=deepcopy(view)
         doc=BeautifulSoup(document(view,info["race_id"]),"html.parser")
         lineup=doc.select_one("#lineup-workspace")
@@ -1101,7 +1108,9 @@ def test_full_lineup_restored_without_overview_and_keeps_evidence():
         assert len(lineup.select("tbody tr[data-horse]"))==14
         assert len(lineup.select(".stacked-condition-line"))==42
         assert lineup.select("td.col-condition_attention .raw-trend-label")
-        assert lineup.select("td.col-ability .lineup-pure-value")
+        assert len(lineup.select("td.col-ability .lineup-pure-value")) == (13 if mode == "nar" else 14)
+        if mode == "nar":
+            assert lineup.select_one('tr[data-horse="14"] td.col-ability .missing-cell').text == "未取得"
         headers=[h["data-column"] for h in lineup.select("thead th[data-column]")]
         assert headers[headers.index("name")+1]=="odds"
         assert headers[headers.index("research_sabcd")+1]=="ability"
