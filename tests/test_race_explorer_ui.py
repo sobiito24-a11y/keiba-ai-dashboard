@@ -242,7 +242,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
     assert headers[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
-    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+5] == ["research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
+    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+6] == ["research_sabcd","ability","condition_attention","exact_condition_status","record_venue_distance","class_attention"]
     assert "research_sabcd_weight_class" not in headers
     assert "research_sabcd_old" not in headers
     assert "research_sabcd_sort" not in headers
@@ -740,7 +740,7 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
     assert keys[keys.index("distance"):keys.index("distance")+2] == ["distance", "course"]
-    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+5] == ["research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
+    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+6] == ["research_sabcd","ability","condition_attention","exact_condition_status","record_venue_distance","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
     assert len(lineup.select(".stacked-condition-line")) == len(view)*3
@@ -1379,11 +1379,17 @@ def test_exact_condition_positive_independent_of_class(mode,scope):
     soup=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
     cell=soup.select_one(f'tr[data-row="{no}"] td.col-condition_attention')
     assert cell.select_one(".raw-trend-label").text==original["condition_attention"]
-    assert cell.select_one(".exact-condition-evidence strong").text=="同場同距離好走あり"
-    assert cell.select_one(".exact-condition-evidence small").text==scope+"・3着内3/5回"
+    condition=soup.select_one(f'tr[data-row="{no}"] td.col-exact_condition_status .exact-condition-evidence')
+    assert condition.strong.text=="好走実績あり"
+    assert condition["title"]==scope+"・3着内3/5回"
+    assert not cell.select_one(".exact-condition-evidence")
+    assert row["exact_condition_status"]=="好走実績あり"
     assert view==before
     zero={**record,"counts":{"record_venue_distance":[0,0,0,5]}}
     assert exact_condition_positive(overlay(view,{no:zero})[0])==(None,None)
+    assert records(overlay(view,{no:zero}),career=True)[no]["exact_condition_status"]=="好走実績なし"
+    empty={**record,"counts":{"record_venue_distance":[0,0,0,0]}}
+    assert records(overlay(view,{no:empty}),career=True)[no]["exact_condition_status"]=="未経験"
     # An invalid career record cannot replace actual prior-start evidence.
     invalid={**record,"cutoff":"1900-01-01"}
     assert exact_condition_positive(overlay(view,{no:invalid})[0])==exact_condition_positive(h)
