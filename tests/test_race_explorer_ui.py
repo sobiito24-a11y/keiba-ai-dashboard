@@ -1146,7 +1146,7 @@ def test_lineup_class_relations_use_current_race_and_preserve_scores():
 
 
 def test_display_class_order_and_conservative_missing():
-    from core.class_index_context import display_relation
+    from core.class_index_context import display_relation, parse_class
     def compare(venue,past,current):
         return display_relation(parse_class(venue,past),parse_class(venue,current))
     assert compare("笠松","C20","C11")=="下位"
