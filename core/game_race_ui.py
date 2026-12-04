@@ -436,12 +436,12 @@ def recovery_rows(view):
 
 def lineup_mount(session, race_key, refresh=False):
     """Remount once per deliberate refresh, not on component acknowledgement reruns."""
-    key="lineup_mount_v53_"+race_key
+    key="lineup_mount_v54_"+race_key
     generation=session.get(key,0)
     if refresh:
         generation+=1
     session[key]=generation
-    return f"game_lineup_v53_{race_key}_{generation}"
+    return f"game_lineup_v54_{race_key}_{generation}"
 
 
 def lineup_acknowledged(value, token):
