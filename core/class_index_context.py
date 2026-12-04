@@ -290,7 +290,7 @@ def class_index_html(horse):
 
 
 # Display-only comparison; keep the original research comparator and models frozen.
-DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v2"
+DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v3"
 
 def _display_venue(value):
     return _text(value).removesuffix("競馬場")
@@ -314,6 +314,13 @@ def display_parse_class(venue,label):
     """Additional explicitly published age-restricted tiers, display only."""
     raw=_text(label)
     venue=_display_venue(venue)
+    # Kasamatsu C1-1/C1-2 are subdivisions of group one, not C11/C12.
+    if venue=="笠松":
+        special=re.fullmatch(r"([ABC])1[-ー－]([12])(?:組|特別)?",raw)
+        if special:
+            p=_record(venue,raw,"nar_general",(special[1],),((special[1],((1,""),)),),"一般")
+            p["subdivision"]=special[2]
+            return p
     # Hyogo has a separate A/B/C1/C2 system for three-year-olds.
     # Kanazawa has three-year-old A/B, each with independently numbered groups.
     if venue in ("園田","姫路","金沢"):
@@ -334,13 +341,23 @@ def display_current_class(horse):
         return None
     venue=_display_venue(condition.get("venue") or ctx.get("racecourse") or ctx.get("venue"))
     if venue in NAR_CLASSES:
+        official=horse.get("official_current_class_display")
+        if isinstance(official,Mapping) and official.get("venue")==venue and _day(official.get("date"))==_day(ctx.get("race_date") or ctx.get("date")):
+            if parsed:=display_parse_class(venue,official.get("label")):
+                return parsed
         from .nar_past_class_display import official_class
         saved,_=official_class(dict(race_id=ctx.get("race_id"),date=ctx.get("race_date") or ctx.get("date"),venue=venue))
         if saved and (parsed:=display_parse_class(venue,saved)):
             return parsed
     # Do not promote the model's broad inferred profile class to an exact group.
     labels=(ctx.get("raw_class_text"),ctx.get("race_data2"),ctx.get("race_grade"),ctx.get("race_name"))
-    return _choose_context([p for label in labels if (p:=display_parse_class(venue,label))])
+    parsed=[p for label in labels if (p:=display_parse_class(venue,label))]
+    if venue in NAR_CLASSES:
+        from .nar_current_class_official import label_from_title
+        title=label_from_title(venue,ctx.get("race_name"))
+        if title and (p:=display_parse_class(venue,title)):
+            parsed.append(p)
+    return _choose_context(parsed)
 
 def display_past_class(run):
     if not isinstance(run,Mapping):
@@ -353,10 +370,14 @@ def display_past_class(run):
         official,_=official_class(run)
         if official:
             return display_parse_class(venue,official)
-        # Only complete explicitly saved race labels; never a substring of a
-        # mixed title or a legacy inferred class_raw.
-        return _choose_context([p for label in (run.get("race_name"),run.get("display_class_label"))
-                                if (p:=display_parse_class(venue,label))])
+        from .nar_current_class_official import label_from_title
+        title=label_from_title(venue,run.get("race_name"))
+        candidates=[p for label in (title,run.get("display_class_label"))
+                    if (p:=display_parse_class(venue,label))]
+        if candidates:
+            return _choose_context(candidates)
+        # Saved explicit class labels only. Do not use inferred class scores.
+        return display_parse_class(venue,run.get("class_raw"))
     if venue in JRA_VENUES:
         return _choose_context([p for label in (run.get("race_name"),run.get("class_raw"),run.get("class_grade_raw"))
                                 if (p:=display_parse_class(venue,label))])
@@ -414,6 +435,8 @@ def display_relation(past,current,*,past_date=None,current_date=None):
             return "上位" if ga[0][0]<gb[0][0] else "下位" if ga[0][0]>gb[0][0] else "同級"
         return None
     relation=compare_admin(a,b)
+    if relation=="同一組" and (a.get("subdivision") or b.get("subdivision")) and a.get("subdivision")!=b.get("subdivision"):
+        return None
     if relation=="同級・組比較不能":
         # Tokai A/B/C alone cannot establish equality of the actual groups.
         if a["venue"] in ("笠松","名古屋"):
@@ -503,5 +526,5 @@ def class_display_evidence(horse):
             note.append("近5走内同級なし")
     from .annual_class_rules import evidence_for
     annual=evidence_for(current["venue"],cutoff) if current else None
-    return dict(version=DISPLAY_COMPARISON_VERSION,annual_rule=annual,current=current,rows=rows,signals=hits,
+    return dict(version=DISPLAY_COMPARISON_VERSION,annual_rule=annual,current=current,current_source=horse.get("official_current_class_display"),rows=rows,signals=hits,
                 movement=move,label=label,note="・".join(note) or "近5走・確認済み履歴のみ")
