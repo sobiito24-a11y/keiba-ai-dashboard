@@ -407,6 +407,11 @@ def race_header(result, view=None):
         from .nar_race_day_check import annotate as annotate_nar_day, render as render_nar_day
         annotate_nar_day(view, info)
         nar_check = render_nar_day(view)
+    if view:
+        from .class_index_context import display_current_class
+        labels={p["raw"] if p else None for h in view for p in (display_current_class(h),)}
+        label=next(iter(labels)) if len(labels)==1 else None
+        values.append(("今回クラス",label or "未確認"))
     return '<section class="game-race-header"><span class="game-eyebrow">KEIBA AI / RACE BRIEFING</span><h2>'+escape(name)+'</h2>'+assessment+grade_note+today_check+rank_check+nar_check+'<div class="game-race-meta">'+''.join('<span><small>'+escape(k)+'</small> '+escape(text(v) or '—')+'</span>' for k,v in values)+'</div></section>'
 
 
@@ -431,12 +436,12 @@ def recovery_rows(view):
 
 def lineup_mount(session, race_key, refresh=False):
     """Remount once per deliberate refresh, not on component acknowledgement reruns."""
-    key="lineup_mount_v50_"+race_key
+    key="lineup_mount_v51_"+race_key
     generation=session.get(key,0)
     if refresh:
         generation+=1
     session[key]=generation
-    return f"game_lineup_v50_{race_key}_{generation}"
+    return f"game_lineup_v51_{race_key}_{generation}"
 
 
 def lineup_acknowledged(value, token):
