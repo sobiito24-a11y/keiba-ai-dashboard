@@ -1088,3 +1088,21 @@ def test_render_component_automatically_shows_native_rows_until_ack(monkeypatch)
     assert len(tables)==1 and calls[-1]["key"]==token
     ui.render_component(view,info["race_id"],refresh=True)
     assert len(tables)==2 and len(tables[-1])==14 and calls[-1]["key"]!=token
+
+
+def test_full_lineup_restored_without_overview_and_keeps_evidence():
+    for mode in ("jra", "nar"):
+        _,_,info,view=field(mode,14)
+        before=deepcopy(view)
+        doc=BeautifulSoup(document(view,info["race_id"]),"html.parser")
+        lineup=doc.select_one("#lineup-workspace")
+        assert lineup.select_one("#lineup-view-all").has_attr("checked")
+        assert not lineup.select_one("#lineup-view-overview")
+        assert len(lineup.select("tbody tr[data-horse]"))==14
+        assert len(lineup.select(".stacked-condition-line"))==42
+        assert lineup.select("td.col-condition_attention .raw-trend-label")
+        assert lineup.select("td.col-ability .lineup-pure-value")
+        headers=[h["data-column"] for h in lineup.select("thead th[data-column]")]
+        assert headers[headers.index("name")+1]=="odds"
+        assert headers[headers.index("research_sabcd")+1]=="ability"
+        assert view==before
