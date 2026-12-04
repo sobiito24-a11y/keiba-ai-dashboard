@@ -1739,7 +1739,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.04-53"
+    release = "2026.12.04-54"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
@@ -1805,11 +1805,12 @@ def render_game_prediction(result, *, show_header=False):
         horse['past'] = rich_recent_races_detail_text(source) + '\n\n' + recent3_detail_text(source)
     if result_race_mode(result)=="nar":
         from core.nar_current_class_official import overlay as overlay_current_class, fetch as fetch_current_class, verified as verified_current_class
-        class_key="nar_current_class_v2_"+rid
+        class_key="nar_current_class_v3_"+rid
         current=st.session_state.get(class_key) or verified_current_class(rid,result.race_info or {})
         if not current and class_key not in st.session_state:
             current=fetch_current_class(rid,result.race_info or {},headers=REQUEST_HEADERS,timeout=FETCH_TIMEOUT_SECONDS)
-        st.session_state[class_key]=current
+        if current:
+            st.session_state[class_key]=current
         view=overlay_current_class(view,rid,result.race_info or {},current)
     if show_header:
         # Use the same pre-race all-horse projection as the table: no

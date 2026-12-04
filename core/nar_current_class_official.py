@@ -18,6 +18,10 @@ VERIFIED_KASAMATSU={"01":"C11","02":"C10","03":"C9","04":"C8","05":"A3","06":"C7
 # Official 2026-12-04 menu titles, with original mixed group membership.
 VERIFIED_DAY = {
     "2026471204": VERIFIED_KASAMATSU,
+    # Official NAR race menus dated 2026-12-03; preserve exact class text.
+    "2026441203": {"01":"3歳一 二","02":"3歳一 二","03":"2歳新馬","04":"2歳新馬","05":"2歳二 三","06":"2歳二 三","07":"C2六 七 八","08":"C2六 七 八","09":"C2六 七 八","10":"C1選抜牝馬","12":"B3二選抜特別"},
+    "2026471203": {"01":"2歳3組","02":"C3","03":"2歳2","04":"B8","05":"B9C2","06":"C1-2","07":"B7組","08":"B6組","09":"B5組","10":"B4組","11":"2歳1","12":"C1-1"},
+    "2026501203": {"01":"C3二3歳以上","02":"C3一3歳以上","03":"C2二3歳以上","04":"C2一3歳以上","06":"C3 3歳以上","07":"2歳二","08":"C1 3歳以上","09":"2歳一","10":"C2 3歳以上","11":"B1 3歳以上","12":"C1 3歳以上特別"},
     "2026441204": {"01":"C2二","02":"C2三 四 五","03":"2歳新馬","04":"2歳新馬",
         "05":"C2三 四 五","06":"C2三 四 五","07":"2歳一選抜","08":"C1二 三 四",
         "09":"C1二 三 四","10":"C1二 三 四選抜特別","11":"B3四選抜特別","12":"B3三選抜特別"},
@@ -36,7 +40,7 @@ def identity(rid,info):
     baba,venue=CODES[rid[4:6]]
     try:
         day=date.fromisoformat(rid[:4]+"-"+rid[6:8]+"-"+rid[8:10])
-        stated=date.fromisoformat(str(info.get("race_date") or info.get("date"))[:10].replace("/","-"))
+        stated=date.fromisoformat(str(info.get("race_date") or info.get("date") or info.get("開催日"))[:10].replace("/","-"))
     except (ValueError,TypeError):
         return None
     if stated!=day or compact(info.get("racecourse") or info.get("venue") or info.get("競馬場")).removesuffix("競馬場").removesuffix("ば")!=venue:

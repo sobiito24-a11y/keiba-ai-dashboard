@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-53" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-54" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1293,3 +1293,31 @@ def test_oi_joined_groups_and_explanations():
     assert relation_description(None,current)=="過去クラス未確認"
     assert display_parse_class("大井","C2七三") is None
     assert display_past_class(dict(venue="大井",race_name="C2",class_raw="C2七八九"))["groups"]==display_parse_class("大井","C2七八九")["groups"]
+
+
+def test_jra_saved_condition_sentence_and_national_classes():
+    from core.class_index_context import display_current_class,display_parse_class,display_past_class,display_relation
+    def current(venue,name,data,klass):
+        return display_current_class(dict(race_context=dict(racecourse=venue,race_name=name,race_data2=data,class_label=klass)))
+    white=current("京都","白菊賞","5回 京都 8日目 サラ系２歳 １勝クラス (混) 牝(特指) 馬齢 8頭 本賞金:1140万円","C級")
+    assert white["classes"]==("1勝",)
+    jc=current("東京","ジャパンC","5回 東京 8日目 サラ系３歳以上 オープン (国際)(指) 定量 18頭 本賞金:50000万円","G1")
+    assert jc["grade"]=="G1"
+    c=current("東京","オリエンタル賞","5回 東京 8日目 サラ系３歳以上 ２勝クラス (混)[指] ハンデ 13頭","C級")
+    assert display_relation(display_parse_class("中山","3歳1勝クラス"),c)=="下位"
+    assert display_relation(display_parse_class("京都","4歳以上1000万円以下"),c)=="同級"
+    assert display_relation(display_parse_class("阪神","G3"),c)=="上位"
+    assert display_relation(display_parse_class("東京","2歳新馬"),display_parse_class("中山","2歳未勝利"))=="同級"
+    assert display_relation(display_parse_class("東京","3歳以上障害未勝利"),c) is None
+    assert display_past_class(dict(venue="京都",race_name="2歳未勝利",class_raw="未勝利"))["classes"]==("未勝利",)
+
+def test_dec3_archive_current_class_reference():
+    from core.nar_current_class_official import verified,overlay
+    from core.class_index_context import display_current_class
+    for rid,venue,saved,want in [("202647120302","笠松","浜口和重記念(C)","C3"),("202644120308","大井","プース・カフェ賞(C2七)","C2六 七 八"),("202650120301","園田","C3二","C3二3歳以上")]:
+        info=dict(race_date="2026-12-03",racecourse=venue,race_name=saved)
+        view=[dict(race_context=info)]
+        before=deepcopy(view)
+        shown=overlay(view,rid,info,verified(rid,info))
+        assert display_current_class(shown[0])["raw"]==want
+        assert view==before
