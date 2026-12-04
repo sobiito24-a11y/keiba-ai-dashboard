@@ -96,12 +96,14 @@ def parse_history(html, expected_name, cutoff):
             # Expand colspan to preserve the physical column offsets (the
             # official weather/going header covers multiple data cells).
             vals = []
+            literal = []
             for cell in cells:
                 try:
                     span = max(1, min(20, int(cell.get("colspan", 1))))
                 except (ValueError, TypeError):
                     span = 1
                 vals.extend([_compact(cell.get_text(" ", strip=True))] * span)
+                literal.extend([_norm(cell.get_text(" ", strip=True))] * span)
             required = ("年月日", "競馬場", "R", "競走名", "格組", "距離", "着順")
             if all(k in vals for k in required):
                 indices = {k: vals.index(k) for k in required}
@@ -121,7 +123,7 @@ def parse_history(html, expected_name, cutoff):
                 continue
             if not 1 <= int(v("R")) <= 12 or int(v("着順")) < 1 or int(distance[1]) < 600:
                 continue
-            klass = v("格組")
+            klass = literal[indices["格組"]]
             if not klass or klass in ("-", "―", "未取得", "不明"):
                 # Central starts have a blank 格組; the explicit race title is evidence.
                 if v("競馬場").startswith("J") and re.search(r"新馬|未勝利|[123]勝クラス|オープン|OP|G[123]", v("競走名")):
@@ -131,7 +133,7 @@ def parse_history(html, expected_name, cutoff):
             from .past_finish_margin import finish_margin
             result.append(dict(date=when.isoformat(), venue=v("競馬場").removeprefix("J"),
                 finish_margin=finish_margin(v("差"),v("着順"),unsigned=True) if "差" in indices else None,
-                distance=int(distance[1]), finish=int(v("着順")), race_name=v("競走名"),
+                distance=int(distance[1]), finish=int(v("着順")), race_name=literal[indices["競走名"]],
                 race_id=official_race_id(when, v("競馬場"), v("R")),
                 finish_time=observed_time(v("タイム")) if "タイム" in indices else None,
                 surface=v("距離")[0] if v("距離")[0] in "芝ダ障" else ("ダ" if official_race_id(when, v("競馬場"), v("R")) and v("競馬場") != "盛岡" else None),

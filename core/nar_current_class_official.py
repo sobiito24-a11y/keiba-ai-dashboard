@@ -15,6 +15,17 @@ CODES={**VENUES,"65":("3","帯広")}
 VERIFIED_KASAMATSU={"01":"C11","02":"C10","03":"C9","04":"C8","05":"A3","06":"C7",
                     "07":"C6","08":"C5","09":"C4","10":"A2"}
 
+# Official 2026-12-04 menu titles, with original mixed group membership.
+VERIFIED_DAY = {
+    "2026471204": VERIFIED_KASAMATSU,
+    "2026441204": {"01":"C2二","02":"C2三 四 五","03":"2歳新馬","04":"2歳新馬",
+        "05":"C2三 四 五","06":"C2三 四 五","07":"2歳一選抜","08":"C1二 三 四",
+        "09":"C1二 三 四","10":"C1二 三 四選抜特別","11":"B3四選抜特別","12":"B3三選抜特別"},
+    "2026501204": {"01":"C3二3歳以上","02":"2歳初出走","03":"2歳未勝利","04":"C3一3歳以上",
+        "05":"C3 3歳以上","06":"C2 3歳以上","07":"C2二3歳以上","08":"C2一3歳以上",
+        "09":"C1 3歳以上特別","10":"C1 3歳以上特別","11":"A2B1 3歳以上","12":"B2 3歳以上特別"},
+}
+
 def compact(value):
     return re.sub(r"\s+","",unicodedata.normalize("NFKC",str(value or "")))
 
@@ -28,7 +39,7 @@ def identity(rid,info):
         stated=date.fromisoformat(str(info.get("race_date") or info.get("date"))[:10].replace("/","-"))
     except (ValueError,TypeError):
         return None
-    if stated!=day or compact(info.get("racecourse") or info.get("venue") or info.get("競馬場")).removesuffix("競馬場")!=venue:
+    if stated!=day or compact(info.get("racecourse") or info.get("venue") or info.get("競馬場")).removesuffix("競馬場").removesuffix("ば")!=venue:
         return None
     no=int(rid[-2:])
     return (baba,venue,day,no) if 1<=no<=12 else None
@@ -66,8 +77,8 @@ def evidence(rid,loc,label):
 
 def verified(rid,info):
     loc=identity(rid,info)
-    if loc and str(rid).startswith("2026471204"):
-        label=VERIFIED_KASAMATSU.get(str(rid)[-2:])
+    if loc:
+        label=VERIFIED_DAY.get(str(rid)[:10],{}).get(str(rid)[-2:])
         if label:
             return evidence(rid,loc,label)
     return None

@@ -290,10 +290,10 @@ def class_index_html(horse):
 
 
 # Display-only comparison; keep the original research comparator and models frozen.
-DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v3"
+DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v4"
 
 def _display_venue(value):
-    return _text(value).removesuffix("競馬場")
+    return _text(value).removesuffix("競馬場").removesuffix("ば")
 
 def _choose_context(parsed):
     """Accept identical explicit facts or a compatible less-specific label."""
@@ -314,6 +314,21 @@ def display_parse_class(venue,label):
     """Additional explicitly published age-restricted tiers, display only."""
     raw=_text(label)
     venue=_display_venue(venue)
+    # Official NAR titles often append the general age floor to the class.
+    # Keep 2/3-year-old restricted races separate; general 3+ is not a tier.
+    if venue in NAR_CLASSES:
+        normalized=re.sub(r"\s*(?:3歳以上|3歳上)(?=\s*(?:特別)?$)","",raw).strip()
+        normalized=re.sub(r"^3歳(?:以上|上)\s*","",normalized)
+        normalized=normalized.replace("選抜特別","選抜")
+        if normalized != raw and normalized:
+            if parsed:=display_parse_class(venue,normalized):
+                return dict(parsed,raw=raw)
+        if raw=="2歳初出走":
+            return dict(parse_class(venue,"2歳新馬"),raw=raw)
+        # Retain selection conditions on restricted age group titles.
+        m=re.fullmatch(r"([23]歳.+?)(?:選抜(?:特別)?|選定馬)",raw)
+        if m and (p:=parse_class(venue,m[1])):
+            return dict(p,raw=raw,flags=tuple(p["flags"])+("選抜",))
     # Kasamatsu C1-1/C1-2 are subdivisions of group one, not C11/C12.
     if venue=="笠松":
         special=re.fullmatch(r"([ABC])1[-ー－]([12])(?:組|特別)?",raw)
@@ -434,6 +449,22 @@ def display_relation(past,current,*,past_date=None,current_date=None):
         if len(ga)==len(gb)==1 and not ga[0][1] and not gb[0][1]:
             return "上位" if ga[0][0]<gb[0][0] else "下位" if ga[0][0]>gb[0][0] else "同級"
         return None
+    # Mixed groups/tiers can be ordered only when their complete ranges
+    # are disjoint. Never claim an exact group from a bare tier.
+    if a["kind"]==b["kind"]=="nar_general" and (len(a["classes"])>1 or len(b["classes"])>1 or any(len(g)>1 for p in (a,b) for _,g in p["groups"])):
+        order=NAR_CLASSES[a["venue"]]
+        def bounds(p):
+            values=[]
+            for tier,groups in p["groups"]:
+                if tier not in order or any(suffix for _,suffix in groups):
+                    return None
+                i=order.index(tier)
+                values.extend((i,n) for n,_ in groups) if groups else values.extend(((i,0),(i,100)))
+            return (min(values),max(values)) if values else None
+        x,y=bounds(a),bounds(b)
+        if not x or not y:
+            return None
+        return "上位" if x[1]<y[0] else "下位" if x[0]>y[1] else None
     relation=compare_admin(a,b)
     if relation=="同一組" and (a.get("subdivision") or b.get("subdivision")) and a.get("subdivision")!=b.get("subdivision"):
         return None
