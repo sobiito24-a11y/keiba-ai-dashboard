@@ -293,7 +293,7 @@ def class_index_html(horse):
 DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v4"
 
 def _display_venue(value):
-    return _text(value).removesuffix("競馬場")
+    return _text(value).removesuffix("競馬場").removesuffix("ば")
 
 def _choose_context(parsed):
     """Accept identical explicit facts or a compatible less-specific label."""
@@ -325,6 +325,10 @@ def display_parse_class(venue,label):
                 return dict(parsed,raw=raw)
         if raw=="2歳初出走":
             return dict(parse_class(venue,"2歳新馬"),raw=raw)
+        # Retain selection conditions on restricted age group titles.
+        m=re.fullmatch(r"([23]歳.+?)(?:選抜(?:特別)?|選定馬)",raw)
+        if m and (p:=parse_class(venue,m[1])):
+            return dict(p,raw=raw,flags=tuple(p["flags"])+("選抜",))
     # Kasamatsu C1-1/C1-2 are subdivisions of group one, not C11/C12.
     if venue=="笠松":
         special=re.fullmatch(r"([ABC])1[-ー－]([12])(?:組|特別)?",raw)
