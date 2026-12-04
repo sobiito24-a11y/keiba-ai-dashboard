@@ -222,7 +222,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.04-55"
+COMPARISON_UI_RELEASE = "2026.12.04-56"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -279,7 +279,11 @@ def _lineup_cell(horse, cells, key):
         note=cells.get("condition_attention_note") or "未確認"
         return ('<span class="raw-trend" title="近5走の今回クラスとの比較。今回上位／下位は番組上の比較で正式な昇降級ではありません。ランク補正なし。">'
                 '<span class="raw-trend-label">'+plain(label)+'</span>'
-                '<small class="raw-trend-note">'+plain(note)+'</small></span>')
+                '<small class="raw-trend-note">'+plain(note)+'</small></span>'
+                + ('<span class="exact-condition-evidence" title="同会場・同距離・同芝ダートの確認済み好走。クラス実績と別の参考情報。加点なし。">'
+                   '<strong>'+plain(cells["exact_condition_label"])+'</strong>'
+                   '<small>'+plain(cells.get("exact_condition_note") or "")+'</small></span>'
+                   if cells.get("exact_condition_label") else ''))
     if key == "current_trend":
         if not item:
             return '<span class="missing-cell">比較材料不足</span>'
