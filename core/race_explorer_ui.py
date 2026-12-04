@@ -439,7 +439,7 @@ def _stacked_condition_html(horse, cells):
                +'<div class="overview-condition-count"><small>'+plain(labels[2])+'</small>'
                +_lineup_cell(horse,cells,"record_venue_distance")+'</div>'
                + ('<small>中央通算</small>' if cells.get("condition_record_scope")=="中央通算" else '')
-               +'</div>')
+               +_earlier_condition_html(horse)+'</div>')
     return summary+'<div class="stacked-condition-record">'+''.join(
         '<div class="stacked-condition-line"><span class="stacked-condition-label" title="'+plain(label)+'">'+plain(label)+'</span>'
         +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+ ('<small class="career-scope">中央通算</small>' if cells.get("condition_record_scope")=="中央通算" else '') +_earlier_condition_html(horse)+'</div>'
@@ -491,11 +491,6 @@ def lineup_html(view):
     shown_schema = [dict(spec, label="適性実績（通算）") if spec["key"] == "record_venue_distance" else spec
                     for spec in schema if not spec.get("table_hidden")
                     and spec["key"] not in ("record_venue", "record_distance")]
-    # Keep the grade adjacent to the sticky identity in every visual tab.
-    grade=next((spec for spec in shown_schema if spec["key"]=="research_sabcd"),None)
-    if grade:
-        shown_schema.remove(grade)
-        shown_schema.insert(next(i for i,spec in enumerate(shown_schema) if spec["key"]=="name")+1,grade)
     widths, mobile_widths = lineup_widths()
     def cell_width(key):
         return f"--cell-width:{widths.get(key, 88)}px;--cell-phone-width:{mobile_widths.get(key, 72)}px"
