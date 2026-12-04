@@ -1143,3 +1143,39 @@ def test_lineup_class_relations_use_current_race_and_preserve_scores():
     assert [row.select_one("td.col-"+key+" .run-class-relation").text for key in ("run_old","run_middle","run_latest")]==["下位","上位","同級"]
     assert row.select_one("td.col-condition_attention .raw-trend-label").text=="同級好走あり"
     assert view==before
+
+
+def test_display_class_order_and_conservative_missing():
+    from core.class_index_context import display_relation
+    def compare(venue,past,current):
+        return display_relation(parse_class(venue,past),parse_class(venue,current))
+    assert compare("笠松","C20","C11")=="下位"
+    assert compare("笠松","C10","C11")=="上位"
+    assert compare("笠松","C11","C11")=="同級"
+    assert compare("笠松","C","C")==None
+    assert compare("大井","C2九組","C2一組")=="下位"
+    assert compare("大井","C2一 二","C2一")==None
+    assert compare("大井","3歳三","C2三")==None
+    assert compare("大井","3歳三","3歳一")=="下位"
+    assert compare("大井","C2","C2")=="同級"
+    assert display_relation(parse_class("東京","3歳以上2勝クラス"),parse_class("阪神","3歳以上1勝クラス"))=="上位"
+    assert display_relation(parse_class("名古屋","C11"),parse_class("笠松","C11")) is None
+
+def test_class_display_evidence_keeps_both_signals_and_date_cutoff():
+    from core.class_index_context import class_display_evidence
+    def run(d,klass,finish):
+        return dict(date=d,venue="笠松",race_name=klass,finish=finish)
+    h=dict(mode="nar",race_context=dict(race_date="2026-12-04",venue="笠松",race_name="C11"),
+           explorer_facts=dict(current_condition=dict(venue="笠松"),runs=[
+             run("2026-11-19","C11",3),run("2026-11-06","C10",6),
+             run("2026-10-07","C15",3)],
+             saved_class_history=[run("2026-11-02","C11",5),run("2026-12-04","C11",1)]))
+    before=deepcopy(h)
+    evidence=class_display_evidence(h)
+    assert evidence["label"]=="同級好走あり"
+    assert evidence["movement"]=="同級継続"
+    assert [s["label"] for s in evidence["signals"]]==["同級好走あり","同級凡走あり","上位善戦あり","下位好走あり"]
+    assert len(evidence["rows"])==4
+    assert h==before
+    h["race_context"]["race_name"]="スポンサー賞"
+    assert class_display_evidence(h)["label"]=="未確認"
