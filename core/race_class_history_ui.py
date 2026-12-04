@@ -57,7 +57,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             st.warning("保存新聞HTMLから補完できません：" + "・".join(audit))
     if valid and mode=="nar":
         from .nar_current_class_official import overlay, fetch, verified
-        class_key="nar_current_class_v1_"+rid
+        class_key="nar_current_class_v2_"+rid
         current=st.session_state.get(class_key) or verified(rid,result.race_info or {})
         if update_requested and not current:
             current=fetch(rid,result.race_info or {},headers=headers,timeout=timeout)
@@ -119,7 +119,13 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         from .past_finish_margin import finish_margin
         past_rows = [r for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("finish")]
         missing_margins = any(finish_margin(r.get("finish_margin"),r.get("finish")) is None for r in past_rows)
-        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names) or timed < time_total or missing_margins):
+        from .class_index_context import display_current_class, display_run_relation, _day
+        cutoff=_day(date)
+        # A visible broad class label is not sufficient coverage of its group.
+        unresolved=any(display_run_relation(r,display_current_class(h),cutoff)=="比較不能"
+                       for h in shown for r in (h.get("explorer_facts") or {}).get("runs",[])
+                       if r.get("venue")== (h.get("explorer_facts") or {}).get("current_condition",{}).get("venue"))
+        if mode == "nar" and (not fresh or known < total or len(fresh) < len(names) or timed < time_total or missing_margins or unresolved):
             from .nar_class_history_official import fetch_histories
             from .game_ui_frames import merge_class_history
             official, audit = fetch_histories(rid, names, date, headers=headers, timeout=timeout)
