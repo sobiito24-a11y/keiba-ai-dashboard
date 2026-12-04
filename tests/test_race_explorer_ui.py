@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-49" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-50" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1179,3 +1179,38 @@ def test_class_display_evidence_keeps_both_signals_and_date_cutoff():
     assert h==before
     h["race_context"]["race_name"]="スポンサー賞"
     assert class_display_evidence(h)["label"]=="未確認"
+
+
+def test_annual_rules_reference_2026_and_shared_region():
+    from datetime import date
+    from core.annual_class_rules import VENUE_RULE, general_class, rule_for
+    from core.class_index_context import display_relation, display_parse_class
+    d=date(2026,12,4)
+    assert len(VENUE_RULE)==25
+    assert all(rule_for(v,d)["source"].startswith("https://") for v in VENUE_RULE)
+    assert general_class("笠松",d,2500000,unit="番組賞金")=="B"
+    assert general_class("名古屋",d,2499999,unit="番組賞金")=="C"
+    assert general_class("名古屋",d,4500000,unit="番組賞金")=="A"
+    assert general_class("名古屋",d,4500000,unit="総賞金") is None
+    assert general_class("名古屋",date(2025,12,4),4500000,unit="番組賞金") is None
+    assert general_class("帯広",d,2000000,unit="通算収得賞金",age=4)=="C2"
+    assert general_class("帯広",d,2000000,unit="通算収得賞金",age=5)=="B4"
+    assert general_class("高知",d,1900000,unit="番組賞金",cycle=9)=="C3下"
+    assert general_class("高知",d,1900000,unit="番組賞金",cycle=10)=="C3上"
+    assert general_class("高知",d,1900000,unit="番組賞金") is None
+    assert general_class("大井",d,600,unit="格付ポイント",age=4)=="C1"
+    assert general_class("園田",d,130,unit="格付ポイント")=="C2"
+    assert general_class("園田",date(2027,1,1),130,unit="格付ポイント") is None
+    def comp(v1,l1,v2,l2,when=d):
+        return display_relation(display_parse_class(v1,l1),display_parse_class(v2,l2),past_date=when,current_date=d)
+    assert comp("大井","B3","川崎","C1")=="上位"
+    assert comp("大井","C1一","川崎","C1二") is None
+    assert comp("笠松","C11","名古屋","C20") is None
+    assert comp("笠松","B2","名古屋","C11")=="上位"
+    assert comp("盛岡","B2","水沢","C1")=="上位"
+    assert comp("園田","C1","姫路","C2")=="上位"
+    assert comp("高知","C1","園田","C2") is None
+    assert comp("大井","B3","川崎","C1",date(2025,12,4)) is None
+    assert comp("園田","3歳A","園田","3歳C1")=="上位"
+    assert comp("金沢","3歳A2組","金沢","3歳B1組")=="上位"
+    assert comp("園田","3歳C1","園田","C1") is None
