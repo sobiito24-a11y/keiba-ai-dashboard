@@ -224,7 +224,7 @@ def comparison_widths():
 # in every view. Switching tabs changes only presentation, not records.
 COMPARISON_UI_RELEASE = "2026.12.04-56"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
-                          "jra_body_weight", "nar_body_weight", "ability", "condition_attention",
+                          "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
     "fit": frozenset(("jockey", "jockey_change", "distance", "course",
@@ -247,7 +247,8 @@ def _view_groups(key):
 def lineup_widths():
     """Compact normal-table widths; the post-race mirror keeps its own sizing."""
     widths, phone = comparison_widths()
-    widths["condition_attention"], phone["condition_attention"] = 140, 112
+    widths["condition_attention"], phone["condition_attention"] = 86, 70
+    widths["exact_condition_status"], phone["exact_condition_status"] = 86, 70
     widths.update(user=30, frame=24, no=34, name=144, odds=94, popularity=48,
                   jra_body_weight=96, nar_body_weight=96, ability=74, jockey=142,
                   style=94, training=42, distance=70, course=70,
@@ -275,15 +276,16 @@ def _lineup_cell(horse, cells, key):
     if key == "ability":
         return '<span class="lineup-pure-value">'+value(item)+'</span><small>'+value(cells.get("ability_rank"))+'位</small>' if item is not None else '<span class="missing-cell">未取得</span>'
     if key == "condition_attention":
-        label=item or "評価材料不足"
+        label=item or "未確認"
         note=cells.get("condition_attention_note") or "未確認"
-        return ('<span class="raw-trend" title="近5走の今回クラスとの比較。今回上位／下位は番組上の比較で正式な昇降級ではありません。ランク補正なし。">'
-                '<span class="raw-trend-label">'+plain(label)+'</span>'
-                '<small class="raw-trend-note">'+plain(note)+'</small></span>'
-                + ('<span class="exact-condition-evidence" title="同会場・同距離・同芝ダートの確認済み好走。クラス実績と別の参考情報。加点なし。">'
-                   '<strong>'+plain(cells["exact_condition_label"])+'</strong>'
-                   '<small>'+plain(cells.get("exact_condition_note") or "")+'</small></span>'
-                   if cells.get("exact_condition_label") else ''))
+        return ('<span class="raw-trend" title="'+plain(note)+'">'
+                '<span class="raw-trend-label">'+plain(label)+'</span></span>')
+    if key == "exact_condition_status":
+        label=item or "未確認"
+        note=cells.get("exact_condition_status_note") or "未確認"
+        positive=label=="好走実績あり"
+        return ('<span class="exact-condition-evidence'+(' exact-condition-positive' if positive else '')+'" title="'+plain(note)+'">'
+                '<strong>'+plain(label)+'</strong></span>')
     if key == "current_trend":
         if not item:
             return '<span class="missing-cell">比較材料不足</span>'
