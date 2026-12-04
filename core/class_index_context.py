@@ -290,7 +290,7 @@ def class_index_html(horse):
 
 
 # Display-only comparison; keep the original research comparator and models frozen.
-DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v6"
+DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v7"
 
 def _display_venue(value):
     return _text(value).removesuffix("競馬場").removesuffix("ば")
@@ -356,14 +356,25 @@ def _jra_display_class(venue, label):
         simple=simple.removesuffix("牝").strip()
     # 旧表記の「万円以下」は賞金条件なので flags=範囲 を付けない。
     simple=re.sub(r"(500|1000|1600)万円以下$",lambda m:{"500":"1勝クラス","1000":"2勝クラス","1600":"3勝クラス"}[m[1]],simple)
-    return parse_class(venue,simple)
+    direct=parse_class(venue,simple)
+    if direct:
+        return direct
+    # Saved netkeiba histories append a whitespace-delimited class token
+    # to the race name: e.g. 若潮ステークス 3勝, NHKマイルC G1.
+    # Never infer a tier from the name of a race without an explicit token.
+    suffix=re.search(r"\s+((?:[234]歳(?:以上|上)?\s*)?(?:[123]勝(?:クラス)?|(?:500|1000|1600)万下|未勝利|新馬|オープン|OP|L|(?:G|JG)(?:[123]|III|II|I)))$",simple,re.I)
+    if suffix:
+        prefix=simple[:suffix.start()].strip()
+        if prefix and not re.search(r"(?:障害|交流|[123]勝|未勝利|新馬|(?:G|JG)[123])(?:\s|$)",prefix,re.I):
+            return parse_class(venue,suffix[1])
+    return None
 
 def _jra_context(venue, labels):
     candidates=[p for label in labels if (p:=_jra_display_class(venue,label))]
     if not candidates:
         return None
     def key(p):
-        return p["grade"] if p["kind"]=="grade" else p["classes"][0] if len(p["classes"])==1 else None
+        return p["grade"] if p["kind"] in ("grade","jump_grade") else p["classes"][0] if len(p["classes"])==1 else None
     # An explicit grade is more precise than an OP condition sentence.
     grades=[p for p in candidates if p["kind"]=="grade" or (p["kind"]=="jra_flat" and key(p)=="L")]
     if grades and all(key(p)==key(grades[0]) for p in grades):

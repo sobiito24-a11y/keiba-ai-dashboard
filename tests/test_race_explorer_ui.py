@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-54" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-55" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1321,3 +1321,34 @@ def test_dec3_archive_current_class_reference():
         shown=overlay(view,rid,info,verified(rid,info))
         assert display_current_class(shown[0])["raw"]==want
         assert view==before
+
+
+def test_jra_hida_archive_suffix_classes_reach_lineup_and_summary():
+    from core.class_index_context import display_current_class,display_past_class,display_relation,class_display_evidence
+    from core.race_explorer_columns import records
+    rows,_,info,_=field("jra",2)
+    info.update(race_date="2026-12-05",race_id="202607040111",venue="中京",
+        race_name="飛騨S",race_data2="4回 中京 1日目 サラ系３歳以上 ３勝クラス (混)(特指) 定量 12頭 本賞金:1870万円",
+        class_label="A級",surface="芝")
+    samples=[
+      [("3走前","2025-10-19","東京","甲斐路ステークス 3勝",5,95),
+       ("2走前","2025-12-28","中山","2025ファイナルS 3勝",2,91),
+       ("前走","2026-01-18","中山","若潮ステークス 3勝",3,110)],
+      [("3走前","2026-08-29","中京","3歳以上1勝クラス",1,106),
+       ("2走前","2026-09-26","阪神","野分特別 2勝",1,91),
+       ("前走","2026-11-08","京都","清水ステークス 3勝",4,68)]]
+    for row,sample in zip(rows,samples):
+        row["_past_runs"]=[dict(label=label,race_date=day,racecourse=venue,
+            race_name=name,position=finish,value=score,surface="芝",distance=1600)
+            for label,day,venue,name,finish,score in sample]
+    before=deepcopy(rows)
+    view=build_view(rows,prediction_table_records(rows,rows,info,"jra"),rows,"jra",info)
+    rec=records(view,career=True)
+    assert display_current_class(view[0])["classes"]==("3勝",)
+    assert [rec["1"][k+"_relation"] for k in ("run_old","run_middle","run_latest")]==["同級","同級","同級"]
+    assert [rec["2"][k+"_relation"] for k in ("run_old","run_middle","run_latest")]==["下位","下位","同級"]
+    assert class_display_evidence(view[0])["label"]=="同級好走あり"
+    assert class_display_evidence(view[1])["label"]=="同級凡走あり"
+    assert display_relation(display_past_class(dict(venue="東京",race_name="NHKマイルC G1")),display_current_class(view[0]))=="上位"
+    assert display_past_class(dict(venue="東京",race_name="名前のみステークス")) is None
+    assert rows==before
