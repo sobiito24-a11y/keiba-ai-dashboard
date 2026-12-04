@@ -310,10 +310,9 @@ def columns(view, *, review=False):
         live_keys = [key for key in visible_keys if key not in ("popularity", "research_sabcd")]
         for key in ("record_venue_distance", "class_attention"):
             live_keys.remove(key)
-        live_keys.remove("ability")
-        at = live_keys.index("name") + 1
-        live_keys[at:at] = ["research_sabcd", "ability", "condition_attention",
-                            "record_venue_distance", "class_attention"]
+        at = live_keys.index("ability")
+        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention",
+                             "record_venue_distance", "class_attention"]
         visible_keys = tuple(live_keys)
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}
