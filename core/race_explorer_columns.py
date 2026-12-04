@@ -674,6 +674,8 @@ def records(view, *, detail=False, career=False):
             item.update(display_cells(horse))
             item["condition_attention"] = class_evidence["label"]
             item["condition_attention_note"] = class_evidence["note"]
+            from .condition_evidence import exact_condition_positive
+            item["exact_condition_label"], item["exact_condition_note"] = exact_condition_positive(horse)
             item["current_class_label"] = current_class["raw"] if current_class else None
             item["class_comparison_version"] = class_evidence["version"]
         result[no] = item
