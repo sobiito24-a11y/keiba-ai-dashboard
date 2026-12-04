@@ -57,7 +57,7 @@ def shared_region(venue):
     key=VENUE_RULE.get(venue)
     return RULES[key].get("region",key) if key else None
 
-def general_class(venue, when, amount, *, unit, cycle=None):
+def general_class(venue, when, amount, *, unit, cycle=None, age=None):
     """Reference classification from an explicit adjusted general-class amount.
     Unknown inputs, annual validity or missing cycle -> no inference.
     This function does not establish actual eligibility or a published race class.
@@ -69,6 +69,30 @@ def general_class(venue, when, amount, *, unit, cycle=None):
     # Hyogo document warns the January 2027 thresholds may change.
     if key=="hyogo" and when>=date(2027,1,1):
         return None
+    if key=="banei":
+        if type(age) is not int or not 3<=age<=10:
+            return None
+        if age in (3,4) and amount<3400000:
+            return "C1" if amount>=2200000 else "C2"
+        return next(klass for minimum,klass in ((13000000,"OP"),(10000000,"A1"),(8500000,"A2"),
+            (6700000,"B1"),(5500000,"B2"),(4300000,"B3"),(0,"B4")) if amount>=minimum)
+    if key=="nankan":
+        if type(age) is not int or age<3:
+            return None
+        # Official Q&A table, Jan–Jun / Jul–Dec. Do not infer
+        # a 3-year-old's ungraded eligibility from the point total.
+        col=min(age,8)-3
+        upper=((2800,3400,4300,5000,5500,5900),(2000,2200,2500,3200,3700,4100),
+               (1500,1700,1900,2200,2700,3000),(1100,1200,1400,1700,2000,2200),
+               (700,800,1000,1300,1600,1800),(None,500,700,1000,1300,1500),
+               (None,200,400,700,1000,1200),(None,20,80,160,240,240))
+        lower=((3000,3600,4400,5200,5700,5900),(2200,2300,2600,3400,3900,4100),
+               (1700,1800,2000,2500,2900,3000),(1200,1300,1500,1800,2100,2200),
+               (800,900,1100,1400,1700,1800),(500,600,800,1100,1400,1500),
+               (200,300,500,800,1100,1200),(None,20,80,160,240,240))
+        table=upper if when.month<=6 else lower
+        return next((klass for klass,limits in zip(("A1","A2","B1","B2","B3","C1","C2","C3"),table)
+                     if limits[col] is not None and amount>=limits[col]),None)
     for minimum,klass in rule.get("bands",()):
         if amount>=minimum:
             return klass
