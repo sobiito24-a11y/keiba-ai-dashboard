@@ -236,7 +236,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     cells=projected_records(view)
     headers=[s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     assert "ability" in headers
-    assert headers[headers.index("name")+1] == "odds"
+    assert headers[headers.index("name")+1] == "research_sabcd"
     assert headers.index("research_sabcd") + 1 == headers.index("ability")
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
@@ -668,10 +668,10 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-45" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-46" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
-    assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
+    assert [r["value"] for r in radios] == ["overview", "all", "fit", "recent", "position", "matchup"]
+    assert [r["value"] for r in radios if r.has_attr("checked")] == ["overview"]
     for key in ("no", "name", "odds", "ability", "research_sabcd",
                 "independent_ai_points", "unified_trial_points"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
@@ -787,7 +787,7 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
     lineup=soup.select_one("#lineup-workspace")
     assert not lineup.select_one("#lineup-view-compact")
-    assert lineup.select_one("#lineup-view-all").has_attr("checked")
+    assert lineup.select_one("#lineup-view-overview").has_attr("checked")
     assert len(lineup.select("tr[data-horse]"))==9
     assert not lineup.select(".four-slot-cell,.four-original-cell,.four-slot-heading")
     assert len(lineup.select("input[data-user-check]"))==9
@@ -802,7 +802,7 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
     buttons=soup.select("#lineup-workspace [data-four-rank-open]")
     assert not buttons and "four_trials" not in payload
     assert not soup.select_one("#lineup-view-four")
-    assert soup.select_one("#lineup-view-all").has_attr("checked")
+    assert soup.select_one("#lineup-view-overview").has_attr("checked")
     from core.race_explorer_ui import rank_default_order
     by_no={str(h["no"]):h["values"] for h in payload["horses"]}
     assert [r["data-horse"] for r in soup.select("#lineup-workspace tr[data-horse]")] == sorted(
