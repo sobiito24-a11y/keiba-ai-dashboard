@@ -1805,7 +1805,7 @@ def render_game_prediction(result, *, show_header=False):
         horse['past'] = rich_recent_races_detail_text(source) + '\n\n' + recent3_detail_text(source)
     if result_race_mode(result)=="nar":
         from core.nar_current_class_official import overlay as overlay_current_class, fetch as fetch_current_class, verified as verified_current_class
-        class_key="nar_current_class_v1_"+rid
+        class_key="nar_current_class_v2_"+rid
         current=st.session_state.get(class_key) or verified_current_class(rid,result.race_info or {})
         if not current and class_key not in st.session_state:
             current=fetch_current_class(rid,result.race_info or {},headers=REQUEST_HEADERS,timeout=FETCH_TIMEOUT_SECONDS)
