@@ -242,7 +242,7 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
     assert headers[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
-    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+5] == ["research_sabcd","ability","current_trend","record_venue_distance","class_attention"]
+    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+5] == ["research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
     assert "research_sabcd_weight_class" not in headers
     assert "research_sabcd_old" not in headers
     assert "research_sabcd_sort" not in headers
@@ -668,7 +668,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.03-44" in lineup.select_one(".comparison-release").text
+    assert "2026.12.04-45" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -740,7 +740,7 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
     assert keys[keys.index("distance"):keys.index("distance")+2] == ["distance", "course"]
-    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+5] == ["research_sabcd","ability","current_trend","record_venue_distance","class_attention"]
+    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+5] == ["research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
     assert len(lineup.select(".stacked-condition-line")) == len(view)*3

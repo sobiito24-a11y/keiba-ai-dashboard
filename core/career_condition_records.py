@@ -234,7 +234,9 @@ def fetch(view,rid,info,mode,*,get,timeout=10, budget=6):
             counts=summarize(rows,current)
             if not counts:
                 return no,None
+            from datetime import datetime, timezone
             return no,dict(version=VERSION,cutoff=cutoff.isoformat(),name=normalize_name(name),
+                           acquired_at=datetime.now(timezone.utc).isoformat(),
                            current=dict(current),scope="通算" if mode=="nar" else "中央通算",
                            counts=counts,source=url,starts=len(rows))
         except Exception:

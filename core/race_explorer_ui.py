@@ -222,9 +222,9 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.03-44"
+COMPARISON_UI_RELEASE = "2026.12.04-45"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
-                          "jra_body_weight", "nar_body_weight", "ability", "current_trend",
+                          "jra_body_weight", "nar_body_weight", "ability", "condition_attention",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
     "fit": frozenset(("jockey", "jockey_change", "distance", "course",
@@ -247,7 +247,7 @@ def _view_groups(key):
 def lineup_widths():
     """Compact normal-table widths; the post-race mirror keeps its own sizing."""
     widths, phone = comparison_widths()
-    widths["current_trend"], phone["current_trend"] = 112, 96
+    widths["condition_attention"], phone["condition_attention"] = 140, 112
     widths.update(user=30, frame=24, no=34, name=144, odds=94, popularity=48,
                   jra_body_weight=96, nar_body_weight=96, ability=74, jockey=142,
                   style=94, training=42, distance=70, course=70,
@@ -274,6 +274,12 @@ def _lineup_cell(horse, cells, key):
                 ' aria-label="SABCDの評価根拠を開く">'+_cell(horse,cells,key)+'</button>')
     if key == "ability":
         return '<span style="font-size:11px;font-weight:400">'+value(item)+'</span><small>'+value(cells.get("ability_rank"))+'位</small>' if item is not None else '<span class="missing-cell">未取得</span>'
+    if key == "condition_attention":
+        label=item or "評価材料不足"
+        note=cells.get("condition_attention_note") or "未確認"
+        return ('<span class="raw-trend" title="同会場・同距離・同芝ダートの確認済み実績。ランク補正なし。">'
+                '<span class="raw-trend-label">'+plain(label)+'</span>'
+                '<small class="raw-trend-note">'+plain(note)+'</small></span>')
     if key == "current_trend":
         if not item:
             return '<span class="missing-cell">比較材料不足</span>'

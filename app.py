@@ -1739,12 +1739,12 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.03-44"
+    release = "2026.12.04-45"
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
                      "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
-                     "career_condition_records",
+                     "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui", "game_race_ui"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1895,6 +1895,15 @@ def render_game_prediction(result, *, show_header=False):
     buying_view = decision_view(view)
     render_component(view, rid, current_decision(result,buying_view),
                      postrace=getattr(result, '_postrace_review', None), refresh=update_all)
+    # Journal is display research only, after the main lineup is rendered.
+    try:
+        from core.condition_evidence_capture import render as render_condition_evidence
+        render_condition_evidence(st, view, rid,
+            result.race_info.get("race_date") or result.race_info.get("date"),
+            (result.debug_info or {}).get("independent_ai_v3"), updated=update_all)
+    except Exception:
+        if update_all:
+            st.caption("条件適性の研究用保存に失敗しました。馬一覧・予想は変更しません。")
     from core.paper_betting_ui import render as render_paper_betting
     with st.expander("馬券判断の記録・結果照合（研究機能）", expanded=False):
         render_paper_betting(result, buying_view)
