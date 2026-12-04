@@ -290,7 +290,7 @@ def class_index_html(horse):
 
 
 # Display-only comparison; keep the original research comparator and models frozen.
-DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v1"
+DISPLAY_COMPARISON_VERSION = "venue-class-display-20261204-v2"
 
 def _display_venue(value):
     return _text(value).removesuffix("競馬場")
@@ -348,7 +348,7 @@ def display_past_class(run):
                                 if (p:=parse_class(venue,label))])
     return None
 
-def display_relation(past,current):
+def display_relation(past,current,*,past_date=None,current_date=None):
     """Past race relative to today's race; never a horse's formal regrading."""
     if not past or not current or past["flags"] or current["flags"]:
         return None
@@ -369,7 +369,20 @@ def display_relation(past,current):
         i,j=JRA_CLASSES.index(x),JRA_CLASSES.index(y)
         return "上位" if i<j else "下位" if i>j else "同級"
     if a["venue"]!=b["venue"]:
-        return None
+        from .annual_class_rules import rule_for,shared_region
+        # Shared regional administrative tiers, not cross-track group rank.
+        if not rule_for(a["venue"],past_date) or not rule_for(b["venue"],current_date):
+            return None
+        if shared_region(a["venue"])!=shared_region(b["venue"]):
+            return None
+        if a["kind"]!=b["kind"] or a["kind"]!="nar_general" or any(len(p["classes"])!=1 for p in (a,b)):
+            return None
+        order=NAR_CLASSES[a["venue"]]
+        x,y=a["classes"][0],b["classes"][0]
+        if x not in order or y not in order:
+            return None
+        i,j=order.index(x),order.index(y)
+        return "上位" if i<j else "下位" if i>j else None
     if a["kind"]==b["kind"]=="grade" and a["grade"]==b["grade"]:
         return "同級"
     if a["kind"]==b["kind"]=="age_limited" and a["classes"]==b["classes"]:
@@ -390,7 +403,7 @@ def display_run_relation(run,current,cutoff):
     when=_day(run.get("date")) if isinstance(run,Mapping) else None
     if not when or not cutoff or when>=cutoff:
         return None
-    return display_relation(display_past_class(run),current) or "比較不能"
+    return display_relation(display_past_class(run),current,past_date=when,current_date=cutoff) or "比較不能"
 
 def class_display_evidence(horse):
     """Dated recent-five comparison, separate from exact-condition career facts."""
@@ -465,5 +478,7 @@ def class_display_evidence(horse):
     if not any(row["relation"]=="同級" for row in rows) and rows and all(row["relation"] in ("上位","下位") for row in rows):
         if label!="近5走内同級なし":
             note.append("近5走内同級なし")
-    return dict(version=DISPLAY_COMPARISON_VERSION,current=current,rows=rows,signals=hits,
+    from .annual_class_rules import evidence_for
+    annual=evidence_for(current["venue"],cutoff) if current else None
+    return dict(version=DISPLAY_COMPARISON_VERSION,annual_rule=annual,current=current,rows=rows,signals=hits,
                 movement=move,label=label,note="・".join(note) or "近5走・確認済み履歴のみ")
