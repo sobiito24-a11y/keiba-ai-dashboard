@@ -44,6 +44,11 @@ def _past_class(run, mode=None):
     raw = _text(run.get("class_raw"))
     race_name = _text(run.get("race_name"))
     venue = _text(run.get("venue"))
+    if mode == "jra":
+        from .class_index_context import display_past_class
+        parsed=display_past_class(run)
+        if parsed:
+            return parsed["raw"]
     if mode == "nar":
         if (run.get("official_class_source") == "nar_official_horse_history" or run.get("source") == "nar_official_horse_history") and _text(run.get("official_class_label")):
             return _text(run.get("official_class_label"))
