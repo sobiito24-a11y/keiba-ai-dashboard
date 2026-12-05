@@ -31,7 +31,7 @@ def freeze(race, result):
                                ("pure", "course_index", "distance_index", "recent3_mean",
                                 "valid_history_n", "class_reference_available")} if grade else None,
                            audit=deepcopy(h.get("experimental_place_audit")) if grade else None))
-    current = display_current_class(dict(race_context=result.race_info or {},
+    current = display_current_class(dict(race_context={**(result.race_info or {}), "race_id": race["race_id"]},
                       explorer_facts={"current_condition":{"venue":race.get("venue")}}))
     return dict(schema=KEY, race_id=race["race_id"], grade_version=VERSION,
                 grade_source="verified_frozen_prediction",
@@ -51,8 +51,14 @@ def observe(view, rid, target_date, prediction, *, now=None):
         horse = by[row["horse_no"]]
         status, note = exact_condition_status(horse)
         signals = row["class_comparison"].get("signals", [])
-        row["same_class_good"] = True if any(s.get("label") == "同級好走あり" for s in signals) else None
-        row["higher_class_good"] = True if any(s.get("label") == "上位好走あり" for s in signals) else None
+        history = row["class_comparison"].get("rows", [])
+        complete = len(history) == 5 and all(
+            r.get("relation") in ("同級", "上位", "下位") and r.get("finish") is not None
+            for r in history)
+        absent = False if complete else None
+        row["same_class_good"] = True if any(s.get("label") == "同級好走あり" for s in signals) else absent
+        row["higher_class_good"] = True if any(s.get("label") == "上位好走あり" for s in signals) else absent
+        row["class_evidence_scope"] = "近5走・確認済み履歴のみ"
         row["exact_condition_status"] = status
         row["exact_condition_note"] = note
         row["exact_condition_good"] = (True if status == "好走実績あり" else
