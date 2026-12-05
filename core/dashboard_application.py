@@ -157,9 +157,10 @@ def _load_saved_payload(name, payload, *, from_browser=False):
         return signature
     try:
         from .research_bundle import attach_upload
-        # attach_upload already validates and decodes the original snapshot.
+        # Keep the full snapshot validation, including the manifest and race schema.
         with st.spinner("保存済み予想を読み込み中…"):
-            original, event = attach_upload(payload, st.session_state)
+            original, _ = attach_upload(payload, st.session_state)
+            event = load_keiba(original)
     except (KeibaSnapshotError, ValueError) as exc:
         st.session_state.pop("research_loaded",None)
         st.session_state.dashboard_event_snapshot=None
