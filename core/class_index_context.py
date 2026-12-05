@@ -398,6 +398,10 @@ def display_parse_class(venue,label):
     # Official NAR titles often append the general age floor to the class.
     # Keep 2/3-year-old restricted races separate; general 3+ is not a tier.
     if venue in NAR_CLASSES:
+        # A literal mixed-class suffix is administrative evidence, not a tier.
+        if raw.endswith("混合") and (p:=parse_class(venue,raw.removesuffix("混合"))):
+            if p["kind"]=="nar_general" and len(p["classes"])>1:
+                return dict(p,raw=raw)
         normalized=re.sub(r"\s*(?:3歳以上|3歳上)(?=\s*(?:特別)?$)","",raw).strip()
         normalized=re.sub(r"^3歳(?:以上|上)\s*","",normalized)
         normalized=normalized.replace("選抜特別","選抜")
@@ -431,6 +435,31 @@ def display_parse_class(venue,label):
         if expanded!=raw and (parsed:=display_parse_class(venue,expanded)):
             return dict(parsed,raw=raw)
     return parsed
+
+def _nar_saved_header(venue, ctx):
+    """Explicit class in the saved race condition sentence / title suffix.
+
+    Do not guess a class from prize money, sponsor names or legacy rank.
+    """
+    candidates=[]
+    header=_text(ctx.get("race_data2"))
+    m=re.search(r"サラ系\s*(一般|[23]歳(?:以上|上)?)\s*(.*?)\s*\d+頭(?=\s|$)",header)
+    if m:
+        age, label=m.groups()
+        label=label.strip()
+        if age in ("2歳","3歳"):
+            if not label or label==age:
+                label=age
+            elif not label.startswith(age):
+                label=age+" "+label
+        if label and (p:=display_parse_class(venue,label)):
+            candidates.append(p)
+    title=_text(ctx.get("race_name"))
+    suffix=re.search(r"\(([^()]+)\)$",title)
+    if suffix and (p:=display_parse_class(venue,suffix[1])):
+        candidates.append(p)
+    return candidates
+
 
 def display_current_class(horse):
     ctx=horse.get("race_context") or {}
@@ -466,6 +495,7 @@ def display_current_class(horse):
         title=label_from_title(venue,ctx.get("race_name"))
         if title and (p:=display_parse_class(venue,title)):
             parsed.append(p)
+        parsed.extend(_nar_saved_header(venue,ctx))
     return _choose_context(parsed)
 
 def display_past_class(run):
