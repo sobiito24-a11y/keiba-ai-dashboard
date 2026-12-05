@@ -99,6 +99,8 @@ def race_snapshot_from_result(
                 horse[key] = value
     from .race_odds import KEY as odds_key, state_for
     snapshot[odds_key] = state_for(result)
+    from .display_evidence_snapshot import KEY as display_key, freeze as freeze_display
+    snapshot[display_key] = _json_ready(freeze_display(snapshot, result))
     from .resolved_marks import reconcile_snapshot
     return reconcile_snapshot(snapshot, result)
 
@@ -304,12 +306,16 @@ def update_material_reference(event_snapshot, race_id, result):
     ensure_condition_materials(result)
     additions={k:v for k,v in material_snapshot(result).items()
                if k==condition_key(result.race_mode) or v.get('calculation_context')=='same_day_saved_inputs_reference'}
-    if not additions:
+    observations = getattr(result, "_display_evidence_observations", [])
+    if not additions and not observations:
         return dict(event_snapshot)
     event=copy.deepcopy(dict(event_snapshot))
     for race in event.get('races',[]):
         if str(race.get('race_id')) != str(race_id):
             continue
+        if observations:
+            from .display_evidence_snapshot import KEY as display_key, append as append_display
+            race[display_key] = _json_ready(append_display(race, result, observations))
         debug=race.setdefault('prediction_result',{}).setdefault('debug_info',{})
         for key,saved in additions.items():
             if isinstance(debug.get(key),dict) and debug[key].get('horses'):
