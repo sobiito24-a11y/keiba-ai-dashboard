@@ -98,7 +98,7 @@ def review(races):
         development = debug.get("race_development_display") or {}
         dev_time = timestamp(development.get("generated_at"))
         p = development.get("pace_prediction")
-        if post and dev_time and dev_time < post and p in ("S", "M", "H"):
+        if post and dev_time and dev_time < post and str(development.get("race_id")) == rid and p in ("S", "M", "H"):
             pace[mode, str(development.get("source") or "未確認"), p] += 1
         if RESULT_KEY not in race:
             coverage[mode, "missing_result"] += 1
@@ -143,8 +143,10 @@ def review(races):
                 base = dict(race_id=rid, mode=mode, grade=g, finish=res["finish"])
                 grades.append(base)
                 ob = _prestart_observation(display, no, names[no], pred, post)
-                # Career totals collected after the start are not prestart facts.
-                if (ob.get("career") or {}).get("phase") != "prestart":
+                # Career-derived evidence requires a verified acquisition time;
+                # dated past-run evidence observed before start is independent.
+                career = ob.get("career") or {}
+                if career.get("counts") and career.get("phase") != "prestart":
                     ob = dict(ob)
                     ob.pop("exact_condition_good", None)
                 higher = ob.get("higher_class_good")
@@ -156,10 +158,15 @@ def review(races):
         # Rank comparisons use the SAME complete field and exclude any
         # candidate list without a full-field rank. No odds or returns.
         hs = race["horses"]
-        rank_sets = {
-            "pure": {str(h["horse_no"]): _positive_int(h.get("ability_rank")) for h in hs},
-            "formal": {str(h["horse_no"]): _positive_int(h.get("jra_top5_rank") if mode == "jra" else h.get("nar_top5_rank")) for h in hs},
-        }
+        rank_sets = {}
+        created = timestamp(race.get("prediction_created_at"))
+        if post and created and created < post:
+            rank_sets["pure"] = {str(h["horse_no"]): _positive_int(h.get("ability_rank")) for h in hs}
+            # Formal membership is frozen separately from rescue marks.
+            formal = {str(h["horse_no"]) for h in hs
+                      if (h.get("resolved_mark") or {}).get("group") == "正式Top5"}
+            if len(formal) == min(5, len(names)):
+                rank_sets["formal"] = {n: 1 if n in formal else 6 for n in names}
         if post and generated and generated < post and pred.get("origin") == "new_prediction" and pred.get("mode") == mode and str(pred.get("race_id")) == rid:
             from .game_ui_frames import normalize_name
             ps = pred.get("horses") or []
