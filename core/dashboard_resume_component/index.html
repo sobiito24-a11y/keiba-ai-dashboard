@@ -1,0 +1,45 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><style>
+body{margin:0;font:14px system-ui;color:#526477}button{font:inherit;background:transparent;border:1px solid #aab5c0;border-radius:6px;padding:5px 9px;cursor:pointer}#status{margin-right:10px}#clear[hidden]{display:none}
+</style><div><span id="status" role="status">端末保存を確認中…</span><button id="clear" hidden>端末保存を削除</button></div><script>
+"use strict";
+const status=document.getElementById("status"),clear=document.getElementById("clear");
+const send=(type,extra={})=>parent.postMessage({isStreamlitMessage:true,type,...extra},"*");
+const emit=(kind,extra={})=>send("streamlit:setComponentValue",{value:{kind,id:Date.now()+"-"+Math.random(),...extra},dataType:"json"});
+const height=()=>send("streamlit:setFrameHeight",{height:document.body.scrollHeight+6});
+const limit=20*1024*1024;
+let args={},busy=false,lastSave="",restored=false,entry=null;
+function db(){return new Promise((resolve,reject)=>{
+ const q=indexedDB.open("keiba-dashboard-resume-v1",1);
+ q.onupgradeneeded=()=>q.result.createObjectStore("archives");
+ q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+ q.onblocked=()=>reject(new Error("storage blocked"));
+});}
+async function operate(mode,value){const d=await db();try{return await new Promise((resolve,reject)=>{
+ const t=d.transaction("archives",mode==="read"?"readonly":"readwrite"),s=t.objectStore("archives");
+ const q=mode==="read"?s.get("last"):mode==="write"?s.put(value,"last"):s.delete("last");
+ t.oncomplete=()=>resolve(q.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);
+});}finally{d.close();}}
+function paint(message){status.textContent=message;clear.hidden=!entry;height();}
+function valid(e){return e&&typeof e.name==="string"&&typeof e.data==="string"&&e.data.length<=Math.ceil(limit/3)*4;}
+async function render(){
+ if(busy)return;busy=true;
+ try{
+   const incoming=args.save;
+   if(incoming&&incoming.signature!==lastSave){
+     if(!valid(incoming))throw new Error("size");
+     await operate("write",incoming);entry=incoming;lastSave=incoming.signature;
+     paint("端末に保存済み："+entry.name);emit("saved",{signature:lastSave});return;
+   }
+   entry=await operate("read");
+   if(valid(entry)){
+     paint("端末に保存済み："+entry.name);
+     if(args.restore&&!restored){restored=true;emit("restore",{name:entry.name,data:entry.data});}
+   }else{paint("端末保存なし（ファイル選択後に自動保存）");}
+ }catch(e){paint("端末保存を利用できません。通常のファイル選択は使えます。");
+ if(args.save&&args.save.signature!==lastSave){lastSave=args.save.signature;emit("failed",{signature:lastSave});}
+ }finally{busy=false;}
+}
+clear.onclick=async()=>{if(busy)return;busy=true;try{await operate("delete");entry=null;restored=true;paint("端末保存を削除しました（現在の表示は維持）");emit("cleared");}catch(e){paint("端末保存を削除できませんでした");}finally{busy=false;}};
+window.addEventListener("message",e=>{if(e.source!==parent||e.data?.type!=="streamlit:render")return;args=e.data.args||{};render();});
+send("streamlit:componentReady",{apiVersion:1});height();
+</script></html>
