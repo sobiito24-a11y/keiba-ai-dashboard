@@ -47,3 +47,15 @@ def test_freeze_missing_grade_does_not_use_legacy():
     assert updated["horses"] == frozen["horses"]
     assert updated["observations"] == [valid]
     assert not frozen["observations"]
+
+
+def test_adjacent_mixed_tiers_and_unrelated_titles():
+    from core.class_index_context import display_parse_class, compare_admin
+    for venue, raw, expected in (("高知", "AB", ("A", "B")),
+                                  ("佐賀", "A2B混合", ("A2", "B")),
+                                  ("園田", "A2B1 3歳以上", ("A2", "B1"))):
+        p = display_parse_class(venue, raw)
+        assert p["classes"] == expected
+        assert compare_admin(p, p) is None
+    assert display_parse_class("高知", "ABC賞") is None
+    assert display_parse_class("佐賀", "アルデバラン特別") is None
