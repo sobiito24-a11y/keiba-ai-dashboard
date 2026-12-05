@@ -1910,6 +1910,16 @@ def render_game_prediction(result, *, show_header=False):
     buying_view = decision_view(view)
     render_component(view, rid, current_decision(result,buying_view),
                      postrace=getattr(result, '_postrace_review', None), refresh=update_all)
+    # Archive observed reference evidence separately from the frozen prediction.
+    # A post-start refresh must never become a pre-start feature.
+    if update_all:
+        try:
+            from core.display_evidence_snapshot import observe
+            result._display_evidence_observations = observe(
+                view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
+                (result.debug_info or {}).get("independent_ai_v3"))
+        except (ValueError, TypeError, KeyError, OSError):
+            st.caption("適性実績の.keiba保存用記録を作成できませんでした。")
     # Journal is display research only, after the main lineup is rendered.
     try:
         from core.condition_evidence_capture import render as render_condition_evidence
