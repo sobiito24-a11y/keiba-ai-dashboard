@@ -201,6 +201,13 @@ def _predict_race_snapshot(
         raise RuntimeError(result.message or "PredictionResult status != ok")
     if result.overall_table is None or result.horse_evaluation is None:
         raise RuntimeError("PredictionResultの全頭表または馬評価がありません")
+    # The bundle ID is already validated against the HTML headers.
+    # Preserve it even when the legacy predictor omits the race_id field.
+    info = dict(result.race_info or {})
+    explicit = {str(info[k]) for k in ("race_id", "id", "raceId") if info.get(k)}
+    if explicit and explicit != {bundle.race_id}:
+        raise ValueError("予想レースIDとHTMLのレースIDが一致しません")
+    result.race_info = {**info, "race_id": bundle.race_id}
     return race_snapshot_from_result(result, source_files=bundle.file_names)
 
 
