@@ -64,8 +64,16 @@ def predict(rows,mode,artifact=None,method='SELECTED'):
 
 def race_identity(result):
     """Use the same canonical ID as the saved prediction; never infer from date."""
-    from .prediction_history import _race_info
-    rid = str(_race_info(result).get("race_id") or "")
+    info = result.race_info or {}
+    explicit = {str(info[k]).strip() for k in ("race_id", "id", "raceId")
+                if info.get(k)}
+    files = getattr(result, "source_files", {}) or {}
+    from_files = {m for v in files.values()
+                  for m in re.findall(r"(?<!\d)(20\d{10})(?!\d)", str(v))}
+    ids = explicit | from_files
+    if len(ids) != 1:
+        return ""
+    rid = next(iter(ids))
     return rid if re.fullmatch(r"20\d{10}", rid) else ""
 
 
@@ -129,6 +137,9 @@ def freeze(result):
     report.setdefault('prediction_at',now.isoformat())
     report.setdefault('input_snapshot_observed_at',None)
     report.setdefault('input_acquisition_status','unverified')
+    provenance = (result.debug_info or {}).get("html_input_observation_v1")
+    if isinstance(provenance, dict):
+        report["html_input_observation"] = deepcopy(provenance)
     # Fresh parsers can contain date objects; normalize BEFORE the hash.
     def encode_date(value):
         if isinstance(value,(date,datetime)):return value.isoformat()
