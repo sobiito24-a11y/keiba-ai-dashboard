@@ -147,7 +147,7 @@ def parse_class(venue, label):
     bases=sorted(NAR_CLASSES[venue],key=len,reverse=True)
     if venue=="高知":
         bases.append("C3")  # upper/lower unspecified, not ordinal-comparable
-    pattern=re.compile(r"(?<![A-Za-z])("+"|".join(map(re.escape,bases))+r")")
+    pattern=re.compile(r"("+"|".join(map(re.escape,bases))+r")")
     matches=list(pattern.finditer(s))
     if not matches or matches[0].start()!=0:
         return None
