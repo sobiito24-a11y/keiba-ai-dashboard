@@ -19,6 +19,7 @@ from .prediction_snapshot import (
 )
 
 
+RESUME_RELEASE = "2026.12.05-58"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -40,6 +41,7 @@ def render_dashboard(render_mobile_result: RenderMobileResult) -> None:
     st.markdown(DASHBOARD_CSS, unsafe_allow_html=True)
     _init_state()
     st.title("Keiba AI Dashboard")
+    st.caption("画面更新版 "+RESUME_RELEASE+" ｜ 端末復元対応")
     st.markdown(
         '<div class="ka-dashboard-intro">Mobileと同じ予想を全レース一括作成し、開催単位で保存・復元します。</div>',
         unsafe_allow_html=True,
@@ -155,8 +157,10 @@ def _load_saved_payload(name, payload, *, from_browser=False):
         return signature
     try:
         from .research_bundle import attach_upload
-        original, _ = attach_upload(payload, st.session_state)
-        event = load_keiba(original)
+        # Keep the full snapshot validation, including the manifest and race schema.
+        with st.spinner("保存済み予想を読み込み中…"):
+            original, _ = attach_upload(payload, st.session_state)
+            event = load_keiba(original)
     except (KeibaSnapshotError, ValueError) as exc:
         st.session_state.pop("research_loaded",None)
         st.session_state.dashboard_event_snapshot=None
@@ -207,6 +211,8 @@ def _render_saved_prediction_open() -> None:
     message=browser_resume(save=save,restore=uploaded is None and
                            not state.get("dashboard_loaded_signature") and
                            not state.get("dashboard_resume_attempted"))
+    if state.get("dashboard_loaded_signature"):
+        st.caption("予想データ読み込み済み（端末保存の状態は上の表示を確認）")
     if isinstance(message,dict) and message.get("id") and message["id"]!=state.get("dashboard_resume_message"):
         state["dashboard_resume_message"]=message["id"]
         kind=message.get("kind")
