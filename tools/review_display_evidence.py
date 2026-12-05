@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from core.prediction_snapshot import load_keiba
 from core.display_evidence_review import review
+from core.class_index_reference_research import report as class_index_report
 
 
 def main():
@@ -20,6 +21,7 @@ def main():
     for path in args.archives:
         races.extend(load_keiba(path.read_bytes())["races"])
     report = review(races)
+    report['class_index_reference'] = class_index_report(races)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
 
 
