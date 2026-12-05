@@ -70,7 +70,7 @@ def race_identity(result):
     files = getattr(result, "source_files", {}) or {}
     from_files = {m for v in files.values()
                   for m in re.findall(r"(?<!\d)(20\d{10})(?!\d)", str(v))}
-    ids = explicit | from_files
+    ids = explicit or from_files
     if len(ids) != 1:
         return ""
     rid = next(iter(ids))
@@ -132,7 +132,7 @@ def freeze(result):
     if isinstance(saved,dict):return deepcopy(saved)
     report=resolve(result)
     now=datetime.now(ZoneInfo('Asia/Tokyo'))
-    report.update(race_id=str((result.race_info or {}).get('race_id','')),race_date=(result.race_info or {}).get('race_date') or (result.race_info or {}).get('date'),saved_at=now.isoformat())
+    report.update(race_id=race_identity(result),race_date=(result.race_info or {}).get('race_date') or (result.race_info or {}).get('date'),saved_at=now.isoformat())
     report.update(capture_context(result,now))
     report.setdefault('prediction_at',now.isoformat())
     report.setdefault('input_snapshot_observed_at',None)
