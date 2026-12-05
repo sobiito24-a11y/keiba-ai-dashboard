@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from hashlib import sha256
 from typing import Mapping
 
 from .jra_predictor import predict_jra
@@ -59,14 +61,11 @@ def predict_from_html_inputs(
     kwargs = {"prediction_logic_version": prediction_logic_version}
     if fetch_past_detail is not None:
         kwargs["fetch_past_detail"] = fetch_past_detail
-    if predictor_input.race_mode == "nar":
-        return predict_nar(
-            predictor_input.html_files,
-            predictor_input.file_names,
-            **kwargs,
-        )
-    return predict_jra(
-        predictor_input.html_files,
-        predictor_input.file_names,
-        **kwargs,
-    )
+    observed_at = datetime.now(timezone.utc).isoformat()
+    provenance = dict(observed_at=observed_at, acquisition_status="unverified",
+                      hashes={kind: sha256(html.encode("utf-8")).hexdigest()
+                              for kind, html in predictor_input.html_files.items()})
+    predictor = predict_nar if predictor_input.race_mode == "nar" else predict_jra
+    result = predictor(predictor_input.html_files, predictor_input.file_names, **kwargs)
+    result.debug_info = {**(result.debug_info or {}), "html_input_observation_v1": provenance}
+    return result

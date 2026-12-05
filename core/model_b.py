@@ -62,13 +62,28 @@ def predict(rows,mode,artifact=None,method='SELECTED'):
     report.update(status='ready',fallback_reason='',top5=[h['no'] for h in order[:5]],missing_policy='補助特徴の欠損は研究原式の中立変換。欠損状態を別記。純能力欠損・重大欠損はレース全体をAへ復帰')
     return report
 
+def race_identity(result):
+    """Use the same canonical ID as the saved prediction; never infer from date."""
+    info = result.race_info or {}
+    explicit = {str(info[k]).strip() for k in ("race_id", "id", "raceId")
+                if info.get(k)}
+    files = getattr(result, "source_files", {}) or {}
+    from_files = {m for v in files.values()
+                  for m in re.findall(r"(?<!\d)(20\d{10})(?!\d)", str(v))}
+    ids = explicit or from_files
+    if len(ids) != 1:
+        return ""
+    rid = next(iter(ids))
+    return rid if re.fullmatch(r"20\d{10}", rid) else ""
+
+
 def resolve(result):
     saved=(result.debug_info or {}).get(KEY)
     if isinstance(saved,dict):
         content={k:v for k,v in saved.items() if k!='prediction_sha256'}
         if digest(content)!=saved.get('prediction_sha256'):
             return dict(status='unavailable',fallback_reason='保存研究Bの整合性エラー',horses=[])
-        if saved.get('race_id') and saved['race_id']!=str((result.race_info or {}).get('race_id','')):
+        if saved.get('race_id') and saved['race_id']!=race_identity(result):
             return dict(status='unavailable',fallback_reason='保存BのレースIDが一致しません',horses=[])
         try:
             current=sorted(({k:h.get(k) for k in RAW_FIELDS} for h in extract(result)),key=lambda h:int(h['no']))
@@ -88,6 +103,10 @@ def resolve(result):
     race_day=str(info.get('race_date') or info.get('date') or '').replace('/','-')[:10]
     report['default_allowed']=report.get('status')=='ready' and not report['historical_recalculation'] and len(race_day)==10 and race_day>str(report.get('train_end','9999'))
     report['prediction_at']=datetime.now(ZoneInfo('Asia/Tokyo')).isoformat()
+    # This is the observation time of the extracted input values, not proof
+    # of when the upstream HTML or external statistics were acquired.
+    report['input_snapshot_observed_at']=report['prediction_at']
+    report['input_acquisition_status']='unverified'
     return report
 
 def capture_context(result, now):
@@ -113,9 +132,14 @@ def freeze(result):
     if isinstance(saved,dict):return deepcopy(saved)
     report=resolve(result)
     now=datetime.now(ZoneInfo('Asia/Tokyo'))
-    report.update(race_id=str((result.race_info or {}).get('race_id','')),race_date=(result.race_info or {}).get('race_date') or (result.race_info or {}).get('date'),saved_at=now.isoformat())
+    report.update(race_id=race_identity(result),race_date=(result.race_info or {}).get('race_date') or (result.race_info or {}).get('date'),saved_at=now.isoformat())
     report.update(capture_context(result,now))
     report.setdefault('prediction_at',now.isoformat())
+    report.setdefault('input_snapshot_observed_at',None)
+    report.setdefault('input_acquisition_status','unverified')
+    provenance = (result.debug_info or {}).get("html_input_observation_v1")
+    if isinstance(provenance, dict):
+        report["html_input_observation"] = deepcopy(provenance)
     # Fresh parsers can contain date objects; normalize BEFORE the hash.
     def encode_date(value):
         if isinstance(value,(date,datetime)):return value.isoformat()
