@@ -58,7 +58,7 @@ def class_key(run):
         return None
     if venue in JRA_VENUES and not p["age"]:
         return None
-    if p["kind"] == "nar_general" and not p["groups"]:
+    if p["kind"] == "nar_general" and not any(g for _, g in p["groups"]):
         return None
     surface = str(run.get("surface") or "")
     surface = {"ダート": "ダ", "芝": "芝", "ダ": "ダ"}.get(surface)
