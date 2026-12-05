@@ -618,9 +618,15 @@ def main() -> None:
     st.markdown(theme_css(), unsafe_allow_html=True)
     # Dashboard orchestration only. Prediction and selected-race rendering use
     # the canonical Mobile functions imported in this module.
-    from core.dashboard_application import render_dashboard
-
-    render_dashboard(render_colab_style_result)
+    import importlib
+    from core import dashboard_application
+    # A Streamlit worker can retain imported modules across source deploys.
+    # Refresh the display controller once per release, not on every rerun.
+    expected = "2026.12.05-58"
+    if getattr(dashboard_application, "RESUME_RELEASE", None) != expected:
+        importlib.invalidate_caches()
+        importlib.reload(dashboard_application)
+    dashboard_application.render_dashboard(render_colab_style_result)
 
 
 def _init_state() -> None:
