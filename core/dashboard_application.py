@@ -49,13 +49,18 @@ def render_dashboard(render_mobile_result: RenderMobileResult) -> None:
         "操作",
         ("新規一括予想", "保存した予想を開く"),
         horizontal=True,
+        index=1 if st.query_params.get("ka_resume")=="1" else 0,
         label_visibility="collapsed",
         key="dashboard_action",
     )
     if action == "新規一括予想":
+        if "ka_resume" in st.query_params:
+            del st.query_params["ka_resume"]
         st.session_state.pop("research_loaded",None)
         _render_new_prediction()
     else:
+        if st.query_params.get("ka_resume")!="1":
+            st.query_params["ka_resume"]="1"
         _render_saved_prediction_open()
 
     event = st.session_state.get("dashboard_event_snapshot")
@@ -144,29 +149,10 @@ def _render_last_batch_report() -> None:
                 st.error(message)
 
 
-def _render_saved_prediction_open() -> None:
-    st.subheader("保存した予想を開く")
-    st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
-    uploaded = st.file_uploader(
-        "予想データ（.keiba／研究データ付きZIP）",
-        accept_multiple_files=False,
-        key="dashboard_saved_prediction",
-    )
-    if uploaded is None:
-        st.session_state.pop("research_loaded",None)
-        st.session_state.dashboard_event_snapshot=None
-        st.session_state.dashboard_loaded_signature=""
-        return
-    if not (is_keiba_filename(uploaded.name) or uploaded.name.lower().endswith(".zip")):
-        st.session_state.pop("research_loaded",None)
-        st.session_state.dashboard_event_snapshot=None
-        st.session_state.dashboard_loaded_signature=""
-        st.error(".keibaまたは研究データ付きZIPを選択してください。")
-        return
-    payload = uploaded.getvalue()
-    signature = f"{uploaded.name}:{len(payload)}:{hashlib.sha256(payload).hexdigest()}"
+def _load_saved_payload(name, payload, *, from_browser=False):
+    signature = f"{name}:{len(payload)}:{hashlib.sha256(payload).hexdigest()}"
     if st.session_state.dashboard_loaded_signature == signature and st.session_state.get("research_loaded"):
-        return
+        return signature
     try:
         from .research_bundle import attach_upload
         original, _ = attach_upload(payload, st.session_state)
@@ -176,13 +162,70 @@ def _render_saved_prediction_open() -> None:
         st.session_state.dashboard_event_snapshot=None
         st.session_state.dashboard_loaded_signature=""
         st.error(str(exc))
-        return
+        return None
     st.session_state.dashboard_event_snapshot = event
     st.session_state.dashboard_batch_report = None
     st.session_state.dashboard_selected_race_id = ""
     st.session_state.dashboard_rendered_race_id = ""
     st.session_state.dashboard_loaded_signature = signature
-    st.success(f"保存時点の正式予想 {len(event['races'])}Rを読み込みました（正式予想の再計算なし）。当日の未保存材料判定のみ参考補完します。")
+    from .dashboard_browser_resume import race_navigation_state
+    # Restore only a race that exists in the newly validated archive.
+    st.session_state.update(race_navigation_state(event["races"],st.query_params.get("ka_race","")))
+    st.success(f"{'端末から自動復元' if from_browser else '読み込み'}：保存時点の正式予想 {len(event['races'])}R（正式予想の再計算なし）。")
+    return signature
+
+
+def _render_saved_prediction_open() -> None:
+    from .dashboard_browser_resume import browser_resume, encode_archive, decode_archive
+    st.subheader("保存した予想を開く")
+    st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
+    st.caption("最後に開いたファイル（20MBまで）をこのブラウザ内に保存し、再接続時に自動復元します。共有端末では端末保存を削除してください。")
+    uploaded = st.file_uploader(
+        "予想データ（.keiba／研究データ付きZIP）",
+        accept_multiple_files=False,
+        key="dashboard_saved_prediction",
+    )
+    state=st.session_state
+    save=None
+    if uploaded is not None:
+        state["dashboard_resume_attempted"]=True
+        if not (is_keiba_filename(uploaded.name) or uploaded.name.lower().endswith(".zip")):
+            st.error(".keibaまたは研究データ付きZIPを選択してください。")
+        else:
+            payload=uploaded.getvalue()
+            signature=_load_saved_payload(uploaded.name,payload)
+            if signature and signature!=state.get("dashboard_resume_sent"):
+                save=encode_archive(uploaded.name,payload,signature)
+                if save is None:
+                    state["dashboard_resume_sent"]=signature
+                    st.info("20MBを超えるため端末保存の対象外です。通常の閲覧は可能です。")
+    elif not state.get("dashboard_loaded_signature"):
+        state.pop("research_loaded",None)
+        state.dashboard_event_snapshot=None
+    # The browser sends a restore packet only on a fresh session without an
+    # explicit upload. The same archive validation is used for both paths.
+    message=browser_resume(save=save,restore=uploaded is None and
+                           not state.get("dashboard_loaded_signature") and
+                           not state.get("dashboard_resume_attempted"))
+    if isinstance(message,dict) and message.get("id") and message["id"]!=state.get("dashboard_resume_message"):
+        state["dashboard_resume_message"]=message["id"]
+        kind=message.get("kind")
+        if kind in ("saved","failed") and message.get("signature")==state.get("dashboard_loaded_signature"):
+            state["dashboard_resume_sent"]=message["signature"]
+            if kind=="failed":
+                st.warning("端末保存に失敗しました。通常のファイル読み込みは利用できます。")
+        elif kind=="cleared":
+            state["dashboard_resume_attempted"]=True
+            state["dashboard_resume_sent"]=state.get("dashboard_loaded_signature")
+        elif kind=="restore" and uploaded is None and not state.get("dashboard_loaded_signature"):
+            state["dashboard_resume_attempted"]=True
+            restored=decode_archive(message)
+            if restored:
+                signature=_load_saved_payload(*restored,from_browser=True)
+                if signature:
+                    state["dashboard_resume_sent"]=signature
+            else:
+                st.warning("端末保存の予想データを復元できませんでした。ファイルを選択してください。")
 
 
 def is_keiba_filename(filename: Any) -> bool:
@@ -355,6 +398,8 @@ def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | 
     if not current:
         st.info("選択できるレースがありません。")
         return None
+    if st.session_state.get("dashboard_action")=="保存した予想を開く" and st.query_params.get("ka_race")!=current:
+        st.query_params["ka_race"]=current
     return next((dict(item) for item in venue_races if str(item.get("race_id") or "") == current), None)
 
 
