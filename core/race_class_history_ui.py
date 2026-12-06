@@ -21,7 +21,7 @@ def _missing_clock_material(run):
     # even when class, finish time and margin are already available.
     return any(f[k] is None for k in (
         "finish_time", "past_late3f_seconds", "past_pace",
-        "past_going", "past_corner4"))
+        "past_going", "past_corner4","past_initial_position"))
 
 
 def _needs_jra_alternate(fresh, names):
@@ -121,6 +121,28 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                     fresh[no] = merge_class_history(fresh.get(no, []), rows, date)
             except requests.RequestException:
                 messages.append("中央別経路：接続できません")
+        if mode=="jra":
+            # The public analysis newspaper can expose individual front 3F
+            # that the ordinary result table does not publish. Read only
+            # the visible fields, not its forecasts or gated dummy rows.
+            from .past_clock_evidence import facts as clock_facts,historical_jra
+            slots=[r for h in shown for r in (h.get("explorer_facts") or {}).get("runs",[])
+                   if historical_jra(r) and r.get("finish")]
+            if any(clock_facts(r)["past_early3f_seconds"] is None for r in slots):
+                try:
+                    master=requests.get(f"https://race.netkeiba.com/race/newspaper_master.html?race_id={rid}",
+                        headers=headers,timeout=min(timeout,7))
+                    master.raise_for_status()
+                    if master.apparent_encoding:master.encoding=master.apparent_encoding
+                    extra,_=newspaper_class_history(master.text,rid,names,date)
+                    from .game_ui_frames import merge_class_history
+                    keep=("date","race_id","venue","distance","surface","finish","past_head_count",
+                          "past_early3f_seconds","past_initial_position","past_corner4")
+                    for no,rows in extra.items():
+                        observed=[{k:r.get(k) for k in keep} for r in rows if historical_jra(r)]
+                        fresh[no]=merge_class_history(fresh.get(no,[]),observed,date)
+                except requests.RequestException:
+                    messages.append("前半3F：新聞別経路に接続できません")
         if fresh:
             from .game_ui_frames import merge_class_history
             for no, runs in fresh.items():
@@ -149,7 +171,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                 histories[no] = merge_class_history(histories.get(no, []), runs, date)
             shown = _overlay(view, histories, date) if histories else view
             known, total = _counts(shown, mode)
-        if mode == "jra" and (missing_margins or timed < time_total):
+        if mode == "jra" and (missing_margins or timed < time_total or any(_missing_clock_material(r) for r in past_rows)):
             from .jra_past_history_refresh import fetch_histories as jra_history
             from .game_ui_frames import merge_class_history
             supplemental, audit = jra_history(shown, rid, result.race_info or {}, get=requests.get, timeout=timeout)
@@ -160,8 +182,10 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         # Class coverage and time coverage are independent. Never skip the
         # result lookup simply because every class was identified.
         from .game_ui_frames import merge_class_history
-        time_histories, requested_races = fetch_missing_times(shown, rid, date, headers=headers, timeout=timeout)
         from .past_clock_evidence import coverage as clock_coverage
+        _, before_clock = clock_coverage(shown)
+        provider_audit=[]
+        time_histories, requested_races = fetch_missing_times(shown, rid, date, headers=headers, timeout=timeout,audit=provider_audit)
         st.caption(f"過去結果の照合：{requested_races}レース対象・{sum(len(v) for v in time_histories.values())}走一致。")
         for no, runs in time_histories.items():
             histories[no] = merge_class_history(histories.get(no, []), runs, date)
@@ -169,6 +193,13 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             st.session_state[cache_key] = histories
             shown = _overlay(view, histories, date)
         clock_total, clock_counts = clock_coverage(shown)
+        if mode=="jra":
+            st.caption(f"上がり結合：{before_clock['past_late3f_seconds']}→{clock_counts['past_late3f_seconds']}/{clock_total}走")
+            if clock_counts["past_late3f_seconds"] < clock_total:
+                for provider in sorted({a["provider"] for a in provider_audit}):
+                    attempts=[a for a in provider_audit if a["provider"]==provider]
+                    st.caption(f"{provider}：{len(attempts)}件接続試行／結果表 {sum(bool(a['rows']) for a in attempts)}件／上がり照合 {sum(a['matched_sectional'] for a in attempts)}走／通信失敗 {sum('error' in a for a in attempts)}件")
+                if not provider_audit:st.caption("過去結果取得対象なし（ID・会場・日付・着順または取得済み項目を確認）")
         if clock_total and clock_counts["past_late3f_seconds"] < clock_total:
             st.caption("上がり未取得：公開欄の欠損・接続・レースID・馬名・着順の照合など、いずれかの条件が未確認。順位は全頭確認時のみ表示します。")
         known, total = _counts(shown, mode)

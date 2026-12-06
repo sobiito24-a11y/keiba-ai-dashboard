@@ -97,7 +97,8 @@ def fetch_histories(view, rid, info, *, get, timeout=7):
                      if isinstance(r,dict) and day(r.get("date")) not in known_dates)
         missing=[r for r in saved if isinstance(r,dict) and day(r.get("date"))
                  and day(r["date"])<cutoff and (not observed_time(r.get("finish_time"))
-                     or finish_margin(r.get("finish_margin"),r.get("finish")) is None)]
+                     or finish_margin(r.get("finish_margin"),r.get("finish")) is None
+                     or not re.fullmatch(r"20\d{10}",str(r.get("race_id") or "")))]
         if missing:
             jobs.append((str(no),name,hid,missing))
     def task(job):
