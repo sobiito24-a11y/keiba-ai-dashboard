@@ -110,7 +110,7 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                 if re.fullmatch(r"\s*[1-9]\d*(?:\s*[-－]\s*[1-9]\d*){3}\s*",raw):
                     raw=re.sub(r"\s*[-－]\s*"," ",raw)
                 c=corner4(raw)
-                if c is None and 4 in recorded_corners and re.fullmatch(r"[1-9]\\d*(?:[-－][1-9]\\d*){1,2}",raw):
+                if c is None and 4 in recorded_corners and re.fullmatch(r"[1-9]\d*(?:[-－][1-9]\d*){1,2}",raw):
                     positions=re.split(r"[-－]",raw)
                     if len(positions)==len(recorded_corners):c=positive_integer(positions[-1])
             row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
