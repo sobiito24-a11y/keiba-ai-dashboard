@@ -154,7 +154,7 @@ def export(journal):
     return _dump(dict(schema=SCHEMA,observations=list(journal.values()))).encode("utf-8")
 
 
-def render(st,view,rid,target_date,prediction,*,updated):
+def render(st,view,rid,target_date,prediction,*,updated,show_ui=True):
     if updated:
         journal=merge(st.session_state.get(STATE,{}),capture(view,rid,target_date,prediction))
         st.session_state[STATE]=journal
@@ -167,7 +167,7 @@ def render(st,view,rid,target_date,prediction,*,updated):
             except Exception:
                 st.caption("条件適性DBへの保存に失敗しました。セッション内のデータは保持しています。")
     journal=st.session_state.get(STATE,{})
-    if journal:
+    if journal and show_ui:
         with st.expander("条件適性・研究用保存",expanded=False):
             st.caption("発走前後の取得区分を保持。結果は別途照合。永続DB未接続時は再起動前に保存してください。")
             st.download_button("条件適性の蓄積データを保存",data=export(journal),
