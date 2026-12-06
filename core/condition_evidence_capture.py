@@ -44,6 +44,8 @@ def past_rows(h, target):
     """Preserve actual source and missing fields; at most five dated starts."""
     from .race_explorer_columns import _past_class
     from .class_index_context import display_past_class
+    from .youth_past_evidence import parse_head_count, parse_late3f
+    from .past_finish_margin import finish_margin
     facts=_map(h.get("explorer_facts"))
     by_date={}
     conflicts=set()
@@ -75,6 +77,9 @@ def past_rows(h, target):
             distance=_identity_value(r,"distance"),finish=_identity_value(r,"finish"),
             time_index=_number(r.get("time_index")),class_label=_past_class(r,h.get("mode")),
             class_context=display_past_class(r),
+            past_head_count=parse_head_count(r.get("past_head_count"),r.get("finish")),
+            finish_margin=finish_margin(r.get("finish_margin"),r.get("finish")),
+            past_late3f_seconds=parse_late3f(r.get("past_late3f_seconds")),
             class_source=_text(r.get("official_class_source") or r.get("display_class_source") or r.get("source")),
             source=_text(r.get("source")),source_url=_text(r.get("source_url"))))
     return rows
