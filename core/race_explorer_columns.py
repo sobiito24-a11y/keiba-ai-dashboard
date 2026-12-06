@@ -637,6 +637,9 @@ def records(view, *, detail=False, career=False):
             from .past_finish_margin import finish_margin, short_note
             item[key + "_note"] = (_text(notes.get(label)) or short_note(run.get("past_short_note"))) if horse.get("mode") == "jra" else None
             item[key + "_margin"] = finish_margin(run.get("finish_margin"), run.get("finish"))
+            from .past_clock_evidence import facts as clock_facts
+            if cutoff and _day(run.get("date")) and _day(run.get("date")) < cutoff:
+                item.update({key+"_"+k:v for k,v in clock_facts(run).items()})
             item[key] = _number(run.get("time_index"))
             item[key + "_condition"] = _text(run.get("condition"))
             item[key + "_date"] = _text(run.get("date"))
