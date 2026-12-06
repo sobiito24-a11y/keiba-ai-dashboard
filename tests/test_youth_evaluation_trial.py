@@ -36,3 +36,21 @@ def test_candidates_leave_missing_last_neutral():
 
 def test_no_data_is_not_a_failure():
     assert review([])["comparisons"]==[]
+
+
+def test_normalized_finish_and_missingness():
+    from core.youth_past_evidence import finish_quality, parse_head_count, parse_late3f
+    assert finish_quality(5,16)==pytest.approx(11/15)
+    assert finish_quality(5,6)==pytest.approx(1/5)
+    assert finish_quality(8,6) is None
+    assert parse_head_count("１６頭","３着")==16
+    assert parse_late3f("後 38.6")==38.6
+    assert parse_late3f("RankData_7") is None
+    assert parse_late3f("未取得") is None
+    a=candidates(.3,5,1,heads=16)
+    b=candidates(.3,5,1,heads=6)
+    assert a["finish_quality"]>b["finish_quality"]
+    assert candidates(.3,5,1)["finish_quality"]==a["baseline"]
+    assert candidates(.3,5,1)["margin_reference"]==a["baseline"]
+    assert candidates(.3,5,1,margin="(0.2)",past_distance=1600)["margin_reference"]>a["baseline"]
+    assert candidates(.3,5,1,margin="(-0.2)",past_distance=1600)["margin_reference"]==a["baseline"]

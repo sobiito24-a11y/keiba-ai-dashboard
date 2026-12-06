@@ -121,3 +121,17 @@ def test_newspaper_title_link_fallback():
         '</li></ul></dd></dl>')
     history, _ = newspaper_class_history(page(entry), "202608040511", {1:"テスト"}, "2026-08-04")
     assert _past_class(history["1"][0], "nar") == "C1五"
+
+
+def test_past_margin_heads_and_late3f_from_matching_html():
+    from core.game_ui_frames import newspaper_class_history, merge_class_history
+    entry=horse(1,1).replace("</dl>",'<dd><ul class="Past_Wrapper"><li class="Past">'
+        '<span class="Data01">07/25 大井 4R</span><a href="https://db.netkeiba.com/race/202644072504/">2歳</a>'
+        '<span class="Data04"><span class="Num">5</span></span><span class="Data05">16頭</span>'
+        '<span class="Data09">ダ1400</span><span class="Data23">(0.2)</span>'
+        '<span class="Data21 RankData_7"><span>後</span>38.6</span></li></ul></dd></dl>')
+    history,_=newspaper_class_history(page(entry),"202608040511",{1:"テスト"},"2026-08-04")
+    row=history["1"][0]
+    assert row["past_head_count"]==16 and row["finish_margin"]=="+0.2"
+    assert row["past_late3f_seconds"]==38.6 and "late3f_rank" not in row
+    assert merge_class_history([dict(row,time_index=65,past_head_count=None)], [row],"2026-08-04")[0]["past_head_count"]==16
