@@ -426,7 +426,12 @@ def recovery_rows(view):
         def show(key):
             v=row.get(key)
             return "未取得" if v is None or v=="" else str(v)
+        def recent_clock(key):
+            from .past_clock_evidence import late_label
+            r={k:row.get(key+"_"+k) for k in ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field")}
+            return " / ".join(v for v in (r["finish_time"],late_label(r)) if v) or "未取得"
         rows.append({"馬番":h["no"],"馬名":h["name"],"SABCD":show("research_sabcd"),
+                     "3走前タイム・上がり":recent_clock("run_old"),"2走前タイム・上がり":recent_clock("run_middle"),"前走タイム・上がり":recent_clock("run_latest"),
                      "純能力":show("ability"),"条件適性・確認事項":show("condition_attention")+" / "+show("condition_attention_note"),"同会場":show("record_venue"),
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
                      "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class"),
@@ -453,7 +458,11 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     import streamlit.components.v1 as components
     import streamlit as st
     # Native recovery is outside the custom iframe and survives its failure.
-    token=lineup_mount(st.session_state,race_key,refresh)
+    archive_signature=st.session_state.get("dashboard_loaded_signature","")
+    signature_key="lineup_archive_signature_"+race_key
+    archive_changed=st.session_state.get(signature_key)!=archive_signature
+    st.session_state[signature_key]=archive_signature
+    token=lineup_mount(st.session_state,race_key,refresh or archive_changed)
     if st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key):
         st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
         return None
