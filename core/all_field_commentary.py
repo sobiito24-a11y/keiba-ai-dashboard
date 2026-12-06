@@ -63,9 +63,8 @@ def collect(view, pace):
         label, note = exact_condition_positive(h)
         levels = class_display_evidence(h).get("signals") or []
         level = next((x for x in levels if x.get("label") in ("同級好走あり","上位好走あり")), None)
-        grade = (h.get("sabcd_fixed_candidate") or {}).get("grade")
-        if grade not in ("S","A","B","C","D"):
-            grade = (h.get("unified_sabcd") or {}).get("grade")
+        from .sabcd_fixed_candidate import display_grade
+        grade = display_grade(h)
         rank = num(h.get("ability_rank"))
         corner = num(h.get("corner"))
         # Only the well-supported S/front hypothesis is used in this trial.
@@ -103,11 +102,15 @@ def collect(view, pace):
 
 
 def render(view, pace):
-    rows = select(collect(view, pace))
-    lines = ['<section class="development-card"><h4>全頭AI考察（試作）</h4>',
-             '<p>点数順ではなく条件の組合せを確認。既存の正式印・SABCDとは別の参考判定です。更新後の情報を含む場合は発走前予想ではありません。精度未検証。</p>']
+    facts = collect(view, pace)
+    rows = select(facts)
+    known_pace = pace if pace in ("S", "M", "H") else "未確認"
+    lines = ['<section class="development-card" style="border:1px solid #c6d5db;border-radius:8px;padding:12px;overflow-wrap:anywhere">',
+             '<p><b>予測ペース：'+escape(known_pace)+'</b> ／ 全'+str(len(facts))+'頭を確認</p>',
+             '<p>同場同距離好走 '+str(sum(h["exact"] for h in facts))+'頭・同級/上級好走 '+str(sum(h["level"] for h in facts))+'頭</p>',
+             '<p style="font-size:12px">点数順ではない参考判定。更新後の情報を含む場合は発走前予想ではありません。精度は検証中です。</p>']
     if not rows:
-        lines.append('<p>根拠の組合せが確認できた馬はありません。</p>')
+        lines.append('<p><b>該当馬なし</b>：複合条件の根拠が揃った馬は確認できません。未取得と不適性は区別し、無理に印を付けません。</p>')
     elif len(rows) > MAX_DISPLAY:
         lines.append('<p>条件に該当する馬が'+str(len(rows))+'頭います。根拠だけでは絞り切れないため、個別の注目表示は保留します。</p>')
     else:
