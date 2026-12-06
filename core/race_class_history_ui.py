@@ -146,11 +146,16 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         # result lookup simply because every class was identified.
         from .game_ui_frames import merge_class_history
         time_histories, requested_races = fetch_missing_times(shown, rid, date, headers=headers, timeout=timeout)
+        from .past_clock_evidence import coverage as clock_coverage
+        st.caption(f"過去結果の照合：{requested_races}レース対象・{sum(len(v) for v in time_histories.values())}走一致。")
         for no, runs in time_histories.items():
             histories[no] = merge_class_history(histories.get(no, []), runs, date)
         if histories:
             st.session_state[cache_key] = histories
             shown = _overlay(view, histories, date)
+        clock_total, clock_counts = clock_coverage(shown)
+        if clock_total and clock_counts["past_late3f_seconds"] < clock_total:
+            st.caption("上がり未取得は、過去結果の接続・レースID・馬名・着順の照合ができなかった記録です。順位は全頭確認時のみ表示します。")
         known, total = _counts(shown, mode)
         timed, time_total = coverage(shown)
         previous_known = sum(bool(_past_class(r, mode)) for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("label") == "前走")
