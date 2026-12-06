@@ -586,7 +586,7 @@ def lineup_html(view):
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +nar_help+sabcd_help+class_help+
-            '<p class="help">プラス・注意材料は馬別詳細・レースピックアップで確認できます。</p>'
+            '<p class="help">全頭のSABCDは総合評価です。プラス・注意材料は馬別詳細で確認できます。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
@@ -616,7 +616,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +_accordion('race-pickup', 'レースピックアップ', '既存候補の状態・特徴を必要なときに確認できます。', pickup_html(view))
+            +_accordion('race-pickup', '従来候補一覧（参考）', '既存の正式Top5と参考候補の一覧です。独立した新AIの注目評価ではありません。', pickup_html(view))
             +_accordion('race-development', 'レース展開予想', '保存されたペース・脚質・4角想定を確認できます。', development_html(view, context).replace('レース展開予測', 'レース展開予想'))
             +_accordion('race-ability', 'AI評価の見える化', '点数の差を共通尺度で確認できます。4能力の参考実績は馬別詳細で確認できます。', unified_no_class_trial_html(view)+'<details class="detail-input-quality"><summary>現行独立AI点（参考）</summary>'+ai_score_html(view, cells)+'</details>'+unified_input_audit_html(view)+'<details class="detail-input-quality"><summary>純能力の見える化（参考）</summary>'+ability_html(view)+'</details>'+'<details class="detail-input-quality" data-experimental="race-audit-panel"><summary>試験表示：展開注意・能力拮抗度</summary>'+trial_race_html(view, context)+'</details>')
             +odds_status(view)+lineup_html(view)+board_html(view, race_info=context, race_key=race_key)
