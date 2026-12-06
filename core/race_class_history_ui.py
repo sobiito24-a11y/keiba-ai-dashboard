@@ -149,7 +149,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                 histories[no] = merge_class_history(histories.get(no, []), runs, date)
             shown = _overlay(view, histories, date) if histories else view
             known, total = _counts(shown, mode)
-        if mode == "jra" and (missing_margins or timed < time_total):
+        if mode == "jra" and (missing_margins or timed < time_total or any(_missing_clock_material(r) for r in past_rows)):
             from .jra_past_history_refresh import fetch_histories as jra_history
             from .game_ui_frames import merge_class_history
             supplemental, audit = jra_history(shown, rid, result.race_info or {}, get=requests.get, timeout=timeout)
@@ -160,8 +160,10 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         # Class coverage and time coverage are independent. Never skip the
         # result lookup simply because every class was identified.
         from .game_ui_frames import merge_class_history
-        time_histories, requested_races = fetch_missing_times(shown, rid, date, headers=headers, timeout=timeout)
         from .past_clock_evidence import coverage as clock_coverage
+        _, before_clock = clock_coverage(shown)
+        provider_audit=[]
+        time_histories, requested_races = fetch_missing_times(shown, rid, date, headers=headers, timeout=timeout,audit=provider_audit)
         st.caption(f"過去結果の照合：{requested_races}レース対象・{sum(len(v) for v in time_histories.values())}走一致。")
         for no, runs in time_histories.items():
             histories[no] = merge_class_history(histories.get(no, []), runs, date)
@@ -169,6 +171,14 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             st.session_state[cache_key] = histories
             shown = _overlay(view, histories, date)
         clock_total, clock_counts = clock_coverage(shown)
+        if mode=="jra":
+            st.caption(f"上がり結合：{before_clock['past_late3f_seconds']}→{clock_counts['past_late3f_seconds']}/{clock_total}走")
+            if clock_counts["past_late3f_seconds"] < clock_total:
+                with st.expander("中央・地方 過去結果の取得診断",expanded=True):
+                    for provider in sorted({a["provider"] for a in provider_audit}):
+                        attempts=[a for a in provider_audit if a["provider"]==provider]
+                        st.caption(f"{provider}：{len(attempts)}件接続試行／結果表 {sum(bool(a['rows']) for a in attempts)}件／上がり照合 {sum(a['matched_sectional'] for a in attempts)}走／通信失敗 {sum('error' in a for a in attempts)}件")
+                    if not provider_audit:st.caption("過去結果取得対象なし（ID・会場・日付・着順または取得済み項目を確認）")
         if clock_total and clock_counts["past_late3f_seconds"] < clock_total:
             st.caption("上がり未取得：公開欄の欠損・接続・レースID・馬名・着順の照合など、いずれかの条件が未確認。順位は全頭確認時のみ表示します。")
         known, total = _counts(shown, mode)
