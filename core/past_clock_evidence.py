@@ -112,17 +112,21 @@ def compact_html(cells,key):
     r=facts({k:cells.get(key+"_"+k) for k in
         ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field","past_pace","past_going","past_corner4","past_initial_position","past_early3f_seconds","past_early3f_rank","past_early3f_field")})
     first=[]
+    central_front=bool(cells.get(key+"_historical_jra") and r["past_early3f_seconds"] is not None)
     if r["finish_time"]: first.append(escape(r["finish_time"]))
-    if r["past_late3f_seconds"] is not None:
+    if r["past_late3f_seconds"] is not None and not central_front:
         first.append("上"+format(r["past_late3f_seconds"],".1f")+late_rank_html(r))
     early_line=[]
-    if cells.get(key+"_historical_jra") and r["past_early3f_seconds"] is not None:
+    rear_line=[]
+    if central_front:
         early_line.append(f"前{r['past_early3f_seconds']:.1f}")
         rank=r["past_early3f_rank"]
         if rank is not None:
             css="late3f-top" if rank<=3 else "late3f-other"
             field=r["past_early3f_field"]
             early_line[0]+=f' <span class="{css}" title="当時の全{field}頭の前半3F順位">{rank}位</span>'
+    if central_front and r["past_late3f_seconds"] is not None:
+        rear_line.append("後"+format(r["past_late3f_seconds"],".1f")+late_rank_html(r))
     second=[]
     if r["past_pace"]: second.append('<span class="past-pace-'+r["past_pace"]+'">'+r["past_pace"]+'</span>')
     if r["past_going"]: second.append(escape(r["past_going"]))
@@ -131,7 +135,7 @@ def compact_html(cells,key):
     elif r["past_initial_position"] is not None:second.append("序盤"+str(r["past_initial_position"]))
     elif r["past_corner4"] is not None: second.append("4角"+str(r["past_corner4"]))
     html = "".join('<small class="run-observed-clock" title="'+title+'">'+" / ".join(parts)+'</small>'
-                   for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(early_line,"当該馬の前半3F（新聞掲載値等）。順位は全頭確認時のみ"),(second,"序盤は最初に記録された通過順位・実4角"))
+                   for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(early_line,"当該馬の前半3F（新聞掲載値等）。順位は全頭確認時のみ"),(rear_line,"当該馬の後半3F・上がり順位"),(second,"序盤は最初に記録された通過順位・実4角"))
                    if parts)
     if r["finish_time"] and (cells.get(key+"_clock_reference") or {}).get("races"):
         from .clock_reference_display import label,delta_label
