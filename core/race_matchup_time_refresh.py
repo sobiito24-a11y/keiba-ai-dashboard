@@ -16,7 +16,8 @@ def coverage(view):
     return sum(bool(run["time"]) for run in runs), len(runs)
 
 
-def result_times(html, race_id):
+def result_clock_facts(html, race_id):
+    from .youth_past_evidence import parse_late3f
     """Accept only the requested result page; read its named time column."""
     soup = BeautifulSoup(html or "", "html.parser")
     ids = set()
@@ -36,6 +37,10 @@ def result_times(html, race_id):
                 keys = [normalize_name(h.get_text(" ", strip=True)) for h in heads]
                 if all(k in keys for k in ("着順","馬名","タイム")):
                     indices = {k:keys.index(k) for k in ("着順","馬名","タイム")}
+                    for label in ("上り","上がり","上り3F","上がり3F","後3F","後３Ｆ"):
+                        if label in keys:
+                            indices["late3f"]=keys.index(label)
+                            break
                 continue
             cells = tr.find_all("td", recursive=False)
             if not indices or len(cells) <= max(indices.values()):
@@ -51,8 +56,14 @@ def result_times(html, race_id):
                 continue
             if name in found:
                 duplicates.add(name)
-            found[name] = (int(finish),time)
+            late = parse_late3f(cells[indices["late3f"]].get_text(" ",strip=True)) if "late3f" in indices else None
+            found[name] = dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
     return {k:v for k,v in found.items() if k not in duplicates}
+
+
+def result_times(html, race_id):
+    """Compatibility view for callers needing only elapsed time."""
+    return {n:(r["finish"],r["finish_time"]) for n,r in result_clock_facts(html,race_id).items()}
 
 
 def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12):
@@ -60,6 +71,12 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     cutoff = _day(target_date)
     horses, columns, _ = race_columns(view)
     names = {str(h["no"]):normalize_name(h.get("name")) for h in horses}
+    from .past_clock_evidence import facts
+    late_known=set()
+    for h in view:
+        for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
+            if isinstance(run,dict) and facts(run)["past_late3f_seconds"] is not None:
+                late_known.add((str(h.get("no")),str(run.get("race_id"))))
     jobs = []
     for race in columns:
         rid = race["id"]
@@ -73,7 +90,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             host = "race.netkeiba.com"
         else:
             continue
-        missing = {no:r for no,r in race["entries"].items() if not r["time"] and names.get(no)}
+        missing = {no:r for no,r in race["entries"].items() if (not r["time"] or (no,rid) not in late_known) and names.get(no)}
         if missing:
             jobs.append((rid,host,missing))
     def get(job):
@@ -87,16 +104,16 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 html = raw
             else:
                 html = response.text
-            times = result_times(html,rid)
+            times = result_clock_facts(html,rid)
         except requests.RequestException:
             return []
         out = []
         for no,run in missing.items():
             published = times.get(names[no])
-            if not published or published[0] != run["finish"]:
+            if not published or published["finish"] != run["finish"]:
                 continue
             out.append((no,dict(date=run["date"],race_id=rid,venue=run["venue"],
-                distance=run["distance"],finish=run["finish"],finish_time=published[1],
+                distance=run["distance"],finish=run["finish"],finish_time=published["finish_time"],past_late3f_seconds=published["past_late3f_seconds"],
                 finish_time_source_url=url,source="verified_past_result")))
         return out
     histories = {}
