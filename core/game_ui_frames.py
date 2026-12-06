@@ -195,6 +195,18 @@ def _same_start(a, b):
                for k in ("venue", "distance", "finish"))
 
 
+def historical_venue(race_id, run_date):
+    """Recover missing NAR venue only from a canonical dated race identifier."""
+    from .candidate_profile import day
+    from .race_matchup_display import _NAR_CODES, official_race_id
+    rid=str(race_id or "")
+    when=day(run_date)
+    if not when or not re.fullmatch(r"20\d{10}",rid):
+        return None
+    venue=next((v for v,c in _NAR_CODES.items() if c==rid[4:6]),None)
+    return venue if venue and official_race_id(when,venue,rid[-2:])==rid else None
+
+
 def _fill_class_fields(saved, extra):
     from .nar_past_class_display import saved_class
     out = dict(saved)
@@ -206,9 +218,15 @@ def _fill_class_fields(saved, extra):
         out["official_class_source"] = "nar_official_horse_history"
         if extra.get("source_url"):
             out["source_url"] = extra["source_url"]
-    for key in ("race_id", "class_raw", "class_grade_raw", "race_name", "surface"):
+    for key in ("race_id", "class_raw", "class_grade_raw", "race_name", "surface", "venue"):
         if not _known(out.get(key)) and _known(extra.get(key)):
             out[key] = extra[key]
+    if not _known(out.get("venue")):
+        venue=historical_venue(out.get("race_id"),out.get("date"))
+        if venue:out["venue"]=venue
+    if _known(out.get("venue")) and not _known(saved.get("venue")):
+        from .race_explorer_facts import _condition
+        out["condition"]=_condition(out)
     from .race_matchup_display import observed_time
     if not observed_time(out.get("finish_time")) and observed_time(extra.get("finish_time")):
         out["finish_time"] = extra["finish_time"]
@@ -304,6 +322,9 @@ def saved_class_evidence(source):
                    class_raw=raw.get("race_data2") or raw.get("class_raw_text") or raw.get("class_raw") or raw.get("class_text"),
                    class_grade_raw=raw.get("race_grade") or raw.get("class_badge_raw"),
                    source="saved_past_block")
+        if not _known(run.get("venue")):
+            venue=historical_venue(run.get("race_id"),run.get("date"))
+            if venue:run["venue"]=venue
         # Preserve explicit historical facts from older archives instead of
         # discarding them during normalization.
         from .past_clock_evidence import facts as clock_facts

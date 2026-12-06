@@ -44,12 +44,16 @@ def _past_class(run, mode=None):
     raw = _text(run.get("class_raw"))
     race_name = _text(run.get("race_name"))
     venue = _text(run.get("venue"))
-    if mode == "jra":
-        from .class_index_context import display_past_class
+    from .class_index_context import JRA_VENUES, NAR_CLASSES, display_past_class
+    if venue in NAR_CLASSES and any(re.search(r"Jpn", _text(run.get(k)) or "", re.I) for k in ("class_raw","class_grade_raw","race_name","official_class_label")):
+        parsed=display_past_class(run)
+        if parsed and parsed["kind"]=="grade" and parsed["grade"].startswith("JPN"):
+            return "Jpn"+parsed["grade"][-1]
+    if venue in JRA_VENUES or mode == "jra":
         parsed=display_past_class(run)
         if parsed:
             if parsed["kind"] in ("grade","jump_grade"):
-                return parsed["grade"]
+                return ("Jpn"+parsed["grade"][-1]) if parsed["grade"].startswith("JPN") else parsed["grade"]
             if parsed["kind"]=="jra_flat" and len(parsed["classes"])==1:
                 return parsed["classes"][0]
             return parsed["raw"]

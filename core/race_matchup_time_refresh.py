@@ -160,13 +160,17 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         heads=known_heads.get(rid,set())
         expected=next(iter(heads)) if len(heads)==1 else None
         out={}
-        urls=(f"https://{host}/race/result.html?race_id={rid}",f"https://db.netkeiba.com/race/{rid}/")
+        from .historical_result_alternates import alternate_url,parse_result
+        coordinate=next(iter(missing.values()))
+        alt=alternate_url(rid,coordinate)
+        urls=(f"https://{host}/race/result.html?race_id={rid}",f"https://db.netkeiba.com/race/{rid}/") + ((alt,) if alt else ())
         for url in urls:
             try:
                 response=requests.get(url,headers=headers,timeout=min(timeout,6))
                 response.raise_for_status()
                 raw=getattr(response,"content",None)
-                times=result_clock_facts(raw or response.text,rid,expected_heads=expected)
+                times=(parse_result(raw or response.text,getattr(response,"url",""),rid,coordinate,expected)
+                       if url==alt else result_clock_facts(raw or response.text,rid,expected_heads=expected))
             except requests.RequestException:
                 continue
             for no,run in missing.items():

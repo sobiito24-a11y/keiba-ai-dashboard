@@ -44,6 +44,7 @@ on:
       - 'core/game_ui_frames.py'
       - 'core/race_class_history_ui.py'
       - 'core/race_matchup_time_refresh.py'
+      - 'core/historical_result_alternates.py'
       - 'core/past_clock_evidence.py'
       - 'core/past_clock_reference.py'
       - 'core/clock_reference_display.py'
