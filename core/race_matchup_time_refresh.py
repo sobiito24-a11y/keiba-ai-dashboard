@@ -16,7 +16,7 @@ def coverage(view):
     return sum(bool(run["time"]) for run in runs), len(runs)
 
 
-def result_clock_facts(html, race_id, *, expected_heads=None):
+def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None):
     """Accept only the requested result page; use explicit published fields."""
     from .youth_past_evidence import parse_late3f, positive_integer
     from .past_clock_evidence import going, pace, corner4
@@ -30,7 +30,15 @@ def result_clock_facts(html, race_id, *, expected_heads=None):
             match=re.fullmatch(r"/race/(20\d{10})/?",url.path)
             if match:ids.add(match[1])
     if ids != {race_id}:
-        return {}
+        # A JRA result may omit page-head metadata in the mobile response.
+        # Only accept a missing (never conflicting) canonical ID when the
+        # final HTTPS URL and the explicit complete result-table ID agree.
+        u=urlparse(response_url or "")
+        if (ids or race_id[4:6] not in {f"{i:02d}" for i in range(1,11)}
+            or u.scheme!="https" or u.hostname!="race.netkeiba.com"
+            or u.path!="/race/result.html" or parse_qs(u.query).get("race_id")!=[race_id]
+            or not soup.select_one("table#All_Result_Table") or not soup.select_one(".RaceData02")):
+            return {}
     # Never infer a pace from the finish time, or reuse a forecast.
     race_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".RaceData01"))
     match=re.search(r"馬場\s*[:：]\s*(稍重|不良|良|稍|重|不)(?![一-龥])",race_text)
@@ -113,7 +121,7 @@ def result_times(html, race_id):
     return {n:(r["finish"],r["finish_time"]) for n,r in result_clock_facts(html,race_id).items()}
 
 
-def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12):
+def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12, audit=None):
     """One public result lookup per shared past race with a missing time."""
     cutoff = _day(target_date)
     horses, shared, _ = race_columns(view)
@@ -160,6 +168,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         heads=known_heads.get(rid,set())
         expected=next(iter(heads)) if len(heads)==1 else None
         out={}
+        diagnostics=[]
         from .historical_result_alternates import alternate_url,parse_result
         coordinate=next(iter(missing.values()))
         alt=alternate_url(rid,coordinate)
@@ -169,6 +178,9 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         sports=bool(alt and host=="race.netkeiba.com")
         urls=((alt,)+primary if sports else primary+((alt,) if alt else ()))
         for url in urls:
+            provider=urlparse(url).hostname
+            status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0)
+            diagnostics.append(status)
             try:
                 request_headers=headers
                 if sports and url==alt:
@@ -184,12 +196,17 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                     try:raw=raw.decode("utf-8-sig")
                     except UnicodeDecodeError:pass
                 times=(parse_result(raw or response.text,getattr(response,"url",""),rid,coordinate,expected)
-                       if url==alt else result_clock_facts(raw or response.text,rid,expected_heads=expected))
-            except requests.RequestException:
+                       if url==alt else result_clock_facts(raw or response.text,rid,expected_heads=expected,response_url=getattr(response,"url",None)))
+            except requests.RequestException as exc:
+                status["error"]=type(exc).__name__
                 continue
+            status["rows"]=len(times)
+            status["sectional_rows"]=sum(r.get("past_late3f_seconds") is not None for r in times.values())
             for no,run in missing.items():
                 published=times.get(names[no])
                 if not published or published["finish"]!=run["finish"]:continue
+                status["matched"]+=1
+                status["matched_sectional"]+=published.get("past_late3f_seconds") is not None
                 previous=out.get(no)
                 if previous and any(previous.get(k) is not None and published.get(k) is not None and previous[k]!=published[k]
                                     for k in ("finish_time","past_late3f_seconds","past_late3f_rank")):
@@ -200,12 +217,13 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 if previous:row={**row,**previous,**{k:v for k,v in row.items() if previous.get(k) is None}}
                 out[no]=row
             if all(no in out and out[no].get("past_late3f_rank") is not None for no in missing):break
-        return list(out.items())
+        return list(out.items()),diagnostics
     histories = {}
     # Bound the number of concurrent public requests; no background worker.
     if jobs:
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for batch in pool.map(get,jobs):
+            for batch,diagnostics in pool.map(get,jobs):
+                if audit is not None:audit.extend(diagnostics)
                 for no,run in batch:
                     histories.setdefault(no,[]).append(run)
     return histories, len(jobs)
