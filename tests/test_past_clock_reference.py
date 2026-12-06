@@ -112,7 +112,7 @@ def test_single_horse_past_race_is_refreshed(monkeypatch):
         return Response()
     monkeypatch.setattr(refresh.requests,"get",get)
     histories,n=fetch_missing_times([horse],"202607060901","2026-12-06")
-    assert n==1 and len(calls)==1
+    assert n==1 and len(calls)==2 and "sports.yahoo.co.jp" in calls[0]
     assert histories["1"][0]["past_late3f_rank"]==1
 
 
@@ -149,7 +149,7 @@ def test_historical_database_fallback_matches_real_result_shape(monkeypatch):
         return Response(html if "db.netkeiba.com" in url else "<html>unavailable</html>")
     monkeypatch.setattr(refresh.requests,"get",get)
     histories,n=fetch_missing_times([horse],"202607060901","2026-12-06")
-    assert n==1 and len(calls)==2
+    assert n==1 and len(calls)==3 and "sports.yahoo.co.jp" in calls[0]
     assert histories["16"][0]["past_late3f_rank"]==2
 
 def test_legacy_history_preserves_observed_clock_fields():
@@ -201,3 +201,52 @@ def test_independent_result_source_routes_and_reads_named_columns():
     assert parse_result(html.replace("9月30日","9月29日"),url,rid,run,2)=={}
     assert parse_result(html,url.replace("k_raceNo=11","k_raceNo=10"),rid,run,2)=={}
     assert alternate_url("202608050211",dict(date="2026-11-08",venue="京都"))=="https://sports.yahoo.co.jp/keiba/race/result/2608050211"
+
+
+# Sectional fields transcribed from two complete published JRA result tables.
+SPORTS_RESULT_CASES = [{"id":"202608050211","data":[["1","11","ロードクロンヌ","1:49.6","03-03-03-03","36.2"],["2","8","テスティモーネ","1:49.8","01-01-01-01","36.8"],["3","3","パシアンジャン","1:50.1","03-05-03-03","36.6"],["4","5","ヴァルツァーシャル","1:50.2","10-10-09-08","36.1"],["5","10","ムルソー","1:50.2","02-02-02-02","37.1"],["6","4","ビービークローサー","1:50.3","13-13-13-09","35.8"],["7","1","トリポリタニア","1:50.3","07-07-07-06","36.5"],["8","15","ショウナンバンライ","1:50.5","06-05-03-05","37.0"],["9","12","サイモンザナドゥ","1:50.7","10-10-09-10","36.6"],["10","7","マイノワール","1:51.3","15-15-14-13","36.5"],["11","14","ルシュヴァルドール","1:51.4","14-14-14-14","36.6"],["12","9","ラムジェット","1:51.5","16-16-16-16","36.3"],["13","6","シゲルショウグン","1:51.7","07-07-06-06","38.0"],["14","13","レヴォントゥレット","1:52.0","09-09-08-10","38.0"],["15","16","シリウスコルト","1:52.1","12-12-12-12","37.7"],["16","2","バスタードサフラン","1:54.2","03-03-09-15","40.0"]],"venue":"京都","date":"2026-11-08","name":"ロードクロンヌ","late":36.2},{"id":"202605050311","data":[["1","15","ルヴァレドクール","1:35.3","01-01","36.1"],["2","1","ダノンフィーゴ","1:35.3","11-11","35.3"],["3","13","ライノ","1:35.3","02-02","36.0"],["4","7","ヘニーガイスト","1:35.4","04-04","35.9"],["5","10","ジェイパームス","1:35.5","12-11","35.4"],["6","12","ロックターミガン","1:35.7","12-11","35.6"],["7","11","ドンエレクトス","1:35.8","02-02","36.5"],["8","3","バトルクライ","1:35.9","15-14","35.5"],["9","16","ジャスティンアース","1:35.9","04-04","36.4"],["10","4","アピーリングルック","1:35.9","08-08","36.1"],["11","9","トリリオンボーイ","1:35.9","16-16","34.8"],["12","2","クールブロン","1:36.0","09-08","36.1"],["13","14","ハセドン","1:36.1","12-14","35.8"],["14","5","オメガギネス","1:36.2","09-08","36.3"],["15","6","ドンインザムード","1:36.4","06-04","36.8"],["16","8","エンペラーワケア","1:38.8","06-04","39.2"]],"venue":"東京","date":"2026-11-14","name":"ルヴァレドクール","late":36.1}]
+
+@pytest.mark.parametrize("case", SPORTS_RESULT_CASES)
+def test_real_jra_result_rows_reach_ordinary_ui(case,monkeypatch):
+    from core.historical_result_alternates import alternate_url,parse_result
+    from core.race_matchup_time_refresh import fetch_missing_times
+    from core.race_class_history_ui import _overlay
+    from core.race_explorer_columns import records
+    from core.race_explorer_ui import lineup_html
+    from bs4 import BeautifulSoup
+    import core.race_matchup_time_refresh as refresh
+    rid=case["id"]; when=case["date"]; venue=case["venue"]
+    d=date.fromisoformat(when)
+    run=dict(date=when,race_id=rid,venue=venue,distance=1800 if venue=="京都" else 1600,surface="ダ",finish=1,time_index=113,label="前走",finish_time=case["data"][0][3])
+    url=alternate_url(rid,run)
+    html=f'<div class="hr-predictRaceInfo"><div class="hr-predictRaceInfo__raceNumber">11R</div><div>{d.year}年{d.month}月{d.day}日</div><div>5回{venue}2日</div><span>馬場：<div>良</div></span></div>'
+    html+='<table class="hr-table"><tr><th>着順</th><th>馬番</th><th>馬名<p>性齢/馬体重/B</p></th><th>タイム<p>着差</p></th><th>通過順位<p>上がり3Fタイム</p></th></tr>'
+    for f,no,name,t,passing,late in case["data"]:
+        html+=f'<tr><td>{f}</td><td>{no}</td><td><a>{name}</a><p>牡5</p></td><td>{t}<p>-</p></td><td>{passing}<p>{late}</p></td></tr>'
+    html+='</table>'
+    rows=parse_result(html,url,rid,run,16)
+    assert len(rows)==16 and rows[case["name"]]["past_late3f_seconds"]==case["late"]
+    rank=1+sum(float(row[-1])<case["late"] for row in case["data"])
+    assert rows[case["name"]]["past_late3f_rank"]==rank
+    from tests.test_race_explorer_ui import field
+    _,_,info,view=field("jra",9)
+    h=view[0];h.update(name=case["name"],race_context=dict(race_date="2026-12-06"))
+    h["explorer_facts"].update(runs=[run],saved_class_history=[run])
+    class Response:
+        content=html.encode("utf-8")
+        def raise_for_status(self):pass
+    calls=[]
+    def get(u,**kw):
+        calls.append(u)
+        assert u==url
+        assert "Windows" in kw["headers"]["User-Agent"]
+        response=Response();response.url=u;return response
+    monkeypatch.setattr(refresh.requests,"get",get)
+    histories,n=fetch_missing_times([h],"202607040211","2026-12-06")
+    assert n==1 and calls==[url]
+    shown=_overlay([h],histories,"2026-12-06")
+    cells=records(shown)[str(h["no"])]
+    assert cells["run_latest_past_late3f_seconds"]==case["late"]
+    doc=BeautifulSoup(lineup_html(shown),"html.parser")
+    cell=doc.select_one("td.col-run_latest")
+    assert f"上{case['late']:.1f}" in cell.text and f"{rank}位" in cell.text

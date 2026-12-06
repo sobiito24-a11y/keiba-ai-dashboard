@@ -163,12 +163,26 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         from .historical_result_alternates import alternate_url,parse_result
         coordinate=next(iter(missing.values()))
         alt=alternate_url(rid,coordinate)
-        urls=(f"https://{host}/race/result.html?race_id={rid}",f"https://db.netkeiba.com/race/{rid}/") + ((alt,) if alt else ())
+        primary=(f"https://{host}/race/result.html?race_id={rid}",f"https://db.netkeiba.com/race/{rid}/")
+        # Sportsnavi has a different, explicit sectional column layout. For
+        # JRA historical races try it first, regardless of the current mode.
+        sports=bool(alt and host=="race.netkeiba.com")
+        urls=((alt,)+primary if sports else primary+((alt,) if alt else ()))
         for url in urls:
             try:
-                response=requests.get(url,headers=headers,timeout=min(timeout,6))
+                request_headers=headers
+                if sports and url==alt:
+                    # Request the ordinary desktop result table, not a mobile
+                    # variant selected by the app's netkeiba iPhone headers.
+                    request_headers=dict(headers or {})
+                    request_headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+                                            "Accept":"text/html,application/xhtml+xml","Accept-Language":"ja"})
+                response=requests.get(url,headers=request_headers,timeout=min(timeout,6))
                 response.raise_for_status()
                 raw=getattr(response,"content",None)
+                if sports and url==alt and isinstance(raw,bytes):
+                    try:raw=raw.decode("utf-8-sig")
+                    except UnicodeDecodeError:pass
                 times=(parse_result(raw or response.text,getattr(response,"url",""),rid,coordinate,expected)
                        if url==alt else result_clock_facts(raw or response.text,rid,expected_heads=expected))
             except requests.RequestException:
