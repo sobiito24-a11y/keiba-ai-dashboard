@@ -10,9 +10,10 @@ from bs4 import BeautifulSoup
 def fixture():
     event=_saved_event("jra")
     race=event["races"][0]
+    race["prediction_result"]["race_info"]["race_date"]=race["date"]
     table=race["prediction_result"]["overall_table"]
     table["columns"].append("_past_runs")
-    table["records"][0]["_past_runs"]=[dict(label="前走",race_date="2026-10-01",race_id="202605040101",
+    table["records"][0]["_past_runs"]=[dict(label="前走",race_date="2026-07-01",race_id="202605030101",
          racecourse="東京",surface="芝",distance=1600,direction="左",position=2,value=80)]
     return event
 
