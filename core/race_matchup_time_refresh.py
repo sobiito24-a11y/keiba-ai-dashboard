@@ -16,8 +16,10 @@ def coverage(view):
     return sum(bool(run["time"]) for run in runs), len(runs)
 
 
-def result_times(html, race_id):
-    """Accept only the requested result page; read its named time column."""
+def result_clock_facts(html, race_id):
+    """Accept only the requested result page; use explicit published fields."""
+    from .youth_past_evidence import parse_late3f, positive_integer
+    from .past_clock_evidence import going, pace, corner4
     soup = BeautifulSoup(html or "", "html.parser")
     ids = set()
     for node in soup.select('link[rel="canonical"], meta[property="og:url"]'):
@@ -27,6 +29,13 @@ def result_times(html, race_id):
         ids.update(parse_qs(url.query).get("race_id", []))
     if ids != {race_id}:
         return {}
+    # Never infer a pace from the finish time, or reuse a forecast.
+    race_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".RaceData01"))
+    match=re.search(r"馬場\s*[:：]\s*(稍重|不良|良|稍|重|不)(?![一-龥])",race_text)
+    track=going(match[1]) if match else None
+    pace_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".Race_HaronTime, .Race_HaronTime_Title, .RaceData01, .Pace"))
+    pace_values={pace(v) for v in re.findall(r"ペース\s*[:：]\s*([SMH])\b",pace_text)}
+    actual_pace=next(iter(pace_values)) if len(pace_values)==1 else None
     found, duplicates = {}, set()
     for table in soup.select("table"):
         indices = None
@@ -36,6 +45,18 @@ def result_times(html, race_id):
                 keys = [normalize_name(h.get_text(" ", strip=True)) for h in heads]
                 if all(k in keys for k in ("着順","馬名","タイム")):
                     indices = {k:keys.index(k) for k in ("着順","馬名","タイム")}
+                    for label in ("上り","上がり","上り3F","上がり3F","後3F","後３Ｆ"):
+                        if label in keys:
+                            indices["late3f"]=keys.index(label)
+                            break
+                    for label in ("4角","第4コーナー","4コーナー"):
+                        if label in keys:
+                            indices["corner4"]=keys.index(label)
+                            break
+                    for label in ("コーナー通過順","通過順"):
+                        if label in keys:
+                            indices["passing"]=keys.index(label)
+                            break
                 continue
             cells = tr.find_all("td", recursive=False)
             if not indices or len(cells) <= max(indices.values()):
@@ -51,8 +72,26 @@ def result_times(html, race_id):
                 continue
             if name in found:
                 duplicates.add(name)
-            found[name] = (int(finish),time)
+            late = parse_late3f(cells[indices["late3f"]].get_text(" ",strip=True)) if "late3f" in indices else None
+            c=positive_integer(cells[indices["corner4"]].get_text(" ",strip=True)) if "corner4" in indices else None
+            if c is None and "passing" in indices:
+                raw=cells[indices["passing"]].get_text(" ",strip=True)
+                # Four explicit numeric positions only; two or three positions
+                # do not prove which physical corners were passed.
+                if re.fullmatch(r"\s*[1-9]\d*(?:\s*[-－]\s*[1-9]\d*){3}\s*",raw):
+                    raw=re.sub(r"\s*[-－]\s*"," ",raw)
+                c=corner4(raw)
+            row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
+            if c is not None and c<=40:row["past_corner4"]=c
+            if track is not None:row["past_going"]=track
+            if actual_pace is not None:row["past_pace"]=actual_pace
+            found[name]=row
     return {k:v for k,v in found.items() if k not in duplicates}
+
+
+def result_times(html, race_id):
+    """Compatibility view for callers needing only elapsed time."""
+    return {n:(r["finish"],r["finish_time"]) for n,r in result_clock_facts(html,race_id).items()}
 
 
 def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12):
@@ -60,6 +99,14 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     cutoff = _day(target_date)
     horses, columns, _ = race_columns(view)
     names = {str(h["no"]):normalize_name(h.get("name")) for h in horses}
+    from .past_clock_evidence import facts
+    known_fields={}
+    required=("finish_time","past_late3f_seconds","past_pace","past_going","past_corner4")
+    for h in view:
+        for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
+            if isinstance(run,dict):
+                k=(str(h.get("no")),str(run.get("race_id")))
+                known_fields.setdefault(k,set()).update(k for k,v in facts(run).items() if v is not None)
     jobs = []
     for race in columns:
         rid = race["id"]
@@ -73,7 +120,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             host = "race.netkeiba.com"
         else:
             continue
-        missing = {no:r for no,r in race["entries"].items() if not r["time"] and names.get(no)}
+        missing = {no:r for no,r in race["entries"].items() if (not r["time"] or not set(required).issubset(known_fields.get((str(no),rid),set()))) and names.get(no)}
         if missing:
             jobs.append((rid,host,missing))
     def get(job):
@@ -87,16 +134,16 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 html = raw
             else:
                 html = response.text
-            times = result_times(html,rid)
+            times = result_clock_facts(html,rid)
         except requests.RequestException:
             return []
         out = []
         for no,run in missing.items():
             published = times.get(names[no])
-            if not published or published[0] != run["finish"]:
+            if not published or published["finish"] != run["finish"]:
                 continue
             out.append((no,dict(date=run["date"],race_id=rid,venue=run["venue"],
-                distance=run["distance"],finish=run["finish"],finish_time=published[1],
+                distance=run["distance"],finish=run["finish"],**{k:v for k,v in published.items() if k!="finish"},
                 finish_time_source_url=url,source="verified_past_result")))
         return out
     histories = {}

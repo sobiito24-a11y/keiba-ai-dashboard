@@ -1397,3 +1397,29 @@ def test_exact_condition_positive_independent_of_class(mode,scope):
     # An invalid career record cannot replace actual prior-start evidence.
     invalid={**record,"cutoff":"1900-01-01"}
     assert exact_condition_positive(overlay(view,{no:invalid})[0])==exact_condition_positive(h)
+
+
+def test_saved_clock_observation_restores_visible_past_run_without_changing_rank():
+    from core.past_clock_evidence import restore_observations, coverage
+    from core.race_explorer_columns import records as cells
+    _, _, info, view = field()
+    rid=info["race_id"]
+    archive={"race_id":rid,"display_evidence_v1":{"race_id":rid,"observations":[{
+        "race_id":rid,"mode":"jra","race_date":"2026-10-22","horse_no":"1","horse_name":"保存馬1",
+        "past_runs":[dict(run_date="2026-10-01",race_id="202605040101",venue="東京",
+            surface="ダ",distance=1600,finish=2,finish_time="1:35.2",
+            past_late3f_seconds=36.5,past_pace="H",past_going="良",past_corner4=5)]
+    }]}}
+    old=deepcopy(view)
+    restored=restore_observations(view,archive,rid,info["race_date"])
+    assert view==old
+    before,after=cells(view),cells(restored)
+    assert before["1"]["run_latest"]==after["1"]["run_latest"]
+    assert before["1"]["research_sabcd"]==after["1"]["research_sabcd"]
+    assert after["1"]["run_latest_finish_time"]=="1:35.2"
+    assert coverage(restored)[1]["finish_time"]==1
+    doc=BeautifulSoup(lineup_html(restored),"html.parser")
+    cell=doc.select_one('tr[data-horse="1"] td.col-run_latest')
+    assert "1:35.2" in cell.text and "上36.5" in cell.text and "4角5" in cell.text
+    archive["display_evidence_v1"]["observations"][0]["horse_name"]="別馬"
+    assert restore_observations(view,archive,rid,info["race_date"])==view

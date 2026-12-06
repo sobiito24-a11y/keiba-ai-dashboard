@@ -68,3 +68,57 @@ def compact_html(cells,key):
     return "".join('<small class="run-observed-clock" title="'+title+'">'+" / ".join(parts)+'</small>'
                    for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(second,"過去走の実績ペース・馬場・実4角"))
                    if parts)
+
+
+def restore_observations(view, archive, race_id, target_date):
+    """Restore only dated, identity-matched historical facts; never grades.
+    Observations made after the race remain reference-only on reopening.
+    """
+    from copy import deepcopy
+    from .candidate_profile import day
+    from .game_ui_frames import normalize_name, supplement_class_facts
+    if not isinstance(archive,dict) or str(archive.get("race_id"))!=str(race_id):
+        return view
+    data=archive.get("display_evidence_v1")
+    if not isinstance(data,dict) or str(data.get("race_id"))!=str(race_id):
+        return view
+    target=day(target_date)
+    if target is None:return view
+    result=deepcopy(view)
+    for h in result:
+        history=[]
+        for ob in data.get("observations",[]):
+            if (not isinstance(ob,dict) or str(ob.get("race_id"))!=str(race_id)
+                or ob.get("mode")!=h.get("mode") or day(ob.get("race_date"))!=target
+                or str(ob.get("horse_no"))!=str(h.get("no"))
+                or normalize_name(ob.get("horse_name"))!=normalize_name(h.get("name"))):
+                continue
+            for raw in ob.get("past_runs",[]):
+                if not isinstance(raw,dict):continue
+                d=day(raw.get("run_date"))
+                if not d or d>=target:continue
+                history.append(dict(date=d.isoformat(),race_id=raw.get("race_id"),
+                    venue=raw.get("venue"),surface=raw.get("surface"),distance=raw.get("distance"),
+                    finish=raw.get("finish"),past_head_count=raw.get("past_head_count"),
+                    past_turn=raw.get("past_turn"),**facts(raw)))
+        if history and isinstance(h.get("explorer_facts"),dict):
+            supplement_class_facts(h["explorer_facts"],history,target_date)
+    return result
+
+
+def coverage(view):
+    """Count the same dated three slots shown in the table, not other races."""
+    from .candidate_profile import day
+    total=0
+    counts=dict(finish_time=0,past_late3f_seconds=0,past_pace=0,past_corner4=0)
+    for h in view:
+        ctx=h.get("race_context") or {}
+        cutoff=day(ctx.get("race_date") or ctx.get("date"))
+        for run in (h.get("explorer_facts") or {}).get("runs",[]):
+            if not isinstance(run,dict) or not cutoff:continue
+            d=day(run.get("date"))
+            if not d or d>=cutoff or not positive_integer(run.get("finish")):continue
+            total+=1
+            f=facts(run)
+            for k in counts:counts[k]+=f[k] is not None
+    return total,counts

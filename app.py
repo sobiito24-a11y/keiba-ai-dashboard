@@ -1738,6 +1738,9 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-162"
+
+
 def render_game_prediction(result, *, show_header=False):
     """Read-only all-horse table and client-side selected horse card."""
     # Streamlit Cloud may keep previously imported core modules alive after
@@ -1745,9 +1748,9 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.04-57"
+    release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
-        for name in ("nar_past_class_display", "game_ui_frames", "race_explorer_facts",
+        for name in ("past_clock_evidence", "nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
@@ -1797,6 +1800,9 @@ def render_game_prediction(result, *, show_header=False):
     same_race = [r for r in archived if isinstance(r, Mapping)
                  and str(r.get("race_id") or "") == str(rid)]
     view = annotate_current_eval_c(view, same_race[0] if len(same_race) == 1 else None)
+    from core.past_clock_evidence import restore_observations
+    if len(same_race) == 1:
+        view = restore_observations(view, same_race[0], rid, result.race_info.get("race_date") or result.race_info.get("date"))
     # Outcome-free, frozen 2026-11-08 comparisons. Never overwrite the model.
     from core.frozen_research_review import with_frozen_reviews
     view = with_frozen_reviews(view)
@@ -1905,6 +1911,10 @@ def render_game_prediction(result, *, show_header=False):
             f"クラス・指数の照合済み組数 {coverage_before['paired']}→{coverage_after['paired']}走。"
             "一括更新は参考情報の補完です。現行モデルの入力指数は更新対象外のため、"
             "発走前保存値を再照合し、ランクの追加補正は行いません。")
+    from core.past_clock_evidence import coverage as clock_coverage
+    clock_total, clock_counts = clock_coverage(view)
+    if clock_total:
+        st.caption(f"近3走の実測情報：走破 {clock_counts['finish_time']}/{clock_total}・上がり {clock_counts['past_late3f_seconds']}/{clock_total}・ペース {clock_counts['past_pace']}/{clock_total}・実4角 {clock_counts['past_corner4']}/{clock_total}（未取得は空欄。一括更新で補完）")
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
