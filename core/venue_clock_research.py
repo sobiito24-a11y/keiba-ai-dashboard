@@ -5,14 +5,14 @@ class-mixed descriptive reference are deliberately different populations.
 No official prediction, ranking, grade or odds is mutated.
 """
 from collections import Counter, defaultdict
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from math import isfinite
 from statistics import median, mean, correlation
 import re
 
 from .past_clock_reference import day, key as exact_key, course_layout
 from .past_clock_evidence import facts, seconds
-from .class_index_context import display_past_class, JRA_VENUES
+from .class_index_context import display_past_class, JRA_VENUES, NAR_CLASSES
 from .game_ui_frames import normalize_name
 from .youth_past_evidence import positive_integer
 from .display_evidence_review import timestamp, _prestart_observation
@@ -28,6 +28,7 @@ def broad_key(run):
     surface={"芝":"芝","ダ":"ダ","ダート":"ダ"}.get(run.get("surface"))
     distance=positive_integer(str(run.get("distance") or "").removesuffix("m"))
     layout=course_layout(run.get("past_turn"))
+    if venue not in JRA_VENUES and venue not in NAR_CLASSES:return None
     if not venue or not surface or not distance or distance<=600 or not layout or not f["past_going"] or not f["past_pace"]:
         return None
     return (venue,surface,distance,layout,f["past_going"],f["past_pace"])
@@ -242,7 +243,9 @@ def compare(races, rows):
         age_header=str((pr.get("race_info") or {}).get("race_data2") or "").translate(str.maketrans("２３","23"))
         age="2yo" if re.search(r"サラ系\s*2歳(?!以上|上)",age_header) else "older" if re.search(r"サラ系\s*(?:3歳|4歳|一般)",age_header) else "unknown"
         # Build reference from observations available before this forecast.
-        before=timestamp(pred.get("generated_at"))
+        # The trial is a separate pre-start update, not a claim that the
+        # historical model saw these observations at its generation time.
+        before=post
         if not target or not before:continue
         available=[r for r in rows if r["observed_at"] and r["observed_at"]<before]
         offsets=day_adjustments(available,target,before)
@@ -282,7 +285,10 @@ def compare(races, rows):
             beta=sum((a-mx)*(b-my) for a,b in zip(x,y))/den if den>0 else 0.
             residual=[a-mx-beta*(b-my) for a,b in zip(x,y)]
             p=[min(1-1e-6,max(1e-6,float(src[n][1]))) for n in order]
-            variants={"baseline":p,"clock_residual":[1/(1+exp(-max(-25,min(25,log(q/(1-q))+.25*max(-2,min(2,r)))))) for q,r in zip(p,residual)]}
+            def adjusted(q,r):
+                z=log(q/(1-q))+.25*max(-2,min(2,r))
+                return 1/(1+exp(-max(-25,min(25,z))))
+            variants={"baseline":p,"clock_residual":[adjusted(q,r) for q,r in zip(p,residual)]}
             for label,values in variants.items():
                 coherent=coherent_scores(values)
                 top=sorted(range(len(order)),key=lambda i:(-values[i],int(order[i])))[:5]
@@ -307,5 +313,6 @@ def compare(races, rows):
 def report(races):
     rows,coverage=collect(races)
     cutoff=max((day(r.get("date")) for r in races if day(r.get("date"))),default=date.min)
+    if cutoff<date.max:cutoff+=timedelta(days=1)
     return dict(version=VERSION,coverage=coverage,venue_references=venue_table(rows,cutoff),
                 corner=corner_report(rows),outcomes=compare(races,rows))
