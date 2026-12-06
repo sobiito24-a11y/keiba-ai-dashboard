@@ -27,6 +27,8 @@ on:
       - 'core/game_ui_assets/app.css'
       - 'app.py'
       - 'core/dashboard_application.py'
+      - 'core/event_past_history_batch.py'
+      - 'tests/test_event_past_history_batch.py'
       - 'tests/test_dashboard_application_ui.py'
       - 'core/display_evidence_snapshot.py'
       - 'core/model_b.py'
@@ -90,4 +92,4 @@ jobs:
       - run: pytest -q tests/test_display_evidence_review.py tests/test_display_evidence_snapshot.py tests/test_prediction_snapshot.py tests/test_class_index_context.py tests/test_condition_evidence.py tests/test_independent_ai_sabcd.py
       - run: pytest -q tests/test_model_b.py tests/test_model_b_archive.py tests/test_model_b_class_reference.py tests/test_prediction_input.py tests/test_dashboard_batch_prediction.py
       - run: pytest -q tests/test_youth_evaluation_trial.py tests/test_game_ui_frames.py tests/test_past_clock_reference.py tests/test_venue_clock_research.py tests/test_complete_clock_results.py tests/test_clock_reference_display.py
-      - run: pytest -q tests/test_dashboard_application_ui.py
+      - run: pytest -q tests/test_dashboard_application_ui.py tests/test_event_past_history_batch.py
