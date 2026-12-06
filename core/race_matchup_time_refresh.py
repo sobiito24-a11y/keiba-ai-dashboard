@@ -17,8 +17,9 @@ def coverage(view):
 
 
 def result_clock_facts(html, race_id):
-    from .youth_past_evidence import parse_late3f
-    """Accept only the requested result page; read its named time column."""
+    """Accept only the requested result page; use explicit published fields."""
+    from .youth_past_evidence import parse_late3f, positive_integer
+    from .past_clock_evidence import going, pace, corner4
     soup = BeautifulSoup(html or "", "html.parser")
     ids = set()
     for node in soup.select('link[rel="canonical"], meta[property="og:url"]'):
@@ -28,6 +29,13 @@ def result_clock_facts(html, race_id):
         ids.update(parse_qs(url.query).get("race_id", []))
     if ids != {race_id}:
         return {}
+    # Never infer a pace from the finish time, or reuse a forecast.
+    race_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".RaceData01"))
+    match=re.search(r"馬場\s*[:：]\s*(稍重|不良|良|稍|重|不)(?![一-龥])",race_text)
+    track=going(match[1]) if match else None
+    pace_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".Race_HaronTime, .Race_HaronTime_Title, .RaceData01, .Pace"))
+    pace_values={pace(v) for v in re.findall(r"ペース\s*[:：]\s*([SMH])\b",pace_text)}
+    actual_pace=next(iter(pace_values)) if len(pace_values)==1 else None
     found, duplicates = {}, set()
     for table in soup.select("table"):
         indices = None
@@ -40,6 +48,14 @@ def result_clock_facts(html, race_id):
                     for label in ("上り","上がり","上り3F","上がり3F","後3F","後３Ｆ"):
                         if label in keys:
                             indices["late3f"]=keys.index(label)
+                            break
+                    for label in ("4角","第4コーナー","4コーナー"):
+                        if label in keys:
+                            indices["corner4"]=keys.index(label)
+                            break
+                    for label in ("コーナー通過順","通過順"):
+                        if label in keys:
+                            indices["passing"]=keys.index(label)
                             break
                 continue
             cells = tr.find_all("td", recursive=False)
@@ -57,7 +73,19 @@ def result_clock_facts(html, race_id):
             if name in found:
                 duplicates.add(name)
             late = parse_late3f(cells[indices["late3f"]].get_text(" ",strip=True)) if "late3f" in indices else None
-            found[name] = dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
+            c=positive_integer(cells[indices["corner4"]].get_text(" ",strip=True)) if "corner4" in indices else None
+            if c is None and "passing" in indices:
+                raw=cells[indices["passing"]].get_text(" ",strip=True)
+                # Four explicit numeric positions only; two or three positions
+                # do not prove which physical corners were passed.
+                if re.fullmatch(r"\s*[1-9]\d*(?:\s*[-－]\s*[1-9]\d*){3}\s*",raw):
+                    raw=re.sub(r"\s*[-－]\s*"," ",raw)
+                c=corner4(raw)
+            row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
+            if c is not None and c<=40:row["past_corner4"]=c
+            if track is not None:row["past_going"]=track
+            if actual_pace is not None:row["past_pace"]=actual_pace
+            found[name]=row
     return {k:v for k,v in found.items() if k not in duplicates}
 
 
@@ -72,11 +100,13 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     horses, columns, _ = race_columns(view)
     names = {str(h["no"]):normalize_name(h.get("name")) for h in horses}
     from .past_clock_evidence import facts
-    late_known=set()
+    known_fields={}
+    required=("finish_time","past_late3f_seconds","past_pace","past_going","past_corner4")
     for h in view:
         for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
-            if isinstance(run,dict) and facts(run)["past_late3f_seconds"] is not None:
-                late_known.add((str(h.get("no")),str(run.get("race_id"))))
+            if isinstance(run,dict):
+                k=(str(h.get("no")),str(run.get("race_id")))
+                known_fields.setdefault(k,set()).update(k for k,v in facts(run).items() if v is not None)
     jobs = []
     for race in columns:
         rid = race["id"]
@@ -90,7 +120,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             host = "race.netkeiba.com"
         else:
             continue
-        missing = {no:r for no,r in race["entries"].items() if (not r["time"] or (no,rid) not in late_known) and names.get(no)}
+        missing = {no:r for no,r in race["entries"].items() if (not r["time"] or not set(required).issubset(known_fields.get((str(no),rid),set()))) and names.get(no)}
         if missing:
             jobs.append((rid,host,missing))
     def get(job):
@@ -113,7 +143,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             if not published or published["finish"] != run["finish"]:
                 continue
             out.append((no,dict(date=run["date"],race_id=rid,venue=run["venue"],
-                distance=run["distance"],finish=run["finish"],finish_time=published["finish_time"],past_late3f_seconds=published["past_late3f_seconds"],
+                distance=run["distance"],finish=run["finish"],**{k:v for k,v in published.items() if k!="finish"},
                 finish_time_source_url=url,source="verified_past_result")))
         return out
     histories = {}
