@@ -82,7 +82,7 @@ def pickup_html(view):
     """Use the existing Top5/reference membership, presented in horse-number order."""
     selected = select_indices(view, "no")
     if not selected:
-        return '<p class="no-data">保存されたレースピックアップはありません</p>'
+        return '<p class="no-data">保存された従来候補はありません</p>'
     cards = []
     comparison_cells = records(view)
     has_research_evidence = False

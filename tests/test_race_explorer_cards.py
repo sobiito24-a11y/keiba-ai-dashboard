@@ -74,7 +74,7 @@ def test_no_reference_does_not_fill_a_sixth_card():
     horses = [horse(no) for no in range(1, 9)]
     horses[5]["mark"] = "—"
     assert len(BeautifulSoup(pickup_html(horses), "html.parser").select(".pickup-card")) == 5
-    assert "保存されたレースピックアップはありません" in pickup_html([])
+    assert "保存された従来候補はありません" in pickup_html([])
 
 
 @pytest.mark.parametrize("mode", ["jra", "nar"])
