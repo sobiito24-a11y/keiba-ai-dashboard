@@ -38,6 +38,9 @@ on:
       - 'tests/test_display_evidence_snapshot.py'
       - 'core/display_evidence_review.py'
       - 'core/youth_evaluation_trial.py'
+      - 'core/youth_past_evidence.py'
+      - 'core/game_ui_frames.py'
+      - 'tests/test_game_ui_frames.py'
       - 'tests/test_youth_evaluation_trial.py'
       - 'tools/review_display_evidence.py'
       - 'tests/test_display_evidence_review.py'
@@ -70,4 +73,4 @@ jobs:
       - run: pytest -q tests/test_race_explorer_selected_evidence.py tests/test_race_explorer_compact_materials.py tests/test_jra_class_evidence_chips.py tests/test_race_explorer_cards.py tests/test_race_explorer_ui.py tests/test_race_explorer_columns.py tests/test_nar_official_odds.py tests/test_nar_odds_live_panel.py tests/test_jra_netkeiba_odds.py tests/test_research_positioning.py tests/test_research_suitability_attention.py tests/test_research_six_dimensions.py tests/test_race_tendency.py
       - run: pytest -q tests/test_display_evidence_review.py tests/test_display_evidence_snapshot.py tests/test_prediction_snapshot.py tests/test_class_index_context.py tests/test_condition_evidence.py tests/test_independent_ai_sabcd.py
       - run: pytest -q tests/test_model_b.py tests/test_model_b_archive.py tests/test_model_b_class_reference.py tests/test_prediction_input.py tests/test_dashboard_batch_prediction.py
-      - run: pytest -q tests/test_youth_evaluation_trial.py
+      - run: pytest -q tests/test_youth_evaluation_trial.py tests/test_game_ui_frames.py
