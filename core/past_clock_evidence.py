@@ -87,7 +87,7 @@ def compact_html(cells,key):
     html = "".join('<small class="run-observed-clock" title="'+title+'">'+" / ".join(parts)+'</small>'
                    for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(second,"過去走の実績ペース・馬場・実4角"))
                    if parts)
-    if r["finish_time"] and key+"_clock_reference" in cells:
+    if r["finish_time"] and (cells.get(key+"_clock_reference") or {}).get("races"):
         from .clock_reference_display import label,delta_label
         ref=cells.get(key+"_clock_reference")
         text=label(ref)
@@ -136,7 +136,7 @@ def coverage(view):
     """Count the same dated three slots shown in the table, not other races."""
     from .candidate_profile import day
     total=0
-    counts=dict(finish_time=0,past_late3f_seconds=0,past_late3f_rank=0,past_pace=0,past_corner4=0)
+    counts=dict(finish_time=0,past_late3f_seconds=0,past_late3f_rank=0,past_pace=0,past_going=0,past_corner4=0)
     for h in view:
         ctx=h.get("race_context") or {}
         cutoff=day(ctx.get("race_date") or ctx.get("date"))
