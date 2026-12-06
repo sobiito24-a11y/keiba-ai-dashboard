@@ -65,9 +65,16 @@ def compact_html(cells,key):
     if r["past_pace"]: second.append('<span class="past-pace-'+r["past_pace"]+'">'+r["past_pace"]+'</span>')
     if r["past_going"]: second.append(escape(r["past_going"]))
     if r["past_corner4"] is not None: second.append("4角"+str(r["past_corner4"]))
-    return "".join('<small class="run-observed-clock" title="'+title+'">'+" / ".join(parts)+'</small>'
+    html = "".join('<small class="run-observed-clock" title="'+title+'">'+" / ".join(parts)+'</small>'
                    for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(second,"過去走の実績ペース・馬場・実4角"))
                    if parts)
+    if r["finish_time"] and key+"_clock_reference" in cells:
+        from .clock_reference_display import label,delta_label
+        ref=cells.get(key+"_clock_reference")
+        text=label(ref)
+        delta=delta_label(ref)
+        html+='<small class="run-observed-clock" title="同条件の過去3着内馬の参考値。年齢・組等に未確認の条件あり。評価点には不使用。">'+escape(text)+(' / '+escape(delta) if delta else '')+'</small>'
+    return html
 
 
 def restore_observations(view, archive, race_id, target_date):
