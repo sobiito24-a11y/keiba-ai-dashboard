@@ -304,6 +304,21 @@ def saved_class_evidence(source):
                    class_raw=raw.get("race_data2") or raw.get("class_raw_text") or raw.get("class_raw") or raw.get("class_text"),
                    class_grade_raw=raw.get("race_grade") or raw.get("class_badge_raw"),
                    source="saved_past_block")
+        # Preserve explicit historical facts from older archives instead of
+        # discarding them during normalization.
+        from .past_clock_evidence import facts as clock_facts
+        from .youth_past_evidence import parse_head_count, parse_late3f
+        from .past_clock_evidence import pace, going, corner4
+        saved=dict(raw)
+        saved["finish_time"]=run.get("finish_time")
+        saved["past_late3f_seconds"]=parse_late3f(raw.get("past_late3f_seconds") or raw.get("Data21"))
+        saved["past_pace"]=pace(raw.get("past_pace") or raw.get("Data13"))
+        saved["past_going"]=going(raw.get("past_going") or raw.get("Data11"))
+        saved["past_head_count"]=parse_head_count(raw.get("past_head_count") or raw.get("head_count"),run.get("finish"))
+        if not saved.get("past_corner4"):saved["past_corner4"]=corner4(raw.get("Data20") or raw.get("passing_order"),saved["past_head_count"])
+        run.update({k:v for k,v in clock_facts(saved).items() if v is not None})
+        if saved["past_head_count"]:run["past_head_count"]=saved["past_head_count"]
+        if raw.get("past_turn") or run.get("turn"):run["past_turn"]=raw.get("past_turn") or run.get("turn")
         result.append(run)
     return result
 
