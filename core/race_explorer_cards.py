@@ -142,7 +142,7 @@ def _stat(label, content, key):
     return '<div class="detail-stat" data-metric="' + plain(key) + '"><small>' + plain(label) + '</small>' + content + '</div>'
 
 
-def _runs_html(facts, notes=None):
+def _runs_html(facts, notes=None, cells=None):
     from .past_clock_evidence import facts as clock_facts
     by_label = {}
     notes = notes if isinstance(notes, Mapping) else {}
@@ -150,9 +150,14 @@ def _runs_html(facts, notes=None):
         if isinstance(run, Mapping) and run.get("label") in RUN_LABELS:
             by_label.setdefault(run["label"], run)
     cards = []
+    cells = cells or {}
     for label in RUN_LABELS:
         run = by_label.get(label, {})
         clock = clock_facts(run)
+        from .clock_reference_display import label as ref_label, delta_label
+        key = {"3走前":"run_old","2走前":"run_middle","前走":"run_latest"}[label]
+        ref = cells.get(key+"_clock_reference")
+        reference_line = ((ref_label(ref) + (" / "+delta_label(ref) if delta_label(ref) else "")) if clock["finish_time"] else None)
         cards.append(
             '<article class="detail-run"><h5>' + plain(label) + '</h5>'
             '<div class="detail-run-result"><span><small>着順</small><b>' +
@@ -164,7 +169,7 @@ def _runs_html(facts, notes=None):
                               ("開催条件", run.get("condition")),
                               ("クラス", run.get("class_raw"))) + tuple((k,v) for k,v in (
                               ("走破タイム",clock["finish_time"]),("上がり3F",clock["past_late3f_seconds"]),
-                              ("実績ペース",clock["past_pace"]),("馬場",clock["past_going"]),("実4角",clock["past_corner4"])) if v is not None), "detail-run-facts") +
+                              ("実績ペース",clock["past_pace"]),("馬場",clock["past_going"]),("実4角",clock["past_corner4"]),("クラス別参考",reference_line)) if v is not None), "detail-run-facts") +
             ('<p class="detail-run-short-review"><b>競馬新聞短評</b>：' + value(notes[label]) + '</p>'
              if notes.get(label) else '') + '</article>')
     return '<div class="detail-runs">' + ''.join(cards) + '</div>'
@@ -801,6 +806,9 @@ def detail_html(horse, four_trial=None):
         )
     from .research_six_dimensions import detail_html as six_factor_detail_html
     factor_html = six_factor_detail_html(horse)
+    essential = {"騎手継続・変更","前走比","前走間隔","想定脚質","騎手複勝率・走数","当日馬体重","連対時馬体重","調教評価"}
+    basic_main = [(k,v) for k,v in basic if k in essential and v not in (None,"","未取得")]
+    basic_extra = [(k,v) for k,v in basic if k not in essential]
     grade = cells.get("research_sabcd")
     grade_text = grade if grade in ("S","A","B","C","D") else "未取得"
     return (
@@ -814,26 +822,27 @@ def detail_html(horse, four_trial=None):
         ('<p class="detail-missing-metrics">未取得：' + '・'.join(plain(label) for label in missing) + '</p>' if missing else '') +
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
-        _observation_html(cells, facts) +
-        _four_ability_detail_html(horse,cells,facts) +
-        _condition_review_html(cells, facts, horse) +
-        _past_run_review_html(horse, cells, facts) +
-        _class_history_html(horse, facts) +
-        '<section class="detail-basic-section"><h4>基本情報・当日データ</h4>' +
-        _definition_list(basic, "detail-basic") + nar_body_weight_detail_html(horse) + '</section>' +
-        '<section class="detail-history"><h4>過去3走・競馬新聞短評</h4>' +
-        _runs_html(facts, horse.get("jra_past_short_notes")) + _index_trend_html(cells) + '</section>' +
-        career_html +
+        '<section class="detail-history"><h4>過去3走</h4>' +
+        _runs_html(facts, horse.get("jra_past_short_notes"), cells) +
+        '<p class="detail-note">参考中央値は同会場・距離・クラス表記・コース・馬場・ペースの過去3着内馬。年齢・組等未確認、母数3R未満は差を表示しません。評価に未使用。</p></section>' +
         '<section class="detail-conditions"><h4>コース・距離実績</h4>' +
         _conditions_html(facts) + '</section>' +
-        '<section class="detail-changes"><h4>状態・変更情報</h4>' +
-        _definition_list(states, "detail-state-facts") +
+        '<section class="detail-basic-section"><h4>今回の状態・変更</h4>' +
+        (_definition_list(basic_main, "detail-basic") if basic_main else '<p class="no-data">未取得</p>') + '</section>' +
+        '<details class="detail-history-drawer"><summary>過去走・適性の詳しい内訳</summary>' +
+        _observation_html(cells, facts) +
+        _condition_review_html(cells, facts, horse) +
+        _past_run_review_html(horse, cells, facts) +
+        _class_history_html(horse, facts) + _index_trend_html(cells) + career_html + '</details>' +
+        '<details class="detail-context-drawer"><summary>基本情報・新聞・厩舎コメント</summary>' +
+        _definition_list(basic_extra, "detail-basic") + nar_body_weight_detail_html(horse) +
+        '<section class="detail-changes"><h4>変更情報の補足</h4>' +
         ('<ul>' + changes + '</ul>' if changes else '') + '</section>' +
         '<section class="detail-source-comment"><h4>厩舎コメント原文</h4>' +
         ('<p class="detail-comment-source">出典：' + value(source) + '</p>' if source else '') +
-        '<p class="detail-comment-original">' + original + '</p></section>' +
+        '<p class="detail-comment-original">' + original + '</p></section></details>' +
         '<details class="detail-model-drawer"><summary>AIの算出根拠・研究情報（任意）</summary>' +
-        independent_reason_html(horse, cells) + second_look_html(horse) +
+        independent_reason_html(horse, cells) + second_look_html(horse) + _four_ability_detail_html(horse,cells,facts) +
         ('<details class="detail-quick-evidence" aria-label="従来のプラス・注意材料"><summary>従来の判断材料（比較用）</summary>' +
          '<h4>プラス・注意材料</h4><div class="detail-quick-evidence-chips">' +
          quick_materials + '</div><p>比較用の材料です。買い推奨ではありません。全文は下の詳細欄で確認できます。</p></details>'
