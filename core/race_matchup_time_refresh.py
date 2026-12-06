@@ -19,7 +19,7 @@ def coverage(view):
 def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None):
     """Accept only the requested result page; use explicit published fields."""
     from .youth_past_evidence import parse_late3f, positive_integer
-    from .past_clock_evidence import going, pace, corner4, initial_position
+    from .past_clock_evidence import going, pace, corner4, initial_position, last_position
     soup = BeautifulSoup(html or "", "html.parser")
     ids = set()
     for node in soup.select('link[rel="canonical"], meta[property="og:url"]'):
@@ -100,9 +100,10 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                 duplicates.add(name)
             late = parse_late3f(cells[indices["late3f"]].get_text(" ",strip=True)) if "late3f" in indices else None
             c=positive_integer(cells[indices["corner4"]].get_text(" ",strip=True)) if "corner4" in indices else None
-            initial=None
+            initial,last=None,None
             if "passing" in indices:
                 initial=initial_position(cells[indices["passing"]].get_text(" ",strip=True),expected)
+                last=last_position(cells[indices["passing"]].get_text(" ",strip=True),expected)
             if c is None and "passing" in indices:
                 raw=cells[indices["passing"]].get_text(" ",strip=True)
                 # Four explicit numeric positions only; two or three positions
@@ -115,6 +116,7 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                     if len(positions)==len(recorded_corners):c=positive_integer(positions[-1])
             row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
             if initial is not None:row["past_initial_position"]=initial
+            if last is not None:row["past_last_position"]=last
             if "early3f" in indices and race_id[4:6] in {f"{i:02d}" for i in range(1,11)}:
                 early=parse_late3f(cells[indices["early3f"]].get_text(" ",strip=True).removeprefix("前"))
                 if early is not None:row["past_early3f_seconds"]=early
@@ -159,7 +161,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     known_fields={}
     known_heads={}
     from .youth_past_evidence import parse_head_count
-    required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_corner4","past_initial_position")
+    required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_last_position","past_initial_position")
     for h in view:
         for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
             if isinstance(run,dict):

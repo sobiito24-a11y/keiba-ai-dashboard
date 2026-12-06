@@ -9,7 +9,7 @@ from urllib.parse import urlparse,parse_qs,urlencode
 from bs4 import BeautifulSoup
 from .game_ui_frames import normalize_name
 from .race_matchup_display import observed_time,_day
-from .past_clock_evidence import going,corner4,initial_position
+from .past_clock_evidence import going,corner4,initial_position,last_position
 from .youth_past_evidence import parse_late3f
 from .nar_class_history_official import VENUES
 
@@ -92,6 +92,8 @@ def parse_result(html,url,rid,run,expected_heads=None):
                 v=normalize_name(next(iter(cells[ix["passing"]].stripped_strings),""))
                 initial=initial_position(v,expected_heads)
                 if initial is not None:row["past_initial_position"]=initial
+                last=last_position(v,expected_heads)
+                if last is not None:row["past_last_position"]=last
                 if re.fullmatch(r"0*[1-9]\d*(?:[-－]0*[1-9]\d*){3}",v):
                     c=corner4(" ".join(str(int(x)) for x in re.split(r"[-－]",v)))
                     if c:row["past_corner4"]=c

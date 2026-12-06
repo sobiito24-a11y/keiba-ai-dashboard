@@ -38,19 +38,26 @@ def corner4(value, heads=None):
     field=positive_integer(heads)
     return n if n and n<=40 and (field is None or n<=field) else None
 
-def initial_position(value, heads=None):
-    """First published corner position, not a start or 600m measurement."""
+def passing_endpoints(value, heads=None):
+    """First and last recorded positions; neither is a sectional time."""
     raw=text(value)
-    # Newspaper uses four slots; result tables can omit unused corners.
-    if re.fullmatch(r"\d+(?:[-－]\d+){1,3}",raw):
-        parts=re.split(r"[-－]",raw)
+    if re.fullmatch(r"\d+(?:\s*[-－]\s*\d+){1,3}",raw):
+        parts=re.split(r"\s*[-－]\s*",raw)
     else:
         parts=raw.split()
     if not 2<=len(parts)<=4 or not all(re.fullmatch(r"\d+|-|―|—",p) for p in parts):
-        return None
+        return None,None
     known=[int(p) for p in parts if p.isdigit()]
     field=positive_integer(heads)
-    return known[0] if known and all(1<=p<=40 and (not field or p<=field) for p in known) else None
+    if not known or not all(1<=p<=40 and (not field or p<=field) for p in known):
+        return None,None
+    return known[0],known[-1]
+
+def initial_position(value, heads=None):
+    return passing_endpoints(value,heads)[0]
+
+def last_position(value, heads=None):
+    return passing_endpoints(value,heads)[1]
 
 def historical_jra(run):
     rid=text(run.get("race_id"))
@@ -78,8 +85,10 @@ def facts(run):
     efield=positive_integer(run.get("past_early3f_field"))
     valid_early=early is not None and erank and efield and 1<efield<=40 and erank<=efield and (heads is None or heads==efield)
     initial=positive_integer(run.get("past_initial_position"))
+    last=positive_integer(run.get("past_last_position")) or c
     return dict(finish_time=t, past_late3f_seconds=late,
                 past_initial_position=initial if initial and initial<=40 and (heads is None or initial<=heads) else None,
+                past_last_position=last if last and last<=40 and (heads is None or last<=heads) else None,
                 past_early3f_rank=erank if valid_early else None,
                 past_early3f_field=efield if valid_early else None,
                 past_late3f_rank=rank if valid_rank else None,
@@ -110,7 +119,7 @@ def early_label(run):
 def compact_html(cells,key):
     """Two short lines, only for observed fields; no guessed baseline."""
     r=facts({k:cells.get(key+"_"+k) for k in
-        ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field","past_pace","past_going","past_corner4","past_initial_position","past_early3f_seconds","past_early3f_rank","past_early3f_field")})
+        ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field","past_pace","past_going","past_corner4","past_initial_position","past_last_position","past_early3f_seconds","past_early3f_rank","past_early3f_field")})
     first=[]
     central_front=bool(cells.get(key+"_historical_jra") and r["past_early3f_seconds"] is not None)
     if r["finish_time"]: first.append(escape(r["finish_time"]))
@@ -130,12 +139,14 @@ def compact_html(cells,key):
     second=[]
     if r["past_pace"]: second.append('<span class="past-pace-'+r["past_pace"]+'">'+r["past_pace"]+'</span>')
     if r["past_going"]: second.append(escape(r["past_going"]))
-    if r["past_initial_position"] is not None and r["past_corner4"] is not None:
-        second.append(f"序盤{r['past_initial_position']}→4角{r['past_corner4']}")
-    elif r["past_initial_position"] is not None:second.append("序盤"+str(r["past_initial_position"]))
-    elif r["past_corner4"] is not None: second.append("4角"+str(r["past_corner4"]))
+    first_pos,last_pos=r["past_initial_position"],r["past_last_position"]
+    last_label="4角" if r["past_corner4"] is not None and r["past_corner4"]==last_pos else "終盤"
+    if first_pos is not None and last_pos is not None:
+        second.append(f"序盤{first_pos}→{last_label}{last_pos}")
+    elif first_pos is not None:second.append("序盤"+str(first_pos))
+    elif last_pos is not None:second.append(last_label+str(last_pos))
     html = "".join('<small class="run-observed-clock" title="'+title+'">'+" / ".join(parts)+'</small>'
-                   for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(early_line,"当該馬の前半3F（新聞掲載値等）。順位は全頭確認時のみ"),(rear_line,"当該馬の後半3F・上がり順位"),(second,"序盤は最初に記録された通過順位・実4角"))
+                   for parts,title in ((first,"実測走破タイム・上がり3F（秒）"),(early_line,"当該馬の前半3F（新聞掲載値等）。順位は全頭確認時のみ"),(rear_line,"当該馬の後半3F・上がり順位"),(second,"最初と最後の実測通過順位（4角が明示される場合は4角）"))
                    if parts)
     if r["finish_time"] and (cells.get(key+"_clock_reference") or {}).get("races"):
         from .clock_reference_display import label,delta_label
@@ -186,7 +197,7 @@ def coverage(view):
     """Count the same dated three slots shown in the table, not other races."""
     from .candidate_profile import day
     total=0
-    counts=dict(finish_time=0,past_late3f_seconds=0,past_late3f_rank=0,past_pace=0,past_going=0,past_corner4=0,past_initial_position=0,past_early3f_seconds=0,past_early3f_rank=0)
+    counts=dict(finish_time=0,past_late3f_seconds=0,past_late3f_rank=0,past_pace=0,past_going=0,past_corner4=0,past_initial_position=0,past_last_position=0,past_early3f_seconds=0,past_early3f_rank=0)
     for h in view:
         ctx=h.get("race_context") or {}
         cutoff=day(ctx.get("race_date") or ctx.get("date"))

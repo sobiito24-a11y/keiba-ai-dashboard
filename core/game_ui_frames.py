@@ -146,13 +146,14 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
             raw_time = re.search(r"(?<![0-9])\d{1,2}:[0-5]\d\.\d{1,2}(?![0-9])", str((run.get("raw") or {}).get("Data09") or ""))
             from .past_finish_margin import finish_margin, short_note
             gap, note, published_time, late3f, going_raw, pace_raw, early_raw, passing_raw = past_fields.get((no,run["race_id"]), (None,) * 8)
-            from .past_clock_evidence import clock, pace, going, corner4, early3f, initial_position
+            from .past_clock_evidence import clock, pace, going, corner4, early3f, initial_position, last_position
             from .youth_past_evidence import parse_late3f, parse_head_count
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
                 finish_time=clock(published_time) or (clock(raw_time[0]) if raw_time else None),
                 past_pace=pace(pace_raw), past_going=going(going_raw),
                 past_corner4=corner4(passing_raw, run.get("head_count")),
                 past_initial_position=initial_position(passing_raw,run.get("head_count")),
+                past_last_position=last_position(passing_raw,run.get("head_count")),
                 past_early3f_seconds=early3f(early_raw),
                 past_turn=run.get("turn") or None,
                 finish_margin=finish_margin(gap,finish),
@@ -344,7 +345,7 @@ def saved_class_evidence(source):
         # Both the flat legacy archive and the newspaper raw payload are
         # observed sources. Prefer the explicit normalized value if valid.
         nested=raw.get("raw") if isinstance(raw.get("raw"),dict) else {}
-        from .past_clock_evidence import clock, early3f, initial_position
+        from .past_clock_evidence import clock, early3f, initial_position, last_position
         def observed_field(key):
             return raw.get(key) or nested.get(key)
         saved["finish_time"]=run.get("finish_time") or clock(observed_field("Data12"))
@@ -353,6 +354,7 @@ def saved_class_evidence(source):
         saved["past_going"]=going(raw.get("past_going") or observed_field("Data11"))
         saved["past_head_count"]=parse_head_count(raw.get("past_head_count") or raw.get("head_count") or observed_field("Data05"),run.get("finish"))
         if not saved.get("past_initial_position"):saved["past_initial_position"]=initial_position(observed_field("Data20") or raw.get("passing_order"),saved["past_head_count"])
+        if not saved.get("past_last_position"):saved["past_last_position"]=last_position(observed_field("Data20") or raw.get("passing_order"),saved["past_head_count"])
         if not saved.get("past_corner4"):saved["past_corner4"]=corner4(observed_field("Data20") or raw.get("passing_order"),saved["past_head_count"])
         if saved.get("past_early3f_seconds") is None:
             saved["past_early3f_seconds"]=early3f(observed_field("Data19"))

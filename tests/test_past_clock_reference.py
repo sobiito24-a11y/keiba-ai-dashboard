@@ -317,3 +317,27 @@ def test_first_section_and_position_are_independent_of_finish_and_late_rank():
     cells["run_latest_historical_jra"]=False
     assert "前36.5" not in compact_html(cells,"run_latest")
     assert "序盤3→4角2" in compact_html(cells,"run_latest")
+
+
+def test_passing_endpoints_from_newspaper_boxes_and_two_corner_result():
+    from core.past_clock_evidence import passing_endpoints,compact_html
+    from core.race_matchup_time_refresh import result_clock_facts
+    assert passing_endpoints("- - 2 2",16)==(2,2)
+    assert passing_endpoints("2 2 2 1",12)==(2,1)
+    assert passing_endpoints("- - 8 10",16)==(8,10)
+    assert passing_endpoints("02-01",12)==(2,1)
+    assert passing_endpoints("2 3 - -",12)==(2,3)
+    assert passing_endpoints("- - - -",16)==(None,None)
+    assert passing_endpoints("- - 17 2",16)==(None,None)
+    rid="202605050608"
+    html=f'<link rel="canonical" href="https://race.netkeiba.com/race/result.html?race_id={rid}">'
+    html+='<table id="All_Result_Table"><tr><th>着順</th><th>馬名</th><th>タイム</th><th>後3F</th><th>コーナー<br/>通過順</th></tr>'
+    html+='<tr><td>2</td><td><a href="/horse/2023103696">マーゴットサンズ</a></td><td>1:24.3</td><td>37.0</td><td>2-2</td></tr></table>'
+    row=result_clock_facts(html,rid)["マーゴットサンズ"]
+    assert row["past_initial_position"]==row["past_last_position"]==2
+    assert "past_corner4" not in row
+    cells={"run_latest_"+k:v for k,v in row.items()}
+    rendered=compact_html(cells,"run_latest")
+    assert "序盤2→終盤2" in rendered and "上37.0" in rendered
+    cells["run_latest_past_corner4"]=2
+    assert "序盤2→4角2" in compact_html(cells,"run_latest")
