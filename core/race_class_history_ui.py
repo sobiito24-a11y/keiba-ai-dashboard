@@ -174,11 +174,10 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         if mode=="jra":
             st.caption(f"上がり結合：{before_clock['past_late3f_seconds']}→{clock_counts['past_late3f_seconds']}/{clock_total}走")
             if clock_counts["past_late3f_seconds"] < clock_total:
-                with st.expander("中央・地方 過去結果の取得診断",expanded=True):
-                    for provider in sorted({a["provider"] for a in provider_audit}):
-                        attempts=[a for a in provider_audit if a["provider"]==provider]
-                        st.caption(f"{provider}：{len(attempts)}件接続試行／結果表 {sum(bool(a['rows']) for a in attempts)}件／上がり照合 {sum(a['matched_sectional'] for a in attempts)}走／通信失敗 {sum('error' in a for a in attempts)}件")
-                    if not provider_audit:st.caption("過去結果取得対象なし（ID・会場・日付・着順または取得済み項目を確認）")
+                for provider in sorted({a["provider"] for a in provider_audit}):
+                    attempts=[a for a in provider_audit if a["provider"]==provider]
+                    st.caption(f"{provider}：{len(attempts)}件接続試行／結果表 {sum(bool(a['rows']) for a in attempts)}件／上がり照合 {sum(a['matched_sectional'] for a in attempts)}走／通信失敗 {sum('error' in a for a in attempts)}件")
+                if not provider_audit:st.caption("過去結果取得対象なし（ID・会場・日付・着順または取得済み項目を確認）")
         if clock_total and clock_counts["past_late3f_seconds"] < clock_total:
             st.caption("上がり未取得：公開欄の欠損・接続・レースID・馬名・着順の照合など、いずれかの条件が未確認。順位は全頭確認時のみ表示します。")
         known, total = _counts(shown, mode)
