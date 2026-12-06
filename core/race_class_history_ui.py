@@ -21,7 +21,7 @@ def _missing_clock_material(run):
     # even when class, finish time and margin are already available.
     return any(f[k] is None for k in (
         "finish_time", "past_late3f_seconds", "past_pace",
-        "past_going", "past_corner4"))
+        "past_going", "past_corner4","past_initial_position"))
 
 
 def _needs_jra_alternate(fresh, names):
@@ -121,6 +121,28 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                     fresh[no] = merge_class_history(fresh.get(no, []), rows, date)
             except requests.RequestException:
                 messages.append("中央別経路：接続できません")
+        if mode=="jra":
+            # The public analysis newspaper can expose individual front 3F
+            # that the ordinary result table does not publish. Read only
+            # the visible fields, not its forecasts or gated dummy rows.
+            from .past_clock_evidence import facts as clock_facts,historical_jra
+            slots=[r for h in shown for r in (h.get("explorer_facts") or {}).get("runs",[])
+                   if historical_jra(r) and r.get("finish")]
+            if any(clock_facts(r)["past_early3f_seconds"] is None for r in slots):
+                try:
+                    master=requests.get(f"https://race.netkeiba.com/race/newspaper_master.html?race_id={rid}",
+                        headers=headers,timeout=min(timeout,7))
+                    master.raise_for_status()
+                    if master.apparent_encoding:master.encoding=master.apparent_encoding
+                    extra,_=newspaper_class_history(master.text,rid,names,date)
+                    from .game_ui_frames import merge_class_history
+                    keep=("date","race_id","venue","distance","surface","finish","past_head_count",
+                          "past_early3f_seconds","past_initial_position","past_corner4")
+                    for no,rows in extra.items():
+                        observed=[{k:r.get(k) for k in keep} for r in rows if historical_jra(r)]
+                        fresh[no]=merge_class_history(fresh.get(no,[]),observed,date)
+                except requests.RequestException:
+                    messages.append("前半3F：新聞別経路に接続できません")
         if fresh:
             from .game_ui_frames import merge_class_history
             for no, runs in fresh.items():
