@@ -161,3 +161,43 @@ def test_legacy_history_preserves_observed_clock_fields():
     row=saved_class_evidence(source)[0]
     assert row["past_late3f_seconds"]==37.4 and row["past_late3f_rank"]==2
     assert row["past_pace"]=="H" and row["past_going"]=="重"
+
+
+def test_champions_cup_legacy_nar_start_is_not_lost():
+    from core.game_ui_frames import saved_class_evidence, supplement_class_facts,historical_venue
+    from core.race_matchup_display import _history
+    from core.race_explorer_columns import _past_class
+    source={"_past_runs":[dict(label="前走",position=1,race_date="2026-09-30",
+        race_id="202643093011",racecourse="",surface="ダ",distance=1800,direction="左",
+        race_name="第73回日本テレビ盃 JpnII",value=96,class_label="G2")]}
+    saved=saved_class_evidence(source)[0]
+    assert saved["venue"]=="船橋"
+    assert _past_class(saved,"jra")=="Jpn2"
+    original=dict(saved,venue="未取得",label="前走",condition="ダ1800m・左",time_index=96)
+    facts=dict(runs=[original],saved_class_history=[original])
+    supplement_class_facts(facts,[saved],"2026-12-06")
+    run=facts["runs"][0]
+    assert run["venue"]=="船橋" and run["time_index"]==96 and "船橋" in run["condition"]
+    h=dict(no="11",name="ミッキーファイト",mode="jra",race_context={"race_date":"2026-12-06"},explorer_facts=facts)
+    history,_=_history(h)
+    assert "202643093011" in history
+    assert historical_venue("202643093011","2026-09-29") is None
+    assert historical_venue("202643093011","2026-09-30")=="船橋"
+
+
+def test_independent_result_source_routes_and_reads_named_columns():
+    from core.historical_result_alternates import alternate_url,parse_result
+    rid="202643093011"
+    run=dict(date="2026-09-30",venue="船橋")
+    url=alternate_url(rid,run)
+    assert "keiba.go.jp" in url and "k_babaCode=19" in url
+    html='<h4>2026年9月30日（水） 船 橋 第11競走 競走成績 2頭</h4>'
+    html+='<table><tr><th>着順</th><th>馬名</th><th>タイム</th><th>上り3F</th><th>通過順</th></tr>'
+    html+='<tr><td>1</td><td>ミッキーファイト</td><td>1:52.1</td><td>36.8</td><td>3-3-3-1</td></tr>'
+    html+='<tr><td>2</td><td>テスト馬</td><td>1:52.7</td><td>37.4</td><td>1-1-1-2</td></tr></table>'
+    rows=parse_result(html,url,rid,run,2)
+    assert rows["ミッキーファイト"]["past_late3f_seconds"]==36.8
+    assert rows["ミッキーファイト"]["past_late3f_rank"]==1
+    assert parse_result(html.replace("9月30日","9月29日"),url,rid,run,2)=={}
+    assert parse_result(html,url.replace("k_raceNo=11","k_raceNo=10"),rid,run,2)=={}
+    assert alternate_url("202608050211",dict(date="2026-11-08",venue="京都"))=="https://sports.yahoo.co.jp/keiba/race/result/2608050211"
