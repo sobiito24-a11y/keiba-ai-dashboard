@@ -208,6 +208,10 @@ def _predict_race_snapshot(
     if explicit and explicit != {bundle.race_id}:
         raise ValueError("予想レースIDとHTMLのレースIDが一致しません")
     result.race_info = {**info, "race_id": bundle.race_id}
+    # Some predictors have no canonical ID until the validated batch bundle
+    # is attached. Re-run the read-only history adapter before serialization.
+    from .game_ui_frames import attach_saved_frames
+    result = attach_saved_frames(result, bundle.html_files)
     return race_snapshot_from_result(result, source_files=bundle.file_names)
 
 
