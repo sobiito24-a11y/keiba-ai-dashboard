@@ -310,7 +310,7 @@ def test_first_section_and_position_are_independent_of_finish_and_late_rank():
     cells={"run_latest_"+k:v for k,v in rows["馬1"].items()}
     cells["run_latest_historical_jra"]=True
     out=compact_html(cells,"run_latest")
-    assert "前36.5" in out and "序盤3→4角2" in out and "上35.0" in out
+    assert "前36.5" in out and "序盤3→4角2" in out and "後35.0" in out
     assert early_label(rows["馬1"])=="36.5秒（3位/3頭）"
     partial=result_clock_facts(html.replace("36.5</td><td>35.0","---</td><td>35.0"),rid)
     assert all("past_early3f_rank" not in r for r in partial.values())
