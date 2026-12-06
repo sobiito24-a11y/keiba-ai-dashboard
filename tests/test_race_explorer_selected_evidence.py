@@ -53,7 +53,7 @@ def test_table_has_no_materials_column_but_raw_values_and_pickup_preserved(mode)
 
 
 @pytest.mark.parametrize("mode", ["jra", "nar"])
-def test_selected_horse_immediately_shows_positive_and_caution_with_full_source(mode):
+def test_selected_horse_prioritizes_history_and_preserves_positive_and_caution(mode):
     horse=sample(mode)
     before=deepcopy(horse)
     doc=BeautifulSoup(detail_html(horse), "html.parser")
@@ -61,7 +61,10 @@ def test_selected_horse_immediately_shows_positive_and_caution_with_full_source(
     assert section
     headline = doc.select_one('.detail-independent-reasons')
     assert doc.select_one('.detail-header').find_next_sibling() is doc.select_one('.detail-evaluation')
-    assert doc.select_one('.detail-evaluation').find_next_sibling() is doc.select_one('.detail-factual-observations')
+    assert doc.select_one('.detail-evaluation').find_next_sibling() is doc.select_one('.detail-history')
+    history_drawer = doc.select_one('details.detail-history-drawer')
+    assert history_drawer and not history_drawer.has_attr('open')
+    assert doc.select_one('.detail-factual-observations').find_parent('details') is history_drawer
     drawer = doc.select_one('details.detail-model-drawer')
     assert drawer and not drawer.has_attr('open')
     assert headline.find_parent('details') is drawer
