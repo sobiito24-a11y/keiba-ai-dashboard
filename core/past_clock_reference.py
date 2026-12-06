@@ -13,6 +13,7 @@ from .past_clock_evidence import facts, seconds
 from .game_ui_frames import normalize_name
 from .youth_past_evidence import positive_integer
 import re
+import unicodedata
 
 VERSION="past-clock-reference-v1"
 MIN_RACES=10
@@ -21,12 +22,17 @@ def day(value):
     try: return date.fromisoformat(str(value)[:10])
     except (ValueError,TypeError): return None
 
+def course_layout(value):
+    raw = re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(value or "")))
+    # Preserve rail A/B/C/D and inner/outer courses rather than merging them.
+    return raw if re.fullmatch(r"(?:左|右)(?:内|外)?(?:[ABCD])?|直(?:[ABCD])?",raw) else None
+
 def key(run):
     c=class_key(run)
     f=facts(run)
-    turn=str(run.get("past_turn") or "").strip()
+    turn=course_layout(run.get("past_turn"))
     # Do not silently merge different course layouts; unknown is not a key.
-    if not c or not f["past_pace"] or not f["past_going"] or turn not in ("左","右","直","左外","右外","左内","右内"):
+    if not c or not f["past_pace"] or not f["past_going"] or not turn:
         return None
     return (*c,turn,f["past_going"],f["past_pace"])
 

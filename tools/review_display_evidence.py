@@ -12,6 +12,7 @@ from core.display_evidence_review import review
 from core.class_index_reference_research import report as class_index_report
 from core.youth_evaluation_trial import review as youth_review
 from core.past_clock_reference import report as clock_report
+from core.venue_clock_research import report as venue_clock_report
 
 
 def main():
@@ -26,6 +27,7 @@ def main():
     report = review(races)
     report['class_index_reference'] = class_index_report(races)
     report['past_clock_reference'] = clock_report(races)
+    report['venue_clock_research'] = venue_clock_report(races)
     report['youth_trial'] = youth_review(races, allow_legacy=args.youth_legacy_reference)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
 
