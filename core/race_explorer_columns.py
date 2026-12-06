@@ -45,7 +45,7 @@ def _past_class(run, mode=None):
     race_name = _text(run.get("race_name"))
     venue = _text(run.get("venue"))
     from .class_index_context import JRA_VENUES, NAR_CLASSES, display_past_class
-    if venue in NAR_CLASSES:
+    if venue in NAR_CLASSES and any(re.search(r"Jpn", _text(run.get(k)) or "", re.I) for k in ("class_raw","class_grade_raw","race_name","official_class_label")):
         parsed=display_past_class(run)
         if parsed and parsed["kind"]=="grade" and parsed["grade"].startswith("JPN"):
             return "Jpn"+parsed["grade"][-1]
