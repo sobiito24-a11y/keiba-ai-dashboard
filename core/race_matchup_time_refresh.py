@@ -19,7 +19,7 @@ def coverage(view):
 def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None):
     """Accept only the requested result page; use explicit published fields."""
     from .youth_past_evidence import parse_late3f, positive_integer
-    from .past_clock_evidence import going, pace, corner4
+    from .past_clock_evidence import going, pace, corner4, initial_position
     soup = BeautifulSoup(html or "", "html.parser")
     ids = set()
     for node in soup.select('link[rel="canonical"], meta[property="og:url"]'):
@@ -46,6 +46,8 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
     pace_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".Race_HaronTime, .Race_HaronTime_Title, .RaceData01, .Pace"))
     pace_values={pace(v) for v in re.findall(r"ペース\s*[:：]\s*([SMH])\b",pace_text)}
     actual_pace=next(iter(pace_values)) if len(pace_values)==1 else None
+    corner_labels={normalize_name(n.get_text(" ",strip=True)) for n in soup.select("th,td")}
+    recorded_corners={i for i in range(1,5) if f"{i}コーナー" in corner_labels or f"第{i}コーナー" in corner_labels}
     found, duplicates = {}, set()
     # Only a complete field with an explicit published field size may be ranked.
     sizes={int(n) for node in soup.select(".RaceData02")
@@ -66,6 +68,10 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                     for label in ("上り","上がり","上り3F","上がり3F","後3F","後３Ｆ"):
                         if label in keys:
                             indices["late3f"]=keys.index(label)
+                            break
+                    for label in ("前3F","前半3F","前半3Fタイム","前半3ハロン"):
+                        if label in keys:
+                            indices["early3f"]=keys.index(label)
                             break
                     for label in ("4角","第4コーナー","4コーナー"):
                         if label in keys:
@@ -94,6 +100,9 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                 duplicates.add(name)
             late = parse_late3f(cells[indices["late3f"]].get_text(" ",strip=True)) if "late3f" in indices else None
             c=positive_integer(cells[indices["corner4"]].get_text(" ",strip=True)) if "corner4" in indices else None
+            initial=None
+            if "passing" in indices:
+                initial=initial_position(cells[indices["passing"]].get_text(" ",strip=True),expected)
             if c is None and "passing" in indices:
                 raw=cells[indices["passing"]].get_text(" ",strip=True)
                 # Four explicit numeric positions only; two or three positions
@@ -101,7 +110,14 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                 if re.fullmatch(r"\s*[1-9]\d*(?:\s*[-－]\s*[1-9]\d*){3}\s*",raw):
                     raw=re.sub(r"\s*[-－]\s*"," ",raw)
                 c=corner4(raw)
+                if c is None and 4 in recorded_corners and re.fullmatch(r"[1-9]\\d*(?:[-－][1-9]\\d*){1,2}",raw):
+                    positions=re.split(r"[-－]",raw)
+                    if len(positions)==len(recorded_corners):c=positive_integer(positions[-1])
             row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
+            if initial is not None:row["past_initial_position"]=initial
+            if "early3f" in indices and race_id[4:6] in {f"{i:02d}" for i in range(1,11)}:
+                early=parse_late3f(cells[indices["early3f"]].get_text(" ",strip=True).removeprefix("前"))
+                if early is not None:row["past_early3f_seconds"]=early
             if c is not None and c<=40:row["past_corner4"]=c
             if track is not None:row["past_going"]=track
             if actual_pace is not None:row["past_pace"]=actual_pace
@@ -110,6 +126,10 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
             and len(found)==expected and all(r["past_late3f_seconds"] is not None for r in found.values())
             and min(r["finish"] for r in found.values())==1
             and all(r["finish"]==1+sum(q["finish"]<r["finish"] for q in found.values()) for r in found.values())):
+        if all(r.get("past_early3f_seconds") is not None for r in found.values()):
+            for row in found.values():
+                row["past_early3f_rank"]=1+sum(q["past_early3f_seconds"]<row["past_early3f_seconds"] for q in found.values())
+                row["past_early3f_field"]=expected
         for row in found.values():
             row["past_late3f_rank"]=1+sum(q["past_late3f_seconds"]<row["past_late3f_seconds"] for q in found.values())
             row["past_late3f_field"]=expected
@@ -139,7 +159,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     known_fields={}
     known_heads={}
     from .youth_past_evidence import parse_head_count
-    required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_corner4")
+    required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_corner4","past_initial_position")
     for h in view:
         for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
             if isinstance(run,dict):
@@ -216,7 +236,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 row.update({k:v for k,v in published.items() if k!="finish" and v is not None})
                 if previous:row={**row,**previous,**{k:v for k,v in row.items() if previous.get(k) is None}}
                 out[no]=row
-            if all(no in out and out[no].get("past_late3f_rank") is not None for no in missing):break
+            if all(no in out and out[no].get("past_late3f_rank") is not None and (not sports or out[no].get("past_initial_position") is not None) for no in missing):break
         return list(out.items()),diagnostics
     histories = {}
     # Bound the number of concurrent public requests; no background worker.
