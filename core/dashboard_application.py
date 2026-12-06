@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.06-167"
+RESUME_RELEASE = "2026.12.06-168"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -172,6 +172,7 @@ def _load_saved_payload(name, payload, *, from_browser=False):
     st.session_state.dashboard_selected_race_id = ""
     st.session_state.dashboard_rendered_race_id = ""
     st.session_state.dashboard_loaded_signature = signature
+    st.session_state.dashboard_loaded_filename = str(name)
     from .dashboard_browser_resume import race_navigation_state
     # Restore only a race that exists in the newly validated archive.
     st.session_state.update(race_navigation_state(event["races"],st.query_params.get("ka_race","")))
@@ -212,7 +213,7 @@ def _render_saved_prediction_open() -> None:
                            not state.get("dashboard_loaded_signature") and
                            not state.get("dashboard_resume_attempted"))
     if state.get("dashboard_loaded_signature"):
-        st.caption("予想データ読み込み済み（端末保存の状態は上の表示を確認）")
+        st.caption("読み込み中のファイル："+str(state.get("dashboard_loaded_filename") or "名前未確認"))
     if isinstance(message,dict) and message.get("id") and message["id"]!=state.get("dashboard_resume_message"):
         state["dashboard_resume_message"]=message["id"]
         kind=message.get("kind")
