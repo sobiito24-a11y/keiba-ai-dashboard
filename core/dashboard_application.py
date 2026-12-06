@@ -101,9 +101,7 @@ def _render_event_history_batch(event):
             st.caption(f"処理 {n}/{len(report)}R・上がり {late}/{slots}走・順位 {rank}/{slots}走・序盤 {initial}/{slots}走・結果表再利用 {sum(r.get('cache_hits',0) for r in report)}件")
             if n<len(report):st.warning("一部未処理です。取得済み情報は保持しています。")
         if any(r.get(KEY,{}).get("horses") for r in event.get("races",[])):
-            st.download_button("補完済み全レースを保存",data=keiba_bytes(event),
-                file_name=keiba_file_name(event),mime="application/zip",key="event_history_batch_download",
-                use_container_width=True)
+            _lazy_archive_download(event,"補完済み全レースを保存","event_history_batch_download")
     return event
 
 
@@ -210,6 +208,8 @@ def _load_saved_payload(name, payload, *, from_browser=False):
     st.session_state.dashboard_loaded_signature = signature
     st.session_state.dashboard_loaded_filename = str(name)
     st.session_state.pop("event_history_batch_report",None)
+    for key in ("prepared_archive_event_history_batch_download","prepared_archive_venue_archive","prepared_archive_all_archive"):
+        st.session_state.pop(key,None)
     from .dashboard_browser_resume import race_navigation_state
     # Restore only a race that exists in the newly validated archive.
     st.session_state.update(race_navigation_state(event["races"],st.query_params.get("ka_race","")))
@@ -447,29 +447,37 @@ def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | 
     return next((dict(item) for item in venue_races if str(item.get("race_id") or "") == current), None)
 
 
+def _lazy_archive_download(event, label, key, *, scope=None):
+    # Avoid repeated normalization / JSON / ZIP of the entire event during
+    # every race navigation. Only prepare an archive on explicit request.
+    cache_key="prepared_archive_"+key
+    cached=st.session_state.get(cache_key)
+    if cached and (cached["races"] is not event.get("races") or cached["scope"]!=scope):
+        st.session_state.pop(cache_key,None)
+        cached=None
+    if st.button(label+"（準備）",key=key+"_prepare",use_container_width=True):
+        payload_event=(subset_event_snapshot(event,race_date=scope[0],race_mode=scope[1],venue=scope[2])
+                       if scope else event)
+        cached=dict(races=event.get("races"),scope=scope,data=keiba_bytes(payload_event),
+                    filename=keiba_file_name(payload_event))
+        st.session_state[cache_key]=cached
+    if cached:
+        st.download_button(label,data=cached["data"],file_name=cached["filename"],
+            mime="application/zip",key=key,use_container_width=True)
+
+
 def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) -> None:
     st.divider()
     st.subheader("Prediction Snapshot保存")
     date = str(selected.get("date") or "")
     mode = str(selected.get("race_mode") or "")
     venue = str(selected.get("venue") or "")
-    venue_event = subset_event_snapshot(event, race_date=date, race_mode=mode, venue=venue)
     venue_col, all_col = st.columns(2)
-    venue_col.download_button(
-        "この開催を保存",
-        data=keiba_bytes(venue_event),
-        file_name=keiba_file_name(venue_event),
-        mime="application/zip",
-        use_container_width=True,
-    )
-    all_col.download_button(
-        "全会場まとめて保存",
-        data=keiba_bytes(event),
-        file_name=keiba_file_name(event),
-        mime="application/zip",
-        use_container_width=True,
-    )
-    st.caption("HTMLは含めず、表示復元用Prediction Snapshotだけを保存します。")
+    with venue_col:
+        _lazy_archive_download(event,"この開催を保存","venue_archive",scope=(date,mode,venue))
+    with all_col:
+        _lazy_archive_download(event,"全会場まとめて保存","all_archive")
+    st.caption("保存時のみファイルを圧縮します。HTMLは含めず、Prediction Snapshotと取得済み参考履歴を保存します。")
 
 
 def _clear_mobile_selection_widgets() -> None:
