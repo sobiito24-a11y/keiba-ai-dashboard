@@ -58,8 +58,11 @@
  window.addEventListener('resize',()=>reportHeight(true));
  document.addEventListener('toggle',()=>reportHeight(),true);
  function ready(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');}
- function recover(){if(typeof window.lastDocument==='string')settle();else ready();}
+ function recover(){if(document.visibilityState==='hidden')return;
+   if(typeof window.lastDocument==='string'){settle();requestAnimationFrame(()=>reportHeight(true));}else ready();
+ }
  window.addEventListener('pageshow',recover);
+ window.addEventListener('focus',recover);
  document.addEventListener('visibilitychange',recover);
  ready();
  // Retry handshake only until first data arrives; do not request a server rerun.

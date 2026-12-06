@@ -42,6 +42,9 @@ async function render(){
  }finally{busy=false;if(pending){pending=false;render();}}
 }
 clear.onclick=async()=>{if(busy)return;busy=true;try{await operate("delete");entry=null;restored=true;paint("端末保存を削除しました（現在の表示は維持）");emit("cleared");}catch(e){paint("端末保存を削除できませんでした");}finally{busy=false;}};
-window.addEventListener("message",e=>{if(e.source!==parent||e.data?.type!=="streamlit:render")return;args=e.data.args||{};render();});
+window.addEventListener("message",e=>{if(e.source!==parent||e.data?.type!=="streamlit:render")return;const next=e.data.args||{};if(next.restore&&!args.restore)restored=false;args=next;render();});
+function recover(){if(document.visibilityState==="hidden")return;render();height();}
+window.addEventListener("pageshow",recover);
+document.addEventListener("visibilitychange",recover);
 send("streamlit:componentReady",{apiVersion:1});height();
 </script></html>

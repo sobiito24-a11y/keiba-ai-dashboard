@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-174"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-175"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1885,7 +1885,7 @@ def render_game_prediction(result, *, show_header=False):
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
     before_class_refresh = view
-    with st.container():
+    with st.expander("過去走データの取得結果・詳細ログ", expanded=False):
         view = importlib.reload(race_class_history_ui).render(
             result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=update_all)
         from core.class_archive_capture import render as render_class_archive
