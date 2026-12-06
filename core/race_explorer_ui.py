@@ -17,6 +17,7 @@ from .race_explorer_compact_materials import compact_materials_html
 from .rest_interval_attention import attention as rest_attention
 from .race_display_highlights import age_class, transfer_display, highlight, memo_html
 from .past_finish_margin import margin_html
+from .past_clock_evidence import compact_html as past_clock_html
 
 
 def _cell(horse, cells, key):
@@ -80,7 +81,7 @@ def _cell(horse, cells, key):
         # must not be mistaken for a newspaper short review.
         note_html = ('<small class="run-short-review">短評：'+value(note)+'</small>') if note else ''
         return ('<b class="metric-number">'+value(item)+star+'</b>'
-                +history_line+
+                +history_line+past_clock_html(cells,key)+
                 '<small class="run-condition">'+value(cells.get(key+'_condition'))+'</small>'
                 '<small>'+value(cells.get(key+'_date'))+'</small>'+note_html)
     if key == 'jockey':
@@ -326,6 +327,7 @@ def _lineup_cell(horse, cells, key):
             v = cells.get(key+suffix)
             if present(v):
                 parts.append('<small class="'+cls+'">'+value(v)+'</small>')
+        parts.append(past_clock_html(cells,key))
         note = cells.get(key+"_note")
         if present(note):
             parts.append('<small class="run-short-review">短評：'+value(note)+'</small>')
