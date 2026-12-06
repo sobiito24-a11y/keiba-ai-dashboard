@@ -143,6 +143,7 @@ def _stat(label, content, key):
 
 
 def _runs_html(facts, notes=None):
+    from .past_clock_evidence import facts as clock_facts
     by_label = {}
     notes = notes if isinstance(notes, Mapping) else {}
     for run in _items(facts.get("runs")):
@@ -151,6 +152,7 @@ def _runs_html(facts, notes=None):
     cards = []
     for label in RUN_LABELS:
         run = by_label.get(label, {})
+        clock = clock_facts(run)
         cards.append(
             '<article class="detail-run"><h5>' + plain(label) + '</h5>'
             '<div class="detail-run-result"><span><small>着順</small><b>' +
@@ -160,7 +162,9 @@ def _runs_html(facts, notes=None):
              if run.get("is_maximum") else '') + '</b></span></div>' +
             _definition_list((("開催日", run.get("date")),
                               ("開催条件", run.get("condition")),
-                              ("クラス", run.get("class_raw"))), "detail-run-facts") +
+                              ("クラス", run.get("class_raw"))) + tuple((k,v) for k,v in (
+                              ("走破タイム",clock["finish_time"]),("上がり3F",clock["past_late3f_seconds"]),
+                              ("実績ペース",clock["past_pace"]),("馬場",clock["past_going"]),("実4角",clock["past_corner4"])) if v is not None), "detail-run-facts") +
             ('<p class="detail-run-short-review"><b>競馬新聞短評</b>：' + value(notes[label]) + '</p>'
              if notes.get(label) else '') + '</article>')
     return '<div class="detail-runs">' + ''.join(cards) + '</div>'
