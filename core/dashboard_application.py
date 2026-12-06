@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.06-172"
+RESUME_RELEASE = "2026.12.06-173"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -68,7 +68,43 @@ def render_dashboard(render_mobile_result: RenderMobileResult) -> None:
     event = st.session_state.get("dashboard_event_snapshot")
     if isinstance(event, Mapping) and event.get("races"):
         st.divider()
+        event = _render_event_history_batch(event)
         _render_event(event, render_mobile_result)
+
+
+def _render_event_history_batch(event):
+    from .event_past_history_batch import enrich_event,KEY
+    with st.expander("全レースの過去走情報を一括取得・保存",expanded=False):
+        st.caption("走破・上がり・順位・通過・ペース・クラス等の過去走情報を取得し、予想とは別に保存します。オッズ・当日馬体重・通算実績は従来の更新ボタンを利用してください。")
+        modes={r.get("race_mode") for r in event.get("races",[])}
+        choices=[label for label,mode in (("中央","jra"),("地方","nar"),("全会場","all")) if mode in modes or mode=="all"]
+        label=st.selectbox("取得対象",choices,key="event_history_batch_scope")
+        mode={"中央":"jra","地方":"nar","全会場":"all"}[label]
+        selected=[r for r in event.get("races",[]) if mode=="all" or r.get("race_mode")==mode]
+        st.caption(f"保存済みの補完履歴：{sum(bool(r.get(KEY,{}).get('horses')) for r in selected)}/{len(selected)}R")
+        if st.button("対象レースの過去走を一括取得",key="event_history_batch_start",disabled=not selected,use_container_width=True):
+            bar=st.progress(0)
+            status=st.empty()
+            def progress(i,n,race,stats):
+                bar.progress(i/max(n,1))
+                status.write(f"{i}/{n}R：{race.get('venue','')} {race.get('race_number','')}R")
+            event,report=enrich_event(event,mode,on_progress=progress)
+            st.session_state.dashboard_event_snapshot=event
+            st.session_state.event_history_batch_report=report
+        report=st.session_state.get("event_history_batch_report")
+        if report:
+            n=sum(r.get("status")=="ok" for r in report)
+            slots=sum(r.get("slots",0) for r in report)
+            late=sum(r.get("past_late3f_seconds",0) for r in report)
+            rank=sum(r.get("past_late3f_rank",0) for r in report)
+            initial=sum(r.get("past_initial_position",0) for r in report)
+            st.caption(f"処理 {n}/{len(report)}R・上がり {late}/{slots}走・順位 {rank}/{slots}走・序盤 {initial}/{slots}走・結果表再利用 {sum(r.get('cache_hits',0) for r in report)}件")
+            if n<len(report):st.warning("一部未処理です。取得済み情報は保持しています。")
+        if any(r.get(KEY,{}).get("horses") for r in event.get("races",[])):
+            st.download_button("補完済み全レースを保存",data=keiba_bytes(event),
+                file_name=keiba_file_name(event),mime="application/zip",key="event_history_batch_download",
+                use_container_width=True)
+    return event
 
 
 def _init_state() -> None:
@@ -173,6 +209,7 @@ def _load_saved_payload(name, payload, *, from_browser=False):
     st.session_state.dashboard_rendered_race_id = ""
     st.session_state.dashboard_loaded_signature = signature
     st.session_state.dashboard_loaded_filename = str(name)
+    st.session_state.pop("event_history_batch_report",None)
     from .dashboard_browser_resume import race_navigation_state
     # Restore only a race that exists in the newly validated archive.
     st.session_state.update(race_navigation_state(event["races"],st.query_params.get("ka_race","")))
