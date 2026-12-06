@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-163-r2"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-164"
 
 
 def render_game_prediction(result, *, show_header=False):
@@ -1840,6 +1840,7 @@ def render_game_prediction(result, *, show_header=False):
     # Two normal-use odds buttons only; the underlying historical/current
     # acquisition, provenance checks and overlay are preserved.
     with st.expander("レース情報更新", expanded=True):
+        st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
         update_all = st.button("当日オッズ・馬体重・過去走を一括更新", key="race_update_all_"+rid, use_container_width=True)
         view = render_prices(result, view, compact=True, live_requested=update_all)
     # Same one-click, read-only bodyweight panel for JRA and NAR.

@@ -16,7 +16,7 @@ def coverage(view):
     return sum(bool(run["time"]) for run in runs), len(runs)
 
 
-def result_clock_facts(html, race_id):
+def result_clock_facts(html, race_id, *, expected_heads=None):
     """Accept only the requested result page; use explicit published fields."""
     from .youth_past_evidence import parse_late3f, positive_integer
     from .past_clock_evidence import going, pace, corner4
@@ -24,9 +24,11 @@ def result_clock_facts(html, race_id):
     ids = set()
     for node in soup.select('link[rel="canonical"], meta[property="og:url"]'):
         url = urlparse(node.get("href") or node.get("content") or "")
-        if url.hostname not in ("race.netkeiba.com", "nar.netkeiba.com") or not url.path.endswith("/result.html"):
-            continue
-        ids.update(parse_qs(url.query).get("race_id", []))
+        if url.hostname in ("race.netkeiba.com", "nar.netkeiba.com") and url.path.endswith("/result.html"):
+            ids.update(parse_qs(url.query).get("race_id", []))
+        elif url.hostname in ("db.netkeiba.com","dbv1.netkeiba.com"):
+            match=re.fullmatch(r"/race/(20\d{10})/?",url.path)
+            if match:ids.add(match[1])
     if ids != {race_id}:
         return {}
     # Never infer a pace from the finish time, or reuse a forecast.
@@ -40,6 +42,7 @@ def result_clock_facts(html, race_id):
     # Only a complete field with an explicit published field size may be ranked.
     sizes={int(n) for node in soup.select(".RaceData02")
            for n in re.findall(r"(?<!\d)([1-9]\d?)頭", normalize_name(node.get_text(" ",strip=True)))}
+    if expected_heads and 1<expected_heads<=40: sizes.add(expected_heads)
     expected=next(iter(sizes)) if len(sizes)==1 else None
     result_tables=0
     invalid_rows=False
@@ -60,7 +63,7 @@ def result_clock_facts(html, race_id):
                         if label in keys:
                             indices["corner4"]=keys.index(label)
                             break
-                    for label in ("コーナー通過順","通過順"):
+                    for label in ("コーナー通過順","通過順","通過"):
                         if label in keys:
                             indices["passing"]=keys.index(label)
                             break
@@ -126,12 +129,16 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     names = {str(h["no"]):normalize_name(h.get("name")) for h in horses}
     from .past_clock_evidence import facts
     known_fields={}
+    known_heads={}
+    from .youth_past_evidence import parse_head_count
     required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_corner4")
     for h in view:
         for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
             if isinstance(run,dict):
                 k=(str(h.get("no")),str(run.get("race_id")))
                 known_fields.setdefault(k,set()).update(k for k,v in facts(run).items() if v is not None)
+                count=parse_head_count(run.get("past_head_count"),run.get("finish"))
+                if count:known_heads.setdefault(k[1],set()).add(count)
     jobs = []
     for race in columns:
         rid = race["id"]
@@ -150,27 +157,32 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             jobs.append((rid,host,missing))
     def get(job):
         rid,host,missing = job
-        url = f"https://{host}/race/result.html?race_id={rid}"
-        try:
-            response = requests.get(url,headers=headers,timeout=min(timeout,10))
-            response.raise_for_status()
-            raw = getattr(response,"content",None)
-            if raw:
-                html = raw
-            else:
-                html = response.text
-            times = result_clock_facts(html,rid)
-        except requests.RequestException:
-            return []
-        out = []
-        for no,run in missing.items():
-            published = times.get(names[no])
-            if not published or published["finish"] != run["finish"]:
+        heads=known_heads.get(rid,set())
+        expected=next(iter(heads)) if len(heads)==1 else None
+        out={}
+        urls=(f"https://{host}/race/result.html?race_id={rid}",f"https://db.netkeiba.com/race/{rid}/")
+        for url in urls:
+            try:
+                response=requests.get(url,headers=headers,timeout=min(timeout,6))
+                response.raise_for_status()
+                raw=getattr(response,"content",None)
+                times=result_clock_facts(raw or response.text,rid,expected_heads=expected)
+            except requests.RequestException:
                 continue
-            out.append((no,dict(date=run["date"],race_id=rid,venue=run["venue"],
-                distance=run["distance"],finish=run["finish"],**{k:v for k,v in published.items() if k!="finish"},
-                finish_time_source_url=url,source="verified_past_result")))
-        return out
+            for no,run in missing.items():
+                published=times.get(names[no])
+                if not published or published["finish"]!=run["finish"]:continue
+                previous=out.get(no)
+                if previous and any(previous.get(k) is not None and published.get(k) is not None and previous[k]!=published[k]
+                                    for k in ("finish_time","past_late3f_seconds","past_late3f_rank")):
+                    continue
+                row=dict(date=run["date"],race_id=rid,venue=run["venue"],distance=run["distance"],
+                         surface=run.get("surface"),finish=run["finish"],finish_time_source_url=url,source="verified_past_result")
+                row.update({k:v for k,v in published.items() if k!="finish" and v is not None})
+                if previous:row={**row,**previous,**{k:v for k,v in row.items() if previous.get(k) is None}}
+                out[no]=row
+            if all(no in out and out[no].get("past_late3f_rank") is not None for no in missing):break
+        return list(out.items())
     histories = {}
     # Bound the number of concurrent public requests; no background worker.
     if jobs:

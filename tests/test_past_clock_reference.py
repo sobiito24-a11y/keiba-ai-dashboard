@@ -114,3 +114,50 @@ def test_single_horse_past_race_is_refreshed(monkeypatch):
     histories,n=fetch_missing_times([horse],"202607060901","2026-12-06")
     assert n==1 and len(calls)==1
     assert histories["1"][0]["past_late3f_rank"]==1
+
+
+def test_historical_database_fallback_matches_real_result_shape(monkeypatch):
+    from core.race_matchup_time_refresh import result_clock_facts,fetch_missing_times
+    import core.race_matchup_time_refresh as refresh
+    rid="202606030110"
+    # Minimal fixture of the publicly reported 2026-03-28 Nakayama 10R result.
+    values=[("ダノンバーボン","1:50.9","37.3"),("ドンエレクトス","1:51.5","38.2"),
+            ("チャーリー","1:51.5","37.4"),("イッテラッシャイ","1:51.7","37.8"),
+            ("サンライズケヴィン","1:52.5","39.1"),("サンダーヴィント","1:52.8","38.7"),
+            ("テーオーカイザー","1:54.5","40.7"),("リベッチオ","1:55.1","41.0"),
+            ("ラッキーキッド","1:55.1","41.3"),("アメリカンスタイル","1:55.3","40.9")]
+    html=f'<link rel="canonical" href="https://db.netkeiba.com/race/{rid}/">'
+    html+='<table><tr><th>着<br>順</th><th>馬名</th><th>タイム</th><th>上り</th></tr>'
+    for n,(name,t,l) in enumerate(values,1):
+        html+=f'<tr><td>{n}</td><td><a href="/horse/{n}/">{name}</a></td><td>{t}</td><td>{l}</td></tr>'
+    html+='</table>'
+    row=result_clock_facts(html,rid,expected_heads=10)["チャーリー"]
+    assert row["past_late3f_rank"]==2 and row["past_late3f_seconds"]==37.4
+    assert row["finish_time"]=="1:51.5"
+    assert "past_late3f_rank" not in result_clock_facts(html,rid,expected_heads=11)["チャーリー"]
+    assert result_clock_facts(html,"202606030111",expected_heads=10)=={}
+    run=dict(date="2026-03-28",race_id=rid,venue="中山",distance=1800,surface="ダ",
+             finish=3,past_head_count=10)
+    horse=dict(no="16",name="チャーリー",mode="jra",race_context={"race_date":"2026-12-06"},
+               explorer_facts={"runs":[run]})
+    calls=[]
+    class Response:
+        def __init__(self,content): self.content=content.encode("utf-8")
+        def raise_for_status(self):pass
+    def get(url,**kw):
+        calls.append(url)
+        return Response(html if "db.netkeiba.com" in url else "<html>unavailable</html>")
+    monkeypatch.setattr(refresh.requests,"get",get)
+    histories,n=fetch_missing_times([horse],"202607060901","2026-12-06")
+    assert n==1 and len(calls)==2
+    assert histories["16"][0]["past_late3f_rank"]==2
+
+def test_legacy_history_preserves_observed_clock_fields():
+    from core.game_ui_frames import saved_class_evidence
+    source={"_past_runs":[dict(date="2026-03-28",race_id="202606030110",venue="中山",
+        distance=1800,surface="ダ",finish=3,head_count=10,finish_time="1:51.5",
+        past_late3f_seconds=37.4,past_late3f_rank=2,past_late3f_field=10,
+        past_pace="H",past_going="重",past_corner4=7)]}
+    row=saved_class_evidence(source)[0]
+    assert row["past_late3f_seconds"]==37.4 and row["past_late3f_rank"]==2
+    assert row["past_pace"]=="H" and row["past_going"]=="重"

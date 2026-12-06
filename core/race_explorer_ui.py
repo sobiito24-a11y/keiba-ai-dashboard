@@ -327,7 +327,10 @@ def _lineup_cell(horse, cells, key):
             v = cells.get(key+suffix)
             if present(v):
                 parts.append('<small class="'+cls+'">'+value(v)+'</small>')
-        parts.append(past_clock_html(cells,key))
+        clock_html=past_clock_html(cells,key)
+        parts.append(clock_html)
+        if not clock_html and present(finish) and present(cells.get(key+"_date")):
+            parts.append('<small class="run-observed-clock">タイム・上がり未取得</small>')
         note = cells.get(key+"_note")
         if present(note):
             parts.append('<small class="run-short-review">短評：'+value(note)+'</small>')
