@@ -622,7 +622,7 @@ def main() -> None:
     from core import dashboard_application
     # A Streamlit worker can retain imported modules across source deploys.
     # Refresh the display controller once per release, not on every rerun.
-    expected = "2026.12.05-58"
+    expected = DASHBOARD_DISPLAY_RELEASE
     if getattr(dashboard_application, "RESUME_RELEASE", None) != expected:
         importlib.invalidate_caches()
         importlib.reload(dashboard_application)
@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-164"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-165"
 
 
 def render_game_prediction(result, *, show_header=False):
