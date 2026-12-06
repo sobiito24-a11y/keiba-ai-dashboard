@@ -1738,6 +1738,9 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-162"
+
+
 def render_game_prediction(result, *, show_header=False):
     """Read-only all-horse table and client-side selected horse card."""
     # Streamlit Cloud may keep previously imported core modules alive after
@@ -1745,7 +1748,7 @@ def render_game_prediction(result, *, show_header=False):
     # do not reload predictors or mutate the saved result.
     import importlib
     from core import race_explorer_ui as comparison_ui
-    release = "2026.12.06-162"
+    release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("past_clock_evidence", "nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
