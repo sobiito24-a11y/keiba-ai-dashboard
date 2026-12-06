@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-171"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-172"
 
 
 def render_game_prediction(result, *, show_header=False):
