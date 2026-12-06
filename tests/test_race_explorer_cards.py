@@ -191,7 +191,10 @@ def test_factual_detail_precedes_collapsed_model_drawer(mode):
     drawer = soup.select_one("details.detail-model-drawer")
     assert not drawer.has_attr("open")
     assert drawer.select_one(".detail-independent-reasons")
-    assert not soup.select_one(".detail-factual-observations").find_parent("details")
+    assert soup.select_one(".detail-factual-observations").find_parent("details").get("class") == ["detail-history-drawer"]
+    assert not soup.select_one(".detail-history-drawer").has_attr("open")
+    assert not soup.select_one(".detail-context-drawer").has_attr("open")
+    assert soup.select_one(".four-ability-detail").find_parent("details") is drawer
     assert not soup.select_one(".detail-history").find_parent("details")
     assert h == before
 
