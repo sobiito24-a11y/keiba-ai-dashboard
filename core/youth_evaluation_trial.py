@@ -172,7 +172,7 @@ def review(races, *, allow_legacy=False):
         enriched_at=timestamp(enriched.get("evaluated_at"))
         post=timestamp(pred["input"]["post_time"])
         # Reference evidence must be in the saved packet, from an earlier race.
-        enriched_rows={str(h.get("horse_no")):h for h in enriched.get("horses",[])} if enriched_at and enriched_at<post else {}
+        enriched_rows={str(h.get("horse_no")):h for h in enriched.get("horses",[])} if not verified and enriched_at and enriched_at<post else {}
         records={str(h.get("馬番")):h for h in (pr.get("overall_table") or {}).get("records",[])}
         for h in pred["horses"]:
             no=str(h["horse_no"])
@@ -180,13 +180,13 @@ def review(races, *, allow_legacy=False):
             last=last_finish(runs,target)
             # Only explicit numeric positive historical indices; not imputation.
             n=sum(type(x.get("time_index")) in (int,float) and math.isfinite(x["time_index"])
-                  and x["time_index"]>0 for x in runs) if isinstance(runs,list) and runs else None
+                  and x["time_index"]>0 and str(x.get("date",""))<str(target) and bool(x.get("date")) for x in runs) if isinstance(runs,list) and runs else None
             current=packet_rows[no]
             prev=next((r for r in runs if r.get("label")=="前走"),{}) if isinstance(runs,list) else {}
             prev2=next((r for r in runs if r.get("label")=="2走前"),{}) if isinstance(runs,list) else {}
             def numeric(v):
                 try:
-                    x=float(str(v).removesuffix("m"))
+                    x=float(str(v).removesuffix("m").removesuffix("着"))
                     return x if math.isfinite(x) else None
                 except (TypeError,ValueError): return None
             a,z=numeric(prev.get("time_index")),numeric(prev2.get("time_index"))
@@ -200,7 +200,7 @@ def review(races, *, allow_legacy=False):
                     numeric(previous.get("finish"))==last):
                     heads=previous.get("head_count")
                 record=records.get(no,{})
-                if _name(record.get("馬名"))==names[no]:
+                if not verified and _name(record.get("馬名"))==names[no]:
                     history=record.get("_display_class_history") or []
                     match=[r for r in history if str(r.get("race_id"))==str(prev["race_id"])
                            and str(r.get("date"))==str(prev.get("date"))
@@ -210,6 +210,18 @@ def review(races, *, allow_legacy=False):
                         if heads is None: heads=row.get("past_head_count")
                         margin=row.get("finish_margin")
                         late=parse_late3f(row.get("past_late3f_seconds"))
+            # In the strict cohort, only authenticated pre-start observations
+            # can supply the newly added past-race fields.
+            if verified and last is not None and prev.get("race_id"):
+                from .display_evidence_review import _prestart_observation
+                ob=_prestart_observation(race.get("display_evidence_v1") or {}, no,names[no],pred,post)
+                match=[r for r in ob.get("past_runs",[]) if str(r.get("race_id"))==str(prev["race_id"])
+                       and str(r.get("run_date"))==str(prev.get("date")) and numeric(r.get("finish"))==last]
+                if len(match)==1:
+                    row=match[0]
+                    heads=row.get("past_head_count")
+                    margin=row.get("finish_margin")
+                    late=parse_late3f(row.get("past_late3f_seconds"))
             coverage[mode,kind,"head_count_known" if finish_quality(last,heads) is not None else "head_count_unknown"]+=1
             coverage[mode,kind,"margin_known" if finish_margin(margin,last) is not None else "margin_unknown"]+=1
             coverage[mode,kind,"late3f_known" if late is not None else "late3f_unknown"]+=1
@@ -222,10 +234,10 @@ def review(races, *, allow_legacy=False):
         common=set.intersection(*(set(x) for x in scores.values()))
         for method in sorted(common):
             top=sorted(actual,key=lambda n:(-scores[n][method],int(n)))[:5]
-            v=stats[scope,mode,kind,race.get("venue",""),method]
+            v=stats[scope,mode,kind,race["date"],race.get("venue",""),method]
             v[0]+=1;v[1]+=sum(actual[n]==1 for n in top);v[2]+=sum(actual[n]<=3 for n in top)
             v[3]+=sum(f==1 for f in actual.values());v[4]+=sum(f<=3 for f in actual.values())
     return dict(version=VERSION,coverage=[dict(mode=m,kind=k,item=i,n=n) for (m,k,i),n in sorted(coverage.items())],
-                comparisons=[dict(scope=s,mode=m,kind=k,venue=v,method=a,races=n[0],wins=n[1],
+                comparisons=[dict(scope=s,mode=m,kind=k,date=d,venue=v,method=a,races=n[0],wins=n[1],
                                   podium=n[2],total_wins=n[3],total_podium=n[4])
-                             for (s,m,k,v,a),n in sorted(stats.items())])
+                             for (s,m,k,d,v,a),n in sorted(stats.items())])
