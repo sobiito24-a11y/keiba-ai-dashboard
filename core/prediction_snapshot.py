@@ -309,21 +309,33 @@ def update_material_reference(event_snapshot, race_id, result):
     observations = getattr(result, "_display_evidence_observations", [])
     if not additions and not observations:
         return dict(event_snapshot)
-    event=copy.deepcopy(dict(event_snapshot))
-    for race in event.get('races',[]):
-        if str(race.get('race_id')) != str(race_id):
+    for index, original in enumerate(event_snapshot.get("races", [])):
+        if str(original.get("race_id")) != str(race_id):
             continue
+        debug=(original.get("prediction_result") or {}).get("debug_info") or {}
+        pending={key:value for key,value in additions.items()
+                 if not (isinstance(debug.get(key),dict) and debug[key].get("horses"))}
+        changed_evidence=None
         if observations:
             from .display_evidence_snapshot import KEY as display_key, append as append_display
-            race[display_key] = _json_ready(append_display(race, result, observations))
-        debug=race.setdefault('prediction_result',{}).setdefault('debug_info',{})
-        for key,saved in additions.items():
-            if isinstance(debug.get(key),dict) and debug[key].get('horses'):
-                continue
+            candidate=_json_ready(append_display(original,result,observations))
+            if candidate!=original.get(display_key):
+                changed_evidence=candidate
+        if not pending and changed_evidence is None:
+            break
+        # Structural sharing: copy only the updated race, not the other
+        # large snapshots. Callers treat saved races as immutable.
+        race=copy.deepcopy(original)
+        if changed_evidence is not None:
+            race[display_key]=changed_evidence
+        debug=race.setdefault("prediction_result",{}).setdefault("debug_info",{})
+        for key,saved in pending.items():
             debug[key]=copy.deepcopy(saved)
-            race.setdefault('mobile_snapshot',{})[key]=copy.deepcopy(saved)
-        break
-    return event
+            race.setdefault("mobile_snapshot",{})[key]=copy.deepcopy(saved)
+        races=list(event_snapshot["races"])
+        races[index]=race
+        return {**event_snapshot,"races":races}
+    return dict(event_snapshot)
 
 
 def replace_race_result(
