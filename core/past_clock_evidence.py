@@ -49,18 +49,37 @@ def facts(run):
         late=None
     heads=parse_head_count(run.get("past_head_count"),run.get("finish"))
     c=positive_integer(run.get("past_corner4"))
+    rank=positive_integer(run.get("past_late3f_rank"))
+    field=positive_integer(run.get("past_late3f_field"))
+    valid_rank=late is not None and rank and field and 1<field<=40 and rank<=field and (heads is None or heads==field)
     return dict(finish_time=t, past_late3f_seconds=late,
+                past_late3f_rank=rank if valid_rank else None,
+                past_late3f_field=field if valid_rank else None,
                 past_pace=pace(run.get("past_pace")),past_going=going(run.get("past_going")),
                 past_corner4=c if c and c<=40 and (heads is None or c<=heads) else None,
                 past_early3f_seconds=parse_late3f(run.get("past_early3f_seconds")))
 
+def late_rank_html(run):
+    r=facts(run)
+    n,field=r["past_late3f_rank"],r["past_late3f_field"]
+    if n is None:return ""
+    css="late3f-top" if n<=3 else "late3f-other"
+    return f' <span class="{css}" title="当時の全{field}頭の上がり3F順位（同タイムは同順位）">{n}位</span>'
+
+def late_label(run):
+    r=facts(run)
+    if r["past_late3f_seconds"] is None:return None
+    n,field=r["past_late3f_rank"],r["past_late3f_field"]
+    return format(r["past_late3f_seconds"],".1f")+(f"秒（{n}位/{field}頭）" if n is not None else "秒（順位未確認）")
+
 def compact_html(cells,key):
     """Two short lines, only for observed fields; no guessed baseline."""
     r=facts({k:cells.get(key+"_"+k) for k in
-        ("finish_time","past_late3f_seconds","past_pace","past_going","past_corner4","past_early3f_seconds")})
+        ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field","past_pace","past_going","past_corner4","past_early3f_seconds")})
     first=[]
     if r["finish_time"]: first.append(escape(r["finish_time"]))
-    if r["past_late3f_seconds"] is not None: first.append("上"+format(r["past_late3f_seconds"],".1f"))
+    if r["past_late3f_seconds"] is not None:
+        first.append("上"+format(r["past_late3f_seconds"],".1f")+late_rank_html(r))
     second=[]
     if r["past_pace"]: second.append('<span class="past-pace-'+r["past_pace"]+'">'+r["past_pace"]+'</span>')
     if r["past_going"]: second.append(escape(r["past_going"]))
@@ -117,7 +136,7 @@ def coverage(view):
     """Count the same dated three slots shown in the table, not other races."""
     from .candidate_profile import day
     total=0
-    counts=dict(finish_time=0,past_late3f_seconds=0,past_pace=0,past_corner4=0)
+    counts=dict(finish_time=0,past_late3f_seconds=0,past_late3f_rank=0,past_pace=0,past_corner4=0)
     for h in view:
         ctx=h.get("race_context") or {}
         cutoff=day(ctx.get("race_date") or ctx.get("date"))
