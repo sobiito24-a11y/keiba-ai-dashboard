@@ -640,6 +640,9 @@ def records(view, *, detail=False, career=False):
             from .past_clock_evidence import facts as clock_facts
             if cutoff and _day(run.get("date")) and _day(run.get("date")) < cutoff:
                 item.update({key+"_"+k:v for k,v in clock_facts(run).items()})
+                from .clock_reference_display import reference as clock_reference
+                if item.get(key+"_finish_time"):
+                    item[key+"_clock_reference"] = clock_reference(run,cutoff)
             item[key] = _number(run.get("time_index"))
             item[key + "_condition"] = _text(run.get("condition"))
             item[key + "_date"] = _text(run.get("date"))

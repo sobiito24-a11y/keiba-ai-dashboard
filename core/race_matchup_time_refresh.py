@@ -7,7 +7,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from .game_ui_frames import normalize_name
-from .race_matchup_display import race_columns, observed_time, _NAR_CODES, _day
+from .race_matchup_display import race_columns, observed_time, _NAR_CODES, _day, _history
 
 
 def coverage(view):
@@ -37,6 +37,12 @@ def result_clock_facts(html, race_id):
     pace_values={pace(v) for v in re.findall(r"ペース\s*[:：]\s*([SMH])\b",pace_text)}
     actual_pace=next(iter(pace_values)) if len(pace_values)==1 else None
     found, duplicates = {}, set()
+    # Only a complete field with an explicit published field size may be ranked.
+    sizes={int(n) for node in soup.select(".RaceData02")
+           for n in re.findall(r"(?<!\d)([1-9]\d?)頭", normalize_name(node.get_text(" ",strip=True)))}
+    expected=next(iter(sizes)) if len(sizes)==1 else None
+    result_tables=0
+    invalid_rows=False
     for table in soup.select("table"):
         indices = None
         for tr in table.select("tr"):
@@ -44,6 +50,7 @@ def result_clock_facts(html, race_id):
             if heads:
                 keys = [normalize_name(h.get_text(" ", strip=True)) for h in heads]
                 if all(k in keys for k in ("着順","馬名","タイム")):
+                    result_tables+=1
                     indices = {k:keys.index(k) for k in ("着順","馬名","タイム")}
                     for label in ("上り","上がり","上り3F","上がり3F","後3F","後３Ｆ"):
                         if label in keys:
@@ -64,11 +71,13 @@ def result_clock_facts(html, race_id):
             name_cell = cells[indices["馬名"]]
             link = name_cell.select_one('a[href*="/horse/"]')
             if not link:
+                invalid_rows=True
                 continue
             name = normalize_name(link.get_text(" ",strip=True))
             finish = normalize_name(cells[indices["着順"]].get_text(" ",strip=True))
             time = observed_time(cells[indices["タイム"]].get_text(" ",strip=True))
             if not name or not re.fullmatch(r"[1-9][0-9]*", finish) or not time:
+                invalid_rows=True
                 continue
             if name in found:
                 duplicates.add(name)
@@ -86,6 +95,13 @@ def result_clock_facts(html, race_id):
             if track is not None:row["past_going"]=track
             if actual_pace is not None:row["past_pace"]=actual_pace
             found[name]=row
+    if (result_tables==1 and not invalid_rows and not duplicates and expected and 1<expected<=40
+            and len(found)==expected and all(r["past_late3f_seconds"] is not None for r in found.values())
+            and min(r["finish"] for r in found.values())==1
+            and all(r["finish"]==1+sum(q["finish"]<r["finish"] for q in found.values()) for r in found.values())):
+        for row in found.values():
+            row["past_late3f_rank"]=1+sum(q["past_late3f_seconds"]<row["past_late3f_seconds"] for q in found.values())
+            row["past_late3f_field"]=expected
     return {k:v for k,v in found.items() if k not in duplicates}
 
 
@@ -97,11 +113,20 @@ def result_times(html, race_id):
 def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12):
     """One public result lookup per shared past race with a missing time."""
     cutoff = _day(target_date)
-    horses, columns, _ = race_columns(view)
+    horses, shared, _ = race_columns(view)
+    # Keep shared matchups and include every individual recent start (up to three).
+    grouped={r["id"]:dict(r,entries=dict(r["entries"])) for r in shared}
+    for h in horses:
+        history,_=_history(h)
+        for rid,run in sorted(history.items(),key=lambda x:x[1]["date"],reverse=True)[:3]:
+            g=grouped.setdefault(rid,dict(id=rid,date=run["date"],entries={}))
+            if g["date"]==run["date"]:
+                g["entries"][str(h["no"])]=run
+    columns=list(grouped.values())
     names = {str(h["no"]):normalize_name(h.get("name")) for h in horses}
     from .past_clock_evidence import facts
     known_fields={}
-    required=("finish_time","past_late3f_seconds","past_pace","past_going","past_corner4")
+    required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_corner4")
     for h in view:
         for run in list((h.get("explorer_facts") or {}).get("runs") or [])+list((h.get("explorer_facts") or {}).get("saved_class_history") or []):
             if isinstance(run,dict):

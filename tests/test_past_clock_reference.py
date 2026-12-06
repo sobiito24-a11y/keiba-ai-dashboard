@@ -70,3 +70,47 @@ def test_result_page_explicit_historical_pace_going_corner():
     assert row["past_pace"]=="M" and row["past_going"]=="良" and row["past_corner4"]==5
     assert row["past_late3f_seconds"]==36.5
     assert "past_corner4" not in result_clock_facts(html.replace("3-4-4-5","4-5"),rid)["保存馬1"]
+
+
+def test_late3f_rank_full_field_ties_and_missing():
+    from core.race_matchup_time_refresh import result_clock_facts
+    from core.past_clock_evidence import late_label
+    rid="202605040101"
+    html=f'<link rel="canonical" href="https://race.netkeiba.com/race/result.html?race_id={rid}">'
+    html+='<div class="RaceData02">3歳以上 4頭</div><table><tr><th>着順</th><th>馬名</th><th>タイム</th><th>後3F</th></tr>'
+    for n,t in enumerate(("35.1","34.0","34.0","35.0"),1):
+        html+=f'<tr><td>{n}</td><td><a href="/horse/{n}/">馬{n}</a></td><td>1:35.2</td><td>{t}</td></tr>'
+    html+="</table>"
+    rows=result_clock_facts(html,rid)
+    assert [rows["馬"+str(n)]["past_late3f_rank"] for n in range(1,5)]==[4,1,1,3]
+    assert late_label(rows["馬2"])=="34.0秒（1位/4頭）"
+    for partial in (html.replace("4頭","5頭"),html.replace("35.1","---"),html.replace("4頭","")):
+        assert all("past_late3f_rank" not in r for r in result_clock_facts(partial,rid).values())
+    cells={"run_latest_"+k:v for k,v in rows["馬2"].items()}
+    assert 'class="late3f-top"' in compact_html(cells,"run_latest")
+    assert "1位" in compact_html(cells,"run_latest")
+    assert facts(dict(rows["馬2"],past_late3f_field=0))["past_late3f_rank"] is None
+
+def test_single_horse_past_race_is_refreshed(monkeypatch):
+    from core.race_matchup_time_refresh import fetch_missing_times
+    import core.race_matchup_time_refresh as refresh
+    rid="202605040101"
+    run=dict(date="2026-10-01",race_id=rid,venue="東京",distance=1600,surface="芝",
+             finish=2,finish_time="1:35.2",past_late3f_seconds=36.5)
+    horse=dict(no="1",name="馬1",mode="jra",race_context={"race_date":"2026-12-06"},
+               explorer_facts={"runs":[run]})
+    html=f'<link rel="canonical" href="https://race.netkeiba.com/race/result.html?race_id={rid}">'
+    html+='<div class="RaceData02">2頭</div><table><tr><th>着順</th><th>馬名</th><th>タイム</th><th>上り</th></tr>'
+    html+='<tr><td>1</td><td><a href="/horse/2/">馬2</a></td><td>1:35.1</td><td>36.7</td></tr>'
+    html+='<tr><td>2</td><td><a href="/horse/1/">馬1</a></td><td>1:35.2</td><td>36.5</td></tr></table>'
+    class Response:
+        content=html.encode("utf-8")
+        def raise_for_status(self):pass
+    calls=[]
+    def get(url,**kw):
+        calls.append(url)
+        return Response()
+    monkeypatch.setattr(refresh.requests,"get",get)
+    histories,n=fetch_missing_times([horse],"202607060901","2026-12-06")
+    assert n==1 and len(calls)==1
+    assert histories["1"][0]["past_late3f_rank"]==1

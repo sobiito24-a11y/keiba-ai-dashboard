@@ -225,9 +225,18 @@ def _fill_class_fields(saved, extra):
         if not _known(out.get(key)) and value is not None:
             out[key] = value
     from .past_clock_evidence import facts as clock_facts
-    for key, value in clock_facts(extra).items():
+    extra_clock=clock_facts(extra)
+    for key, value in extra_clock.items():
+        if key in ("past_late3f_rank","past_late3f_field"):
+            continue
         if not _known(out.get(key)) and value is not None:
             out[key] = value
+    # A rank belongs to the exact same sectional time and race.
+    saved_clock=clock_facts(out)
+    if (extra_clock["past_late3f_rank"] is not None and saved_clock["past_late3f_rank"] is None
+            and saved_clock["past_late3f_seconds"]==extra_clock["past_late3f_seconds"]):
+        out["past_late3f_rank"]=extra_clock["past_late3f_rank"]
+        out["past_late3f_field"]=extra_clock["past_late3f_field"]
     if not _known(out.get("past_turn")) and _known(extra.get("past_turn")):
         out["past_turn"] = extra["past_turn"]
     if not short_note(out.get("past_short_note")) and short_note(extra.get("past_short_note")):

@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-162"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-163-r2"
 
 
 def render_game_prediction(result, *, show_header=False):
@@ -1751,7 +1751,7 @@ def render_game_prediction(result, *, show_header=False):
     release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("past_clock_evidence", "nar_past_class_display", "game_ui_frames", "race_explorer_facts",
-                     "race_matchup_display", "nar_verified_class_history", "nar_class_history_official",
+                     "race_matchup_display", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "race_explorer_columns", "race_explorer_cards",
@@ -1914,7 +1914,7 @@ def render_game_prediction(result, *, show_header=False):
     from core.past_clock_evidence import coverage as clock_coverage
     clock_total, clock_counts = clock_coverage(view)
     if clock_total:
-        st.caption(f"近3走の実測情報：走破 {clock_counts['finish_time']}/{clock_total}・上がり {clock_counts['past_late3f_seconds']}/{clock_total}・ペース {clock_counts['past_pace']}/{clock_total}・実4角 {clock_counts['past_corner4']}/{clock_total}（未取得は空欄。一括更新で補完）")
+        st.caption(f"近3走の実測情報：走破 {clock_counts['finish_time']}/{clock_total}・上がり {clock_counts['past_late3f_seconds']}/{clock_total}・上がり順位 {clock_counts['past_late3f_rank']}/{clock_total}・ペース {clock_counts['past_pace']}/{clock_total}・実4角 {clock_counts['past_corner4']}/{clock_total}（未取得は空欄。一括更新で補完）")
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
