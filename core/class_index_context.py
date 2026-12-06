@@ -503,6 +503,15 @@ def display_past_class(run):
         return None
     venue=_display_venue(run.get("venue"))
     if venue in NAR_CLASSES:
+        # Jpn grades in saved Japanese race titles are explicit. A legacy
+        # generic G rank is not substituted for a published Jpn grade.
+        labels=(run.get("official_class_label"),run.get("race_name"),run.get("class_raw"),run.get("class_grade_raw"))
+        grades=set()
+        for label in labels:
+            match=re.search(r"(?<![A-Za-z0-9])Jpn\s*(III|II|I|[123])(?=\s|[)）]|$)",_text(label),re.I)
+            if match:grades.add("JPN"+{"I":"1","II":"2","III":"3"}.get(match[1].upper(),match[1]))
+        if len(grades)==1:return parse_class(venue,next(iter(grades)))
+        if len(grades)>1:return None
         if (run.get("official_class_source")=="nar_official_horse_history" or run.get("source")=="nar_official_horse_history"):
             return display_parse_class(venue,run.get("official_class_label"))
         from .nar_past_class_display import official_class
