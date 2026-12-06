@@ -182,3 +182,45 @@ def test_ordinary_app_route_never_requests_or_projects_research_b(mode, failure,
         pd.testing.assert_frame_equal(actual, saved)
     assert result.debug_info[B_KEY] == frozen
     assert event == before
+
+
+def test_saved_archive_clock_data_reaches_normal_html_and_native_recovery():
+    """Actual legacy past-run shape from the user's 12/06 archive, on a synthetic field."""
+    from core.game_race_ui import recovery_rows
+    from core.race_explorer_columns import records
+    from core.past_clock_evidence import coverage
+    event=_saved_event("jra")
+    race=event["races"][0]
+    table=race["prediction_result"]["overall_table"]
+    table["columns"].append("_past_runs") if "_past_runs" not in table["columns"] else None
+    # The first two are NAR starts of a JRA runner; the third is a JRA start.
+    table["records"][0]["_past_runs"]=[
+        dict(label="3走前",race_date="2026-02-22",race_id="202605010811",racecourse="東京",
+             surface="ダ",distance=1600,direction="左",position=3,value=113,
+             race_name="フェブラリーS G1",finish_time="1:35.6",past_late3f_seconds=36.0,
+             past_late3f_rank=6,past_late3f_field=16,past_head_count=16),
+        dict(label="2走前",race_date="2026-07-01",race_id="202644070111",racecourse="大井",
+             surface="ダ",distance=2000,direction="右",position=1,value=125,
+             race_name="第49回帝王賞競走 JpnI",finish_time="2:02.8",past_late3f_seconds=37.1,
+             past_late3f_rank=4,past_late3f_field=13,past_head_count=13),
+        dict(label="前走",race_date="2026-09-30",race_id="202643093011",racecourse="船橋",
+             surface="ダ",distance=1800,direction="左",position=1,value=96,
+             race_name="第73回日本テレビ盃 JpnII",finish_time="1:52.1",past_late3f_seconds=36.8,
+             past_late3f_rank=1,past_late3f_field=9,past_head_count=9)]
+    reloaded=load_keiba(keiba_bytes(event))
+    result=restore_prediction_result(reloaded["races"][0])
+    view=_view(result)
+    no=str(table["records"][0]["馬番"])
+    cells=records(view)[no]
+    assert cells["run_latest_past_late3f_seconds"]==36.8
+    assert cells["run_latest_past_late3f_rank"]==1
+    assert cells["run_middle_past_late3f_seconds"]==37.1
+    assert cells["run_old_past_late3f_seconds"]==36.0
+    assert coverage(view)[1]["past_late3f_seconds"]==3
+    dom=BeautifulSoup(document(view,race["race_id"]),"html.parser")
+    cell=dom.select_one(f'tr[data-horse="{no}"] td.col-run_latest')
+    assert "1:52.1" in cell.text and "上36.8" in cell.text and "1位" in cell.text
+    h=next(h for h in view if h["no"]==no)
+    assert "36.8" in detail_html(h)
+    native=next(r for r in recovery_rows(view) if str(r["馬番"])==no)
+    assert native["前走タイム・上がり"]=="1:52.1 / 36.8秒（1位/9頭）"
