@@ -102,9 +102,9 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 ids = {m[1] for a in past.select("a[href]") if (m := re.search(r"(?:/race/|race_id=)(20\d{10})", a.get("href", "")))}
                 if len(ids) == 1:
                     key = (no, next(iter(ids)))
-                    fields = tuple(past.select_one(sel).get_text(" ", strip=True) if past.select_one(sel) else None for sel in (".Data23", ".Data24", ".Data12", ".Data21"))
+                    fields = tuple(past.select_one(sel).get_text(" ", strip=True) if past.select_one(sel) else None for sel in (".Data23", ".Data24", ".Data12", ".Data21", ".Data11", ".Data13", ".Data19", ".Data20"))
                     if key in past_fields and past_fields[key] != fields:
-                        past_fields[key] = (None, None, None, None)
+                        past_fields[key] = (None,) * 8
                     else:
                         past_fields[key] = fields
                 for link in past.select("a[href]"):
@@ -140,10 +140,15 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
             from .race_matchup_display import observed_time
             raw_time = re.search(r"(?<![0-9])\d{1,2}:[0-5]\d\.\d{1,2}(?![0-9])", str((run.get("raw") or {}).get("Data09") or ""))
             from .past_finish_margin import finish_margin, short_note
-            gap, note, published_time, late3f = past_fields.get((no,run["race_id"]), (None,None,None,None))
+            gap, note, published_time, late3f, going_raw, pace_raw, early_raw, passing_raw = past_fields.get((no,run["race_id"]), (None,) * 8)
+            from .past_clock_evidence import clock, pace, going, corner4, early3f
             from .youth_past_evidence import parse_late3f, parse_head_count
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
-                finish_time=observed_time(published_time) or (observed_time(raw_time[0]) if raw_time else None),
+                finish_time=clock(published_time) or (clock(raw_time[0]) if raw_time else None),
+                past_pace=pace(pace_raw), past_going=going(going_raw),
+                past_corner4=corner4(passing_raw, run.get("head_count")),
+                past_early3f_seconds=early3f(early_raw),
+                past_turn=run.get("turn") or None,
                 finish_margin=finish_margin(gap,finish),
                 past_head_count=parse_head_count(run.get("head_count"), finish),
                 past_late3f_seconds=parse_late3f(late3f),
@@ -219,6 +224,12 @@ def _fill_class_fields(saved, extra):
                        ("past_late3f_seconds", parse_late3f(extra.get("past_late3f_seconds")))):
         if not _known(out.get(key)) and value is not None:
             out[key] = value
+    from .past_clock_evidence import facts as clock_facts
+    for key, value in clock_facts(extra).items():
+        if not _known(out.get(key)) and value is not None:
+            out[key] = value
+    if not _known(out.get("past_turn")) and _known(extra.get("past_turn")):
+        out["past_turn"] = extra["past_turn"]
     if not short_note(out.get("past_short_note")) and short_note(extra.get("past_short_note")):
         out["past_short_note"] = extra["past_short_note"]
     # A saved sponsor title is not class evidence. Keep it intact and use
