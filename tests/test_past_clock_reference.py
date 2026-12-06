@@ -45,3 +45,15 @@ def test_reference_exact_condition():
     assert key(run)!=key(dict(run,past_going="重"))
     assert key(dict(run,past_pace=None)) is None
     assert key(dict(run,past_turn=None)) is None
+
+
+def test_result_page_supplements_named_late3f_only():
+    from core.race_matchup_time_refresh import result_clock_facts,result_times
+    rid="202605040101"
+    html=f'<link rel="canonical" href="https://race.netkeiba.com/race/result.html?race_id={rid}">'
+    html+='<table><tr><th>着順</th><th>馬名</th><th>タイム</th><th>上り</th></tr>'
+    html+='<tr><td>2</td><td><a href="/horse/123/">保存馬1</a></td><td>1:35.2</td><td>36.5</td></tr></table>'
+    assert result_clock_facts(html,rid)["保存馬1"]==dict(finish=2,finish_time="1:35.2",past_late3f_seconds=36.5)
+    assert result_times(html,rid)["保存馬1"]==(2,"1:35.2")
+    assert not result_clock_facts(html,"202605040102")
+    assert result_clock_facts(html.replace("上り","他項目"),rid)["保存馬1"]["past_late3f_seconds"] is None
