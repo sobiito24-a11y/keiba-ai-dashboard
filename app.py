@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-172"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-173"
 
 
 def render_game_prediction(result, *, show_header=False):
@@ -1803,6 +1803,8 @@ def render_game_prediction(result, *, show_header=False):
     from core.past_clock_evidence import restore_observations
     if len(same_race) == 1:
         view = restore_observations(view, same_race[0], rid, result.race_info.get("race_date") or result.race_info.get("date"))
+        from core.event_past_history_batch import restore as restore_batch_history
+        view = restore_batch_history(view, same_race[0])
     # Outcome-free, frozen 2026-11-08 comparisons. Never overwrite the model.
     from core.frozen_research_review import with_frozen_reviews
     view = with_frozen_reviews(view)

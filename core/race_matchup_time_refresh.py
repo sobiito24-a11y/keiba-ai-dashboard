@@ -143,7 +143,7 @@ def result_times(html, race_id):
     return {n:(r["finish"],r["finish_time"]) for n,r in result_clock_facts(html,race_id).items()}
 
 
-def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12, audit=None):
+def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12, audit=None, result_cache=None):
     """One public result lookup per shared past race with a missing time."""
     cutoff = _day(target_date)
     horses, shared, _ = race_columns(view)
@@ -203,25 +203,33 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             provider=urlparse(url).hostname
             status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0)
             diagnostics.append(status)
-            try:
-                request_headers=headers
-                if sports and url==alt:
-                    # Request the ordinary desktop result table, not a mobile
-                    # variant selected by the app's netkeiba iPhone headers.
-                    request_headers=dict(headers or {})
-                    request_headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-                                            "Accept":"text/html,application/xhtml+xml","Accept-Language":"ja"})
-                response=requests.get(url,headers=request_headers,timeout=min(timeout,6))
-                response.raise_for_status()
-                raw=getattr(response,"content",None)
-                if sports and url==alt and isinstance(raw,bytes):
-                    try:raw=raw.decode("utf-8-sig")
-                    except UnicodeDecodeError:pass
-                times=(parse_result(raw or response.text,getattr(response,"url",""),rid,coordinate,expected)
-                       if url==alt else result_clock_facts(raw or response.text,rid,expected_heads=expected,response_url=getattr(response,"url",None)))
-            except requests.RequestException as exc:
-                status["error"]=type(exc).__name__
-                continue
+            cache_key=(url,rid,expected,coordinate.get("date"),coordinate.get("venue"))
+            cached=result_cache.get(cache_key) if result_cache is not None else None
+            if cached:
+                times=cached
+                status["cache_hit"]=True
+            else:
+                try:
+                    request_headers=headers
+                    if sports and url==alt:
+                        # Request the ordinary desktop result table, not a mobile
+                        # variant selected by the app's netkeiba iPhone headers.
+                        request_headers=dict(headers or {})
+                        request_headers.update({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+                                                "Accept":"text/html,application/xhtml+xml","Accept-Language":"ja"})
+                    response=requests.get(url,headers=request_headers,timeout=min(timeout,6))
+                    response.raise_for_status()
+                    raw=getattr(response,"content",None)
+                    if sports and url==alt and isinstance(raw,bytes):
+                        try:raw=raw.decode("utf-8-sig")
+                        except UnicodeDecodeError:pass
+                    times=(parse_result(raw or response.text,getattr(response,"url",""),rid,coordinate,expected)
+                           if url==alt else result_clock_facts(raw or response.text,rid,expected_heads=expected,response_url=getattr(response,"url",None)))
+                except requests.RequestException as exc:
+                    status["error"]=type(exc).__name__
+                    continue
+                if result_cache is not None and times:
+                    result_cache[cache_key]=times
             status["rows"]=len(times)
             status["sectional_rows"]=sum(r.get("past_late3f_seconds") is not None for r in times.values())
             for no,run in missing.items():
