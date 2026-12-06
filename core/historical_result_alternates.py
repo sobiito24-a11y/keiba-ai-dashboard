@@ -9,7 +9,7 @@ from urllib.parse import urlparse,parse_qs,urlencode
 from bs4 import BeautifulSoup
 from .game_ui_frames import normalize_name
 from .race_matchup_display import observed_time,_day
-from .past_clock_evidence import going,corner4
+from .past_clock_evidence import going,corner4,initial_position
 from .youth_past_evidence import parse_late3f
 from .nar_class_history_official import VENUES
 
@@ -53,6 +53,8 @@ def parse_result(html,url,rid,run,expected_heads=None):
     aliases={"finish":("着順",),"name":("馬名","馬名性齢/馬体重/B"),"time":("タイム","走破タイム","タイム着差"),
              "late":("上り","上がり","上り3F","上がり3F","後3F","上り3ハロン","上がり3ハロン","通過順位上がり3Fタイム"),
              "passing":("通過順","通過","コーナー通過順","通過順位上がり3Fタイム"),"no":("馬番",)}
+    corner_labels={normalize_name(n.get_text(" ",strip=True)) for n in soup.select("th,td")}
+    recorded_corners={i for i in range(1,5) if f"{i}コーナー" in corner_labels or f"第{i}コーナー" in corner_labels}
     tables=[]
     for table in soup.select("table"):
         ix=None;found={};bad=False;seen_no=set();provider_shape=False
@@ -88,9 +90,14 @@ def parse_result(html,url,rid,run,expected_heads=None):
             row=dict(finish=int(finish),finish_time=t,past_late3f_seconds=late)
             if "passing" in ix:
                 v=normalize_name(next(iter(cells[ix["passing"]].stripped_strings),""))
+                initial=initial_position(v,expected_heads)
+                if initial is not None:row["past_initial_position"]=initial
                 if re.fullmatch(r"0*[1-9]\d*(?:[-－]0*[1-9]\d*){3}",v):
                     c=corner4(" ".join(str(int(x)) for x in re.split(r"[-－]",v)))
                     if c:row["past_corner4"]=c
+                elif 4 in recorded_corners and re.fullmatch(r"0*[1-9]\d*(?:[-－]0*[1-9]\d*){1,2}",v):
+                    positions=re.split(r"[-－]",v)
+                    if len(positions)==len(recorded_corners):row["past_corner4"]=int(positions[-1])
             found[name]=row
         if ix is not None:tables.append((found,bad,provider_shape and len(seen_no)==len(found)))
     if len(tables)!=1:return {}
