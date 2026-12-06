@@ -25,3 +25,9 @@ def test_small_samples_show_median_not_delta():
     assert ref["races"]==1 and ref["delta"] is None
     assert "1R" in label(ref)
     assert delta_label(ref) is None
+
+
+def test_missing_reference_does_not_fill_cell_with_repeated_warning():
+    cells={"run_latest_finish_time":"1:32.5","run_latest_clock_reference":{"races":0}}
+    html=compact_html(cells,"run_latest")
+    assert "1:32.5" in html and "基準不足" not in html and "参考中央値" not in html
