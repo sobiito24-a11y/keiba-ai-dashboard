@@ -169,7 +169,7 @@ def _runs_html(facts, notes=None, cells=None):
                               ("開催条件", run.get("condition")),
                               ("クラス", run.get("class_raw"))) + tuple((k,v) for k,v in (
                               ("走破タイム",clock["finish_time"]),("前半3F",early_label(run) if historical_jra(run) else None),("後半3F" if historical_jra(run) else "上がり3F",late_label(run)),
-                              ("実績ペース",clock["past_pace"]),("馬場",clock["past_going"]),("序盤通過",clock["past_initial_position"]),("実4角",clock["past_corner4"]),("クラス別参考",reference_line)) if v is not None), "detail-run-facts") +
+                              ("実績ペース",clock["past_pace"]),("馬場",clock["past_going"]),("序盤通過",clock["past_initial_position"]),("実4角" if clock["past_corner4"] is not None and clock["past_corner4"]==clock["past_last_position"] else "終盤通過",clock["past_last_position"]),("クラス別参考",reference_line)) if v is not None), "detail-run-facts") +
             ('<p class="detail-run-short-review"><b>競馬新聞短評</b>：' + value(notes[label]) + '</p>'
              if notes.get(label) else '') + '</article>')
     return '<div class="detail-runs">' + ''.join(cards) + '</div>'
