@@ -39,3 +39,12 @@ def race_navigation_state(races, race_id):
             return {"dashboard_date":day, f"dashboard_race_mode_{day}":mode,
                     f"dashboard_venue_{day}_{mode}":venue,"dashboard_selected_race_id":race_id}
     return {}
+
+def updated_archive(event):
+    """Serialize only an explicitly updated event; not on ordinary reruns."""
+    from .prediction_snapshot import keiba_bytes, keiba_file_name
+    import hashlib
+    payload = keiba_bytes(event)
+    name = keiba_file_name(event)
+    signature = f"{name}:{len(payload)}:{hashlib.sha256(payload).hexdigest()}"
+    return encode_archive(name, payload, signature)

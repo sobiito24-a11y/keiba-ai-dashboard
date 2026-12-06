@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.06-174"
+RESUME_RELEASE = "2026.12.06-175"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -68,10 +68,14 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
     event = st.session_state.get("dashboard_event_snapshot")
     if isinstance(event, Mapping) and event.get("races"):
         st.divider()
+        original_event = event
         if prepare_history_view is not None:
             from .dashboard_history_batch import render_batch
             event = render_batch(st, event, prepare_history_view)
-        _render_event(event, render_mobile_result)
+        changed = _render_event(event, render_mobile_result)
+        if action == "保存した予想を開く" and (event is not original_event or changed):
+            if _queue_updated_resume(st.session_state.dashboard_event_snapshot):
+                st.rerun()
 
 
 def _init_state() -> None:
@@ -155,6 +159,29 @@ def _render_last_batch_report() -> None:
                 st.error(message)
 
 
+def _queue_updated_resume(event):
+    from .dashboard_browser_resume import updated_archive
+    state = st.session_state
+    if state.get("dashboard_resume_disabled") or not state.get("dashboard_loaded_signature"):
+        return False
+    if (state.get("research_loaded") or {}).get("reports"):
+        state["dashboard_resume_note"] = "研究付きZIPは元ファイルを端末に保持します。更新分は.keibaで保存してください。"
+        return False
+    try:
+        entry = updated_archive(event)
+    except (ValueError, TypeError, KeyError, OSError):
+        state["dashboard_resume_note"] = "更新済み端末保存に失敗しました。.keibaを保存してください。"
+        return False
+    if entry is None:
+        state["dashboard_resume_note"] = "更新済みファイルが20MBを超えています。.keibaを保存してください。"
+        return False
+    if entry["signature"] == state.get("dashboard_resume_sent"):
+        return False
+    state["dashboard_resume_pending"] = entry
+    state.pop("dashboard_resume_note", None)
+    return True
+
+
 def _load_saved_payload(name, payload, *, from_browser=False):
     signature = f"{name}:{len(payload)}:{hashlib.sha256(payload).hexdigest()}"
     if st.session_state.dashboard_loaded_signature == signature and st.session_state.get("research_loaded"):
@@ -172,6 +199,8 @@ def _load_saved_payload(name, payload, *, from_browser=False):
         st.error(str(exc))
         return None
     st.session_state.pop('dashboard_history_batch_report', None)
+    for key in ("dashboard_resume_pending", "dashboard_resume_note", "dashboard_resume_disabled", "dashboard_resume_updated"):
+        st.session_state.pop(key, None)
     st.session_state.dashboard_event_snapshot = event
     st.session_state.dashboard_batch_report = None
     st.session_state.dashboard_selected_race_id = ""
@@ -189,7 +218,7 @@ def _render_saved_prediction_open() -> None:
     from .dashboard_browser_resume import browser_resume, encode_archive, decode_archive
     st.subheader("保存した予想を開く")
     st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
-    st.caption("最後に開いたファイル（20MBまで）をこのブラウザ内に保存し、再接続時に自動復元します。共有端末では端末保存を削除してください。")
+    st.caption("最後に開いたファイルと更新済みの過去走情報（20MBまで）を端末に保存します。共有端末では端末保存を削除してください。")
     uploaded = st.file_uploader(
         "予想データ（.keiba／研究データ付きZIP）",
         accept_multiple_files=False,
@@ -204,7 +233,10 @@ def _render_saved_prediction_open() -> None:
         else:
             payload=uploaded.getvalue()
             signature=_load_saved_payload(uploaded.name,payload)
-            if signature and signature!=state.get("dashboard_resume_sent"):
+            if (signature and not state.get("dashboard_resume_disabled")
+                    and not state.get("dashboard_resume_pending")
+                    and not state.get("dashboard_resume_updated")
+                    and signature!=state.get("dashboard_resume_sent")):
                 save=encode_archive(uploaded.name,payload,signature)
                 if save is None:
                     state["dashboard_resume_sent"]=signature
@@ -214,6 +246,11 @@ def _render_saved_prediction_open() -> None:
         state.dashboard_event_snapshot=None
     # The browser sends a restore packet only on a fresh session without an
     # explicit upload. The same archive validation is used for both paths.
+    pending = state.get("dashboard_resume_pending")
+    if pending and not state.get("dashboard_resume_disabled"):
+        save = pending
+    if state.get("dashboard_resume_note"):
+        st.caption(state["dashboard_resume_note"])
     message=browser_resume(save=save,restore=uploaded is None and
                            not state.get("dashboard_loaded_signature") and
                            not state.get("dashboard_resume_attempted"))
@@ -222,12 +259,25 @@ def _render_saved_prediction_open() -> None:
     if isinstance(message,dict) and message.get("id") and message["id"]!=state.get("dashboard_resume_message"):
         state["dashboard_resume_message"]=message["id"]
         kind=message.get("kind")
-        if kind in ("saved","failed") and message.get("signature")==state.get("dashboard_loaded_signature"):
-            state["dashboard_resume_sent"]=message["signature"]
-            if kind=="failed":
-                st.warning("端末保存に失敗しました。通常のファイル読み込みは利用できます。")
+        if kind in ("saved","failed"):
+            signature = message.get("signature")
+            current_pending = state.get("dashboard_resume_pending") or {}
+            if signature and signature == current_pending.get("signature"):
+                state.pop("dashboard_resume_pending", None)
+                state["dashboard_resume_updated"] = True
+                if kind == "saved":
+                    state["dashboard_resume_sent"] = signature
+                    state.pop("dashboard_resume_note", None)
+                else:
+                    state["dashboard_resume_note"] = "更新済み端末保存に失敗しました。.keibaを保存してください。"
+            elif signature and signature == state.get("dashboard_loaded_signature"):
+                state["dashboard_resume_sent"] = signature
+                if kind == "failed":
+                    st.warning("端末保存に失敗しました。通常のファイル読み込みは利用できます。")
         elif kind=="cleared":
             state["dashboard_resume_attempted"]=True
+            state["dashboard_resume_disabled"]=True
+            state.pop("dashboard_resume_pending", None)
             state["dashboard_resume_sent"]=state.get("dashboard_loaded_signature")
         elif kind=="restore" and uploaded is None and not state.get("dashboard_loaded_signature"):
             state["dashboard_resume_attempted"]=True
@@ -293,6 +343,7 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     selected = next((r for r in updated.get("races", []) if str(r.get("race_id")) == race_id), selected)
     st.session_state.dashboard_event_snapshot = updated
     _render_save_buttons(updated, selected)
+    return bool(getattr(result, "_display_evidence_observations", None))
 
 
 def _render_postrace_import(event, selected, result) -> None:

@@ -462,7 +462,8 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     signature_key="lineup_archive_signature_"+race_key
     archive_changed=st.session_state.get(signature_key)!=archive_signature
     st.session_state[signature_key]=archive_signature
-    token=lineup_mount(st.session_state,race_key,refresh or archive_changed)
+    redraw=st.button("馬一覧を再表示（通信・再取得なし）", key="lineup_redraw_"+race_key, use_container_width=True)
+    token=lineup_mount(st.session_state,race_key,refresh or archive_changed or redraw)
     if st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key):
         st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
         return None

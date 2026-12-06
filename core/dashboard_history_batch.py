@@ -130,5 +130,5 @@ def render_batch(st, event, prepare):
                                data=keiba_bytes(event), file_name=keiba_file_name(event),
                                mime="application/zip", key="history_batch_download",
                                use_container_width=True)
-            st.caption("再接続後も使うには、補完済みファイルを端末に保存して開き直してください。")
+            st.caption("保存済み予想を開くモードでは更新後に端末へ自動保存します。念のため.keibaの控えも保存できます。")
     return event
