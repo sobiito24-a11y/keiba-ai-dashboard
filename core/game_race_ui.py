@@ -485,29 +485,7 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
         st.warning("通常の一覧を描画できませんでした。簡易一覧を表示します。")
         st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
         return None
-    if view and view[0].get('mode') == 'jra':
-        # Separate research export; never writes to prediction snapshots or .keiba.
-        from datetime import datetime, timezone
-        from .jra_corner4_shadow import select, freeze
-        import streamlit as st
-        report = select(view, race_key)
-        if report['status'] == 'ready':
-            storage_key = 'jra_corner4_fixed_' + str(race_key)
-            st.caption('研究用。オッズ欠損は補完しません。固定時刻だけでは発走前の証明になりません。JSONは端末へ保存してください。')
-            if storage_key not in st.session_state and st.button('現在の研究候補を固定', key=storage_key+'_button'):
-                st.session_state[storage_key] = freeze(view, race_key, datetime.now(timezone.utc).isoformat())
-            exported = st.session_state.get(storage_key)
-            if exported is None:
-                return shown
-            if exported['input_sha256'] != report['input_sha256']:
-                st.warning('表示入力が固定時と異なります。ダウンロードは以前に固定した候補です。上書きしません。')
-            filename = re.sub(r'[^0-9a-zA-Z_-]', '_', str(race_key)) + '_jra_corner4_shadow.json'
-            st.download_button(
-                '研究用・注目3頭の固定JSONを保存（発走前に）',
-                json.dumps(exported, ensure_ascii=False, indent=2),
-                file_name=filename, mime='application/json',
-                key='jra_corner4_shadow_download_' + str(race_key),
-            )
+
     return shown
 
 

@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-175"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-176"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1955,22 +1955,21 @@ def render_game_prediction(result, *, show_header=False):
         from core.condition_evidence_capture import render as render_condition_evidence
         render_condition_evidence(st, view, rid,
             result.race_info.get("race_date") or result.race_info.get("date"),
-            (result.debug_info or {}).get("independent_ai_v3"), updated=update_all)
+            (result.debug_info or {}).get("independent_ai_v3"), updated=update_all, show_ui=False)
     except Exception:
         if update_all:
             st.caption("条件適性の研究用保存に失敗しました。馬一覧・予想は変更しません。")
-    from core.paper_betting_ui import render as render_paper_betting
-    with st.expander("馬券判断の記録・結果照合（研究機能）", expanded=False):
-        render_paper_betting(result, buying_view)
-    with st.expander("研究Bの検証（通常予想とは別）", expanded=False):
-        if st.checkbox("研究Bの比較画面を開く", value=False, key='open_research_b_'+rid):
-            from core.model_b_ui import render as render_model_choice
-            research_view = render_model_choice(view, rid+'_research', result)
-            render_component(research_view, rid+'_research', current_decision(result,buying_view))
+    return view
 
 
-def render_game_commentary(result):
-    from core.race_development import render_html
+def render_game_commentary(result, view=None):
+    from core.race_development import render_html, snapshot
+    from core.all_field_commentary import render as render_all_field_commentary
+    if view:
+        try:
+            st.markdown(render_all_field_commentary(view, snapshot(result).get("pace_prediction")), unsafe_allow_html=True)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            st.caption("全頭AI考察は入力不足のため保留。保存考察は引き続き表示します。")
     rows = jra_enriched_display_rows(result) if result_race_mode(result) == 'jra' else nar_enriched_display_rows(result)
     st.markdown(render_html(result, mobile=True, display_rows=rows), unsafe_allow_html=True)
 
@@ -1980,31 +1979,9 @@ def render_colab_style_result(result: PredictionResult) -> Any:
     ensure_current_material_reference(result)
     from core.game_race_ui import theme_css
     st.markdown(theme_css(), unsafe_allow_html=True)
-    render_game_prediction(result, show_header=True)
+    view = render_game_prediction(result, show_header=True)
     with st.expander("展開・レース考察の詳細", expanded=False):
-        render_game_commentary(result)
-    with st.expander("研究・監査情報", expanded=False):
-        from core.material_reconsideration import render_reconsideration
-        render_reconsideration(result)
-        from core.jra_practical_shadow_ui import render_practical_shadow
-        render_practical_shadow(result)
-        from core.newspaper_v2_ui import render_newspaper_v2_shadow
-        render_newspaper_v2_shadow(result)
-        if result_race_mode(result) == "jra":
-            from core.jra_repro_candidate import repro_candidate_html
-            st.markdown(repro_candidate_html(result), unsafe_allow_html=True)
-        render_overall_table(result)
-        audit = position_index_audit_records(result)
-        if audit:
-            st.caption("位置・指数監査（NAR shadowは正式評価に不使用）")
-            st.dataframe(pd.DataFrame(audit), use_container_width=True, hide_index=True)
-            st.download_button("条件サポート監査CSV", pd.DataFrame(audit).to_csv(index=False).encode('utf-8-sig'),
-                               file_name='condition_support_audit.csv', mime='text/csv')
-        render_race_flow(result)
-        if result_race_mode(result) == "nar":
-            render_backtest_reference(result)
-        render_raw_text_section("会場別試験評価", extract_raw_section(result, ["会場別試験評価", "JRA会場別試験評価"]))
-        render_raw_text_section("展開予想", extract_raw_section(result, ["展開予想"]))
+        render_game_commentary(result, view)
     # Preserve the export decision without rendering its obsolete purchase block.
     return None if result_race_mode(result) == "nar" else build_investment_decision(result_prediction_table(result), result.race_mode, race_info=result.race_info, prediction_logic_version=getattr(result, "logic_version", "v3"))
 

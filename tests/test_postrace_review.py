@@ -228,6 +228,7 @@ def test_dashboard_open_saved_results_invokes_imported_validator(monkeypatch):
     Exercise the actual _render_event code path, not just validate().
     """
     from types import SimpleNamespace
+    from contextlib import nullcontext
     from core import dashboard_application as dashboard
     from core import prediction_snapshot as snapshot
 
@@ -253,6 +254,8 @@ def test_dashboard_open_saved_results_invokes_imported_validator(monkeypatch):
     monkeypatch.setattr(
         dashboard, "st", SimpleNamespace(
             session_state=fake_state,
+            container=lambda: nullcontext(),
+            expander=lambda *a, **k: nullcontext(),
             markdown=lambda *args, **kwargs: None,
             warning=lambda message: warnings.append(message),
         )

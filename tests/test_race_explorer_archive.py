@@ -174,7 +174,7 @@ def test_ordinary_app_route_never_requests_or_projects_research_b(mode, failure,
     app.render_game_prediction(result)
 
     assert len(rendered) == 1
-    assert checkboxes
+    assert not checkboxes  # research B checkbox is no longer rendered in normal view
     assert all(h.get("active_model", "A") == "A" for h in rendered[0])
     assert [(h["no"], h["rank"], h["mark"], formal_score(h)) for h in rendered[0]] == [
         (h["no"], h["rank"], h["mark"], formal_score(h)) for h in expected]

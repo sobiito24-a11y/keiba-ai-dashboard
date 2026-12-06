@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.06-175"
+RESUME_RELEASE = "2026.12.06-176"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -317,6 +317,7 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     if st.session_state.get("dashboard_action") == "保存した予想を開く":
         _render_postrace_import(event, selected, result)
     st.session_state.prediction_result = result
+    save_area = st.container()
     st.markdown(
         '<div class="ka-snapshot-note">保存済み正式予想を表示中。正式予想は再計算しません。当日の好材料・不安材料が未保存の場合のみ、保存材料から参考判定を補います。</div>',
         unsafe_allow_html=True,
@@ -342,7 +343,9 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     updated = update_material_reference(updated, race_id, result)
     selected = next((r for r in updated.get("races", []) if str(r.get("race_id")) == race_id), selected)
     st.session_state.dashboard_event_snapshot = updated
-    _render_save_buttons(updated, selected)
+    with save_area:
+        with st.expander("予想データ保存", expanded=False):
+            _render_save_buttons(updated, selected)
     return bool(getattr(result, "_display_evidence_observations", None))
 
 
@@ -467,8 +470,6 @@ def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | 
 
 
 def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) -> None:
-    st.divider()
-    st.subheader("Prediction Snapshot保存")
     date = str(selected.get("date") or "")
     mode = str(selected.get("race_mode") or "")
     venue = str(selected.get("venue") or "")
