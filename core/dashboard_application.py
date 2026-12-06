@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.06-172"
+RESUME_RELEASE = "2026.12.06-173"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -37,7 +37,7 @@ DASHBOARD_CSS = """
 """
 
 
-def render_dashboard(render_mobile_result: RenderMobileResult) -> None:
+def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_history_view=None) -> None:
     st.markdown(DASHBOARD_CSS, unsafe_allow_html=True)
     _init_state()
     st.title("Keiba AI Dashboard")
@@ -68,6 +68,9 @@ def render_dashboard(render_mobile_result: RenderMobileResult) -> None:
     event = st.session_state.get("dashboard_event_snapshot")
     if isinstance(event, Mapping) and event.get("races"):
         st.divider()
+        if prepare_history_view is not None:
+            from .dashboard_history_batch import render_batch
+            event = render_batch(st, event, prepare_history_view)
         _render_event(event, render_mobile_result)
 
 
@@ -121,6 +124,7 @@ def _render_new_prediction() -> None:
         return
     progress.progress(1.0)
     status.write("一括予想データ作成が完了しました。")
+    st.session_state.pop('dashboard_history_batch_report', None)
     st.session_state.dashboard_event_snapshot = report.event_snapshot
     st.session_state.dashboard_batch_report = report
     st.session_state.dashboard_selected_race_id = ""
@@ -167,6 +171,7 @@ def _load_saved_payload(name, payload, *, from_browser=False):
         st.session_state.dashboard_loaded_signature=""
         st.error(str(exc))
         return None
+    st.session_state.pop('dashboard_history_batch_report', None)
     st.session_state.dashboard_event_snapshot = event
     st.session_state.dashboard_batch_report = None
     st.session_state.dashboard_selected_race_id = ""

@@ -43,8 +43,15 @@ def _overlay(view, histories, date):
     return shown
 
 
-def render(result, view, *, headers=None, timeout=20, update_requested=None, newspaper_html=None):
-    import streamlit as st
+def render(result, view, *, headers=None, timeout=20, update_requested=None, newspaper_html=None, ui=None):
+    if ui is None:
+        import streamlit as st
+    else:
+        # Explicit batch mode uses the same identity checks and providers,
+        # without building a widget tree for every race.
+        if update_requested is not True:
+            raise ValueError("batch requires explicit update")
+        st = ui
     mode = str(getattr(result, "race_mode", "") or "").lower()
     rid = race_id(result)
     date = pick(result.race_info or {}, "race_date", "date", "開催日")

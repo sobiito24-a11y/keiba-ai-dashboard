@@ -626,7 +626,7 @@ def main() -> None:
     if getattr(dashboard_application, "RESUME_RELEASE", None) != expected:
         importlib.invalidate_caches()
         importlib.reload(dashboard_application)
-    dashboard_application.render_dashboard(render_colab_style_result)
+    dashboard_application.render_dashboard(render_colab_style_result, prepare_history_view=prepare_batch_history_view)
 
 
 def _init_state() -> None:
@@ -1738,7 +1738,26 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-172"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.06-173"
+
+
+def prepare_batch_history_view(result, archive):
+    """Build the ordinary read-only lineup without rendering widgets."""
+    from core.game_race_ui import build_view
+    from core.material_reconsideration import saved_materials
+    from core.past_clock_evidence import restore_observations
+    rows = sorted_display_rows(result)
+    records = prediction_detail_records(result)
+    sources = result.overall_table.to_dict("records") if result.overall_table is not None else []
+    info = result.race_info or {}
+    view = build_view(rows, records, sources, result.race_mode, info, saved_materials(result), {})
+    rid = str(archive.get("race_id") or "")
+    date = info.get("race_date") or info.get("date") or archive.get("date")
+    view = restore_observations(view, archive, rid, date)
+    if result_race_mode(result) == "jra":
+        from core.jra_newspaper_horse_history import with_jra_history_context
+        view = with_jra_history_context(view, sources, info)
+    return view
 
 
 def render_game_prediction(result, *, show_header=False):
@@ -1841,7 +1860,7 @@ def render_game_prediction(result, *, show_header=False):
     # acquisition, provenance checks and overlay are preserved.
     with st.expander("レース情報更新", expanded=True):
         st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
-        update_all = st.button("当日オッズ・馬体重・過去走を一括更新", key="race_update_all_"+rid, use_container_width=True)
+        update_all = st.button("このレースのオッズ・馬体重・過去走を更新", key="race_update_all_"+rid, use_container_width=True)
         view = render_prices(result, view, compact=True, live_requested=update_all)
     # Same one-click, read-only bodyweight panel for JRA and NAR.
     # Refresh the module on warm Streamlit workers (avoids cached signatures).
