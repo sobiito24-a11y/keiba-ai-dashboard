@@ -121,7 +121,8 @@ def compact_html(cells,key):
         rank=r["past_early3f_rank"]
         if rank is not None:
             css="late3f-top" if rank<=3 else "late3f-other"
-            early_line[0]+=f' <span class="{css}" title="当時の全{r[\'past_early3f_field\']}頭の前半3F順位">{rank}位</span>'
+            field=r["past_early3f_field"]
+            early_line[0]+=f' <span class="{css}" title="当時の全{field}頭の前半3F順位">{rank}位</span>'
     second=[]
     if r["past_pace"]: second.append('<span class="past-pace-'+r["past_pace"]+'">'+r["past_pace"]+'</span>')
     if r["past_going"]: second.append(escape(r["past_going"]))
