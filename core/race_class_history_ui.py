@@ -14,6 +14,25 @@ def _counts(view, mode):
     return sum(bool(_past_class(r, mode)) for r in runs), len(runs)
 
 
+def _missing_clock_material(run):
+    from .past_clock_evidence import facts
+    f = facts(run)
+    # Age-neutral: the newspaper fallback is for historical measurements,
+    # even when class, finish time and margin are already available.
+    return any(f[k] is None for k in (
+        "finish_time", "past_late3f_seconds", "past_pace",
+        "past_going", "past_corner4"))
+
+
+def _needs_jra_alternate(fresh, names):
+    return any(
+        len(fresh.get(no, [])) < 3 or any(
+            r.get("finish_margin") is None or not r.get("past_short_note")
+            or _missing_clock_material(r)
+            for r in fresh.get(no, [])[:3])
+        for no in names)
+
+
 def _overlay(view, histories, date):
     shown = deepcopy(view)
     for horse in shown:
@@ -87,11 +106,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             fresh, messages = newspaper_class_history(response.text, rid, names, date)
         except requests.RequestException:
             messages = ["netkeiba：接続できません"]
-        if mode == "jra" and (len(fresh) < len(names) or any(
-            len(fresh.get(no, [])) < 3 or any(
-                r.get("finish_margin") is None or not r.get("finish_time") or not r.get("past_short_note")
-                for r in fresh.get(no, [])[:3])
-            for no in names)):
+        if mode == "jra" and _needs_jra_alternate(fresh, names):
             # JRA newspaper history is also served by the shutuba_past page.
             try:
                 alt = requests.get(f"https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}", headers=headers, timeout=timeout)
@@ -155,7 +170,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             shown = _overlay(view, histories, date)
         clock_total, clock_counts = clock_coverage(shown)
         if clock_total and clock_counts["past_late3f_seconds"] < clock_total:
-            st.caption("上がり未取得は、過去結果の接続・レースID・馬名・着順の照合ができなかった記録です。順位は全頭確認時のみ表示します。")
+            st.caption("上がり未取得：公開欄の欠損・接続・レースID・馬名・着順の照合など、いずれかの条件が未確認。順位は全頭確認時のみ表示します。")
         known, total = _counts(shown, mode)
         timed, time_total = coverage(shown)
         previous_known = sum(bool(_past_class(r, mode)) for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("label") == "前走")

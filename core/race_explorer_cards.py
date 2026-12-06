@@ -157,7 +157,7 @@ def _runs_html(facts, notes=None, cells=None):
         from .clock_reference_display import label as ref_label, delta_label
         key = {"3走前":"run_old","2走前":"run_middle","前走":"run_latest"}[label]
         ref = cells.get(key+"_clock_reference")
-        reference_line = ((ref_label(ref) + (" / "+delta_label(ref) if delta_label(ref) else "")) if clock["finish_time"] else None)
+        reference_line = ((ref_label(ref) + (" / "+delta_label(ref) if delta_label(ref) else "")) if clock["finish_time"] and ref and ref.get("races") else None)
         cards.append(
             '<article class="detail-run"><h5>' + plain(label) + '</h5>'
             '<div class="detail-run-result"><span><small>着順</small><b>' +
