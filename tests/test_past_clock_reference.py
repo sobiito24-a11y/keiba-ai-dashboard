@@ -250,3 +250,42 @@ def test_real_jra_result_rows_reach_ordinary_ui(case,monkeypatch):
     doc=BeautifulSoup(lineup_html(shown),"html.parser")
     cell=doc.select_one("td.col-run_latest")
     assert f"上{case['late']:.1f}" in cell.text and f"{rank}位" in cell.text
+
+
+def test_jra_result_without_canonical_requires_exact_final_url_and_table():
+    from core.race_matchup_time_refresh import result_clock_facts
+    rid="202605050608"
+    url=f"https://race.netkeiba.com/race/result.html?race_id={rid}"
+    # Exact header and sectional field shape of the reported Tokyo 8R history.
+    html='<div class="RaceData02"><span>東京</span><span>16頭</span></div>'
+    html+='<table id="All_Result_Table"><tr><th>着<br>順</th><th>馬名</th><th>タイム</th><th>後3F</th></tr>'
+    html+='<tr><td>2</td><td><a href="https://db.netkeiba.com/horse/2023103696">マーゴットサンズ</a></td><td>1:24.3</td><td>37.0</td></tr></table>'
+    assert result_clock_facts(html,rid)=={}
+    row=result_clock_facts(html,rid,response_url=url)["マーゴットサンズ"]
+    assert row["finish_time"]=="1:24.3" and row["past_late3f_seconds"]==37.0
+    assert "past_late3f_rank" not in row
+    assert result_clock_facts(html,rid,response_url=url.replace(rid,"202605050609"))=={}
+    assert result_clock_facts(html.replace("All_Result_Table","other"),rid,response_url=url)=={}
+    assert result_clock_facts('<link rel="canonical" href="'+url.replace(rid,"202605050609")+'">'+html,rid,response_url=url)=={}
+
+def test_jra_provider_audit_tracks_received_and_matched_sectionals(monkeypatch):
+    from core.race_matchup_time_refresh import fetch_missing_times
+    import core.race_matchup_time_refresh as refresh
+    rid="202605050608"
+    run=dict(label="前走",date="2026-11-23",race_id=rid,venue="東京",distance=1400,
+             surface="ダ",finish=2,finish_time="1:24.3")
+    horse=dict(no="3",name="マーゴットサンズ",mode="jra",race_context={"race_date":"2026-12-06"},
+               explorer_facts={"runs":[run]})
+    html='<div class="RaceData02">東京 16頭</div><table id="All_Result_Table"><tr><th>着順</th><th>馬名</th><th>タイム</th><th>後3F</th></tr>'
+    html+='<tr><td>2</td><td><a href="/horse/2023103696">マーゴットサンズ</a></td><td>1:24.3</td><td>37.0</td></tr></table>'
+    class Response:
+        def __init__(self,url):
+            self.url=url
+            self.content=(html if "race.netkeiba.com" in url else "<html></html>").encode()
+        def raise_for_status(self):pass
+    monkeypatch.setattr(refresh.requests,"get",lambda u,**kw:Response(u))
+    audit=[]
+    histories,n=fetch_missing_times([horse],"202607040212","2026-12-06",audit=audit)
+    assert n==1 and histories["3"][0]["past_late3f_seconds"]==37.0
+    assert next(a for a in audit if a["provider"]=="race.netkeiba.com")["matched_sectional"]==1
+    assert next(a for a in audit if a["provider"]=="sports.yahoo.co.jp")["matched_sectional"]==0
