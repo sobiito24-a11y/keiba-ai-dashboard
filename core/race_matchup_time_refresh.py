@@ -65,6 +65,10 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                 if all(k in keys for k in ("着順","馬名","タイム")):
                     result_tables+=1
                     indices = {k:keys.index(k) for k in ("着順","馬名","タイム")}
+                    for label in ("備考","不利","短評"):
+                        if label in keys:
+                            indices["incident_note"]=keys.index(label)
+                            break
                     for label in ("上り","上がり","上り3F","上がり3F","後3F","後３Ｆ"):
                         if label in keys:
                             indices["late3f"]=keys.index(label)
@@ -115,6 +119,11 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                     positions=re.split(r"[-－]",raw)
                     if len(positions)==len(recorded_corners):c=positive_integer(positions[-1])
             row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
+            if "incident_note" in indices:
+                from .past_finish_margin import short_note
+                remark=short_note(cells[indices["incident_note"]].get_text(" ",strip=True))
+                if remark and not any(x in remark for x in ("プレミアム","ログイン","登録","続きを見る")):
+                    row["past_short_note"]=remark
             if initial is not None:row["past_initial_position"]=initial
             if last is not None:row["past_last_position"]=last
             if "early3f" in indices and race_id[4:6] in {f"{i:02d}" for i in range(1,11)}:
