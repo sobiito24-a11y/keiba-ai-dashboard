@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.07-192"
+RESUME_RELEASE = "2026.12.07-193"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -382,7 +382,7 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     updated = (
         update_user_selection(event, race_id, after_selection)
         if dict(after_selection) != dict(before_selection)
-        else dict(event)
+        else event
     )
     if practice and not record:
         message = getattr(result, "_practice_submission", None)
@@ -528,23 +528,43 @@ def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | 
     return next((dict(item) for item in venue_races if str(item.get("race_id") or "") == current), None)
 
 
+def cached_archive_bytes(event, scope=None):
+    """Session-local bytes cache, keyed by immutable event identity and scope."""
+    state=st.session_state
+    entry=state.get("_dashboard_export_cache")
+    if not isinstance(entry,dict) or entry.get("event") is not event:
+        entry={"event":event,"payloads":{}}
+        state["_dashboard_export_cache"]=entry
+    key=scope or ("all",)
+    if key not in entry["payloads"]:
+        target=subset_event_snapshot(event,race_date=scope[0],race_mode=scope[1],venue=scope[2]) if scope else event
+        entry["payloads"][key]=(keiba_bytes(target),keiba_file_name(target))
+        if len(entry["payloads"])>5:
+            entry["payloads"].pop(next(iter(entry["payloads"])))
+    return entry["payloads"][key]
+
+
 def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) -> None:
     date = str(selected.get("date") or "")
     mode = str(selected.get("race_mode") or "")
     venue = str(selected.get("venue") or "")
-    venue_event = subset_event_snapshot(event, race_date=date, race_mode=mode, venue=venue)
+    if not st.checkbox("保存ファイルを準備", key="dashboard_prepare_download"):
+        st.caption("保存するときだけファイルを生成します。閲覧中の圧縮処理は行いません。")
+        return
+    venue_payload, venue_name = cached_archive_bytes(event,(date,mode,venue))
+    all_payload, all_name = cached_archive_bytes(event)
     venue_col, all_col = st.columns(2)
     venue_col.download_button(
         "この開催を保存",
-        data=keiba_bytes(venue_event),
-        file_name=keiba_file_name(venue_event),
+        data=venue_payload,
+        file_name=venue_name,
         mime="application/zip",
         use_container_width=True,
     )
     all_col.download_button(
         "全会場まとめて保存",
-        data=keiba_bytes(event),
-        file_name=keiba_file_name(event),
+        data=all_payload,
+        file_name=all_name,
         mime="application/zip",
         use_container_width=True,
     )
