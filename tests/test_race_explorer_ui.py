@@ -737,7 +737,7 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert keys[-2:] == ["condition_attention","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
-    assert len(lineup.select(".stacked-condition-line")) == len(view)*3
+    assert len(lineup.select(".stacked-condition-line")) == len(view)*4
     assert lineup.select_one("th.col-distance.column-section-start")
     assert lineup.select_one("th.col-run_old.column-section-start")
     assert view == before
@@ -940,7 +940,7 @@ def test_nar_career_parser_requires_totals_and_excludes_future_and_cancelled():
     past=nar_rows(html,"ジャスミン",cutoff,(0,1,1,2))
     assert len(past)==4
     assert summarize(past,dict(venue="大井",surface="ダ",distance=1200))=={
-        "record_venue":[0,1,1,2],"record_distance":[0,1,1,1],"record_venue_distance":[0,1,1,1]}
+        "record_venue":[0,1,1,2],"record_distance":[0,1,1,1],"record_venue_distance":[0,1,1,1],"record_turn":[0,1,1,2]}
     assert nar_rows(html,"ジャスミン",cutoff,(0,1,1,3)) is None
     assert nar_rows(html,"別馬",cutoff,(0,1,1,2)) is None
     assert summarize(past+[dict(venue="京都",surface=None,distance=1200,finish=4)],dict(venue="大井",surface="ダ",distance=1200))=={
@@ -1106,7 +1106,7 @@ def test_full_lineup_restored_without_overview_and_keeps_evidence():
         assert lineup.select_one("#lineup-view-all").has_attr("checked")
         assert not lineup.select_one("#lineup-view-overview")
         assert len(lineup.select("tbody tr[data-horse]"))==14
-        assert len(lineup.select(".stacked-condition-line"))==42
+        assert len(lineup.select(".stacked-condition-line"))==56
         assert lineup.select("td.col-condition_attention .raw-trend-label")
         assert len(lineup.select("td.col-ability .lineup-pure-value")) == (13 if mode == "nar" else 14)
         if mode == "nar":
