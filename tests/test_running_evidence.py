@@ -24,7 +24,8 @@ def test_all_three_and_read_only():
     assert "同回り" not in r["condition_labels"][2]
     assert "調教C（単独除外なし）" in r["notes"]
     assert "3歳・古馬混合（参考）" in r["notes"]
-    assert "末脚 3/3・持続 2/3"==name_lines(h)[0]
+    assert "末脚 3/3・先行 2/3・先頭 1/3"==name_lines(h)[0]
+    assert "内数" in r["lead_text"]
     assert h==original
 
 def test_missing_rank_and_current_result_never_counted():
@@ -60,3 +61,19 @@ def test_jockey_upgrade_requires_matching_audit_and_twenty_starts():
 def test_turn_does_not_infer_from_wind_or_venue():
     h=horse();h["race_context"]["turn"]="向かい風（直線）"
     assert not any("同回り" in s for s in summarize(h)["condition_labels"])
+
+def test_mode_specific_recurrence_and_no_double_count():
+    from core.running_evidence import strong_running
+    assert not strong_running("jra",1,1)
+    assert strong_running("jra",2,0)
+    assert strong_running("jra",0,2)
+    assert strong_running("nar",0,1)
+    assert not strong_running("nar",1,0)
+    assert not strong_running("unknown",3,3)
+    h=horse()
+    h["explorer_facts"]["runs"] = [h["explorer_facts"]["runs"][0]]
+    r=summarize(h)
+    assert r["front1"]==r["front3"]==1
+    assert not r["strong_running"]
+    h["mode"]="nar"
+    assert summarize(h)["strong_running"]

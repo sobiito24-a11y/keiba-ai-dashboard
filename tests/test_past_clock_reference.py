@@ -328,6 +328,8 @@ def test_passing_endpoints_from_newspaper_boxes_and_two_corner_result():
     assert passing_endpoints("02-01",12)==(2,1)
     assert passing_endpoints("2 3 - -",12)==(2,3)
     assert passing_endpoints("- - - -",16)==(None,None)
+    assert passing_endpoints("- - - 1",16)==(None,None)
+    assert passing_endpoints("1 - - -",16)==(None,None)
     assert passing_endpoints("- - 17 2",16)==(None,None)
     rid="202605050608"
     html=f'<link rel="canonical" href="https://race.netkeiba.com/race/result.html?race_id={rid}">'
