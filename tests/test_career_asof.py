@@ -10,7 +10,7 @@ def test_next_day_summary_may_lag_result_history():
         before=certified_prefix(rows,cutoff,expected)
         assert len(before)==2
         assert summarize(before,dict(venue="中山",surface="ダ",distance=1200))=={
-            "record_venue":[0,1,0,1],"record_distance":[0,1,0,1],"record_venue_distance":[0,1,0,1]}
+            "record_venue":[0,1,0,1],"record_distance":[0,1,0,1],"record_venue_distance":[0,1,0,1],"record_turn":[0,1,0,1]}
     assert certified_prefix(rows,cutoff,(0,0,0,1)) is None
 
 def test_jra_profile_lag_integration(monkeypatch):
