@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-181"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-182"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1983,7 +1983,7 @@ def render_full_field_commentary(result, view):
     import importlib
     from core import all_field_commentary
     from core.race_development import snapshot
-    st.subheader("AIレース考察（走行実績 v3）")
+    st.subheader("AIレース考察（走行実績 v4）")
     try:
         st.markdown(importlib.reload(all_field_commentary).render(
             view, snapshot(result).get("pace_prediction")), unsafe_allow_html=True)

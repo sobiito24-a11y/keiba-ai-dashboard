@@ -6,7 +6,7 @@ from math import isfinite
 import re
 import unicodedata
 
-VERSION = "running-evidence-v1"
+VERSION = "running-evidence-v2"
 LABELS = ("前走", "2走前", "3走前")
 
 
@@ -84,6 +84,18 @@ def _upgrade(h):
     return rate-old if rate-old>=15 else None
 
 
+def strong_running(mode, late_count, front3):
+    """Exploratory mode-specific rule; no extra vote for nested front1.
+    JRA requires repeated performance; NAR retains one successful front run.
+    Missing observations never become positive counts.
+    """
+    if mode == "jra":
+        return late_count >= 2 or front3 >= 2
+    if mode == "nar":
+        return late_count >= 2 or front3 >= 1
+    return False
+
+
 def summarize(h):
     from .past_clock_evidence import facts
     from .condition_evidence import condition_key
@@ -122,9 +134,8 @@ def summarize(h):
                 front_labels.append(f"{run['label']} {a}→{b}→{finish}着")
     count = sum(r<=3 for r in ranks)
     late = f"上がり3位内 {count}/{len(ranks)}走確認" if ranks else "上がり順位未取得"
-    front = f"前方維持好走 {front3}/{pos_known}走確認" if pos_known else "持続力未確認"
-    if front1:
-        front += f"（先頭維持{front1}回）"
+    front = f"先行持続 {front3}/{pos_known}走確認" if pos_known else "先行持続未確認"
+    lead = f"先頭持続 {front1}/{pos_known}走確認（先行持続の内数）" if pos_known else "先頭持続未確認"
     delta, upgrade = _number(p.get("weight_delta")), _upgrade(h)
     notes = []
     if delta is not None and delta != 0:
@@ -141,9 +152,9 @@ def summarize(h):
     if h.get("mode")=="jra" and p.get("training")=="C":
         notes.append("調教C（単独除外なし）")
     return dict(late_count=count,late_n=len(ranks),late1=ranks.count(1),late2=ranks.count(2),late3=ranks.count(3),
-                front1=front1,front3=front3,pos_n=pos_known,late_text=late,front_text=front,
+                front1=front1,front3=front3,pos_n=pos_known,late_text=late,front_text=front,lead_text=lead,
                 late_labels=late_labels,front_labels=front_labels,condition_labels=condition_labels,
-                strong_running=count>=2 or front3>=1,notes=notes)
+                strong_running=strong_running(h.get("mode"),count,front3),notes=notes)
 
 
 def name_lines(h):
@@ -152,5 +163,6 @@ def name_lines(h):
     if r["late_n"]:
         lines.append(f"末脚 {r['late_count']}/{r['late_n']}")
     if r["pos_n"]:
-        lines.append(f"持続 {r['front3']}/{r['pos_n']}")
-    return "・".join(lines), "／".join([r["late_text"],r["front_text"],*r["condition_labels"],*r["front_labels"],*r["notes"]])
+        lines.append(f"先行 {r['front3']}/{r['pos_n']}")
+        lines.append(f"先頭 {r['front1']}/{r['pos_n']}")
+    return "・".join(lines), "／".join([r["late_text"],r["front_text"],r["lead_text"],*r["condition_labels"],*r["front_labels"],*r["notes"]])

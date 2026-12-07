@@ -49,7 +49,8 @@ def passing_endpoints(value, heads=None):
         return None,None
     known=[int(p) for p in parts if p.isdigit()]
     field=positive_integer(heads)
-    if not known or not all(1<=p<=40 and (not field or p<=field) for p in known):
+    # One recorded position cannot establish persistence between two points.
+    if len(known)<2 or not all(1<=p<=40 and (not field or p<=field) for p in known):
         return None,None
     return known[0],known[-1]
 
