@@ -56,6 +56,10 @@ def render(result, view, *, compact=False, live_requested=None):
         if live_requested is not None:
             return bool(live_requested) and not disabled
         return live_col.button('当日リアルオッズ取得', key=key, disabled=disabled)
+    def past_action(key, disabled):
+        if live_requested is not None:
+            return bool(live_requested) and not disabled
+        return past_col.button('過去オッズ取得', key=key, disabled=disabled)
     is_nar = identity['mode'] == 'nar'
     if not is_nar:
         jra_id = identity['race_id']
@@ -76,8 +80,7 @@ def render(result, view, *, compact=False, live_requested=None):
                     is_past = _date.fromisoformat(race_date) < now_historical.date()
                 except ValueError:
                     is_past = False
-                if past_col.button('過去オッズ取得',
-                             key=key+'_historical_fetch', disabled=not is_past) or (bool(live_requested) and is_past):
+                if past_action(key+'_historical_fetch', not is_past):
                     previous = st.session_state.get(key+'_historical_last_request')
                     across = st.session_state.get('_jra_historical_global_last_request')
                     if previous and (now_historical-previous).total_seconds() < 180:
@@ -304,8 +307,7 @@ def render(result, view, *, compact=False, live_requested=None):
             saved_day, nar_day, nar_date_valid = None, None, False
         nar_is_past = nar_date_valid and _date(2026, 3, 1) <= saved_day < now_nar.date()
         nar_is_today = nar_date_valid and saved_day == now_nar.date()
-        if past_col.button('過去オッズ取得',
-                     key=key+'_nar_historical_fetch', disabled=not nar_is_past) or (bool(live_requested) and nar_is_past):
+        if past_action(key+'_nar_historical_fetch', not nar_is_past):
             public_quote = None
             try:
                 from .nar_past_reference import fetch_once as fetch_final_page

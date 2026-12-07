@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-184"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-185"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1862,7 +1862,7 @@ def render_game_prediction(result, *, show_header=False):
     with st.expander("レース情報更新", expanded=True):
         st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
         st.caption("過去開催も更新可能。取得済み情報は保存・再表示します。過去の掲載値は当日リアル値と区別します。")
-        update_all = st.button("このレースのオッズ・馬体重・過去走を更新", key="race_update_all_"+rid, use_container_width=True)
+        update_all = st.button("レース情報を一括更新（オッズ・馬体重・過去走・適性実績）", key="race_update_all_"+rid, use_container_width=True)
         view = render_prices(result, view, compact=True, live_requested=update_all)
     # Same one-click, read-only bodyweight panel for JRA and NAR.
     # Refresh the module on warm Streamlit workers (avoids cached signatures).
@@ -1887,8 +1887,7 @@ def render_game_prediction(result, *, show_header=False):
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
     before_class_refresh = view
-    history_only = st.button("過去走（末脚・先行粘り）を更新", key="running_history_"+rid, use_container_width=True)
-    history_requested = update_all or history_only
+    history_requested = update_all
     with st.expander("過去走データの取得結果・詳細ログ", expanded=False):
         view = importlib.reload(race_class_history_ui).render(
             result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested)
@@ -1900,7 +1899,6 @@ def render_game_prediction(result, *, show_header=False):
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
     # Optional history I/O cannot stop the main comparison screen.
-    career_only = False
     try:
         from core import career_condition_records
         career_condition_records = importlib.reload(career_condition_records)
@@ -1910,9 +1908,7 @@ def render_game_prediction(result, *, show_header=False):
         existing = career_condition_records.overlay(view, career_cache)
         missing = {str(h["no"]) for h in existing if
                    any(not career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS)}
-        career_only = st.button("適性実績（通算）だけ取得・再確認", key="career_only_"+rid,
-                                disabled=not missing, use_container_width=True)
-        if update_all or career_only:
+        if update_all:
             from functools import partial
             with st.spinner("開催日前の通算適性実績を照合中…"):
                 shown, career_cache, career_status = career_condition_records.safe_refresh(
@@ -1926,7 +1922,7 @@ def render_game_prediction(result, *, show_header=False):
         st.session_state[identity_key] = career_cache
         confirmed=sum(all(career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS) for h in view)
         st.caption(f"通算適性実績：3項目確認済 {confirmed}/{len(view)}頭。開催日前の成績のみ。")
-        if (update_all or career_only) and career_status == "unavailable":
+        if update_all and career_status == "unavailable":
             st.caption("通算成績の取得元・全走照合を確認できませんでした。取得済みの実績は保持します。")
     except Exception:
         if update_all:
@@ -1957,17 +1953,15 @@ def render_game_prediction(result, *, show_header=False):
     if running:
         st.caption(f"末脚順位確認 {sum(r['late_n'] for r in running)}走／先行粘り確認 {sum(r['pos_n'] for r in running)}走。分母は確認走数、未取得は凡走扱いしません。")
         if not any(r['late_n'] or r['pos_n'] for r in running):
-            st.caption("保存済み走行情報なし。上の過去走更新ボタンで公開結果を照合してください。")
+            st.caption("保存済み走行情報なし。上の一括更新ボタンで公開結果を照合してください。")
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
-    if show_header:
-        render_full_field_commentary(result, view)
     render_component(view, rid, current_decision(result,buying_view),
-                     postrace=getattr(result, '_postrace_review', None), refresh=history_requested or career_only)
+                     postrace=getattr(result, '_postrace_review', None), refresh=update_all)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    if history_requested or career_only:
+    if update_all:
         try:
             from core.display_evidence_snapshot import observe
             result._display_evidence_observations = observe(
@@ -2013,8 +2007,7 @@ def render_colab_style_result(result: PredictionResult) -> Any:
     from core.game_race_ui import theme_css
     st.markdown(theme_css(), unsafe_allow_html=True)
     render_game_prediction(result, show_header=True)
-    with st.expander("従来の展開・レース考察（保存時の参考）", expanded=False):
-        render_game_commentary(result)
+ 
     # Preserve the export decision without rendering its obsolete purchase block.
     return None if result_race_mode(result) == "nar" else build_investment_decision(result_prediction_table(result), result.race_mode, race_info=result.race_info, prediction_logic_version=getattr(result, "logic_version", "v3"))
 

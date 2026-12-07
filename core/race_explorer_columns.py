@@ -325,8 +325,8 @@ def columns(view, *, review=False):
         for key in ("record_venue_distance", "class_attention"):
             live_keys.remove(key)
         at = live_keys.index("ability")
-        live_keys[at:at+1] = ["research_sabcd", "ability", "condition_attention",
-                             "record_venue_distance", "class_attention"]
+        live_keys[at:at+1] = ["research_sabcd", "ability", "record_venue_distance"]
+        live_keys.extend(("condition_attention", "class_attention"))
         visible_keys = tuple(live_keys)
     visible = set(visible_keys)
     existing = {spec["key"]: spec for spec in result}

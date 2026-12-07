@@ -54,7 +54,8 @@ def test_readonly_header_adds_note_only_for_jra_and_does_not_mutate():
                            race_mode="jra",overall_table=None)
     before=deepcopy(info)
     html=race_header(result)
-    assert "JRA重賞・過去の参考傾向" in html
+    assert "JRA重賞・過去の参考傾向" not in html
+    assert "アルゼンチン共和国杯" in html and "芝2500m" in html and "発走" in html
     assert info==before
     result.race_mode="nar"
     assert "JRA重賞・過去の参考傾向" not in race_header(result)

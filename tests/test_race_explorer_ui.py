@@ -46,16 +46,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert (rows, records, info, view) == saved
     section_order = [heading.text for heading in doc.select(
         '.overview-accordion > summary .overview-title, #lineup-workspace h2')]
-    assert section_order == ['従来候補一覧（参考）', 'レース展開予想', 'AI評価の見える化', '全頭比較 ― 項目別実績']
-    overviews=doc.select('details.overview-accordion')
-    assert [panel['id'] for panel in overviews]==['race-pickup','race-development','race-ability']
-    for panel in overviews:
-        assert not panel.has_attr('open') and not panel.has_attr('name')
-        assert panel.has_attr('data-persist-panel')
-        summary=panel.select_one('summary')
-        assert summary.select_one('.overview-description').text.strip()
-        assert not summary.select('[data-horse-open], .number-badge, .metric-number')
-        assert all(horse['name'] not in summary.text for horse in view)
+    assert section_order == ['全頭比較 ― 項目別実績']
+    assert not doc.select('#race-pickup,#race-development,#race-ability')
     lineup = doc.select_one('#lineup-workspace')
     runners = lineup.select('tbody tr[data-horse]')
     assert [row['data-horse'] for row in runners] == [str(i) for i in range(1, count + 1)]
@@ -147,7 +139,7 @@ def test_normal_workspace_hides_final_scores_and_shows_ten_independent_analyses(
     assert len(payload['tabs']) == 10
     assert '最終候補' not in analyses.get_text() and '新AI総合' not in analyses.get_text()
     assert all(detail.find_parent(id='detail-analysis') is not None for detail in doc.select('.metric-comparison'))
-    for section in (doc.select_one('#lineup-workspace'), doc.select_one('#race-pickup')):
+    for section in (doc.select_one('#lineup-workspace'),):
         assert not section.select('.mark,.focus-badge,.medal-card,.candidate-group')
         for rank in section.select('.metric-rank'):
             rank.extract()  # Index ranks are distinct from hidden formal marks.
@@ -241,8 +233,8 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     assert ("training" in headers) == (mode == "jra")
     if mode == "jra":
         assert headers.index("training") == headers.index("style") + 1
-    assert headers[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
-    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+5] == ["research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
+    assert headers[-5:] == ["ai_memo", "independent_ai_points", "unified_trial_points", "condition_attention", "class_attention"]
+    assert headers[headers.index("research_sabcd"):headers.index("research_sabcd")+3] == ["research_sabcd","ability","record_venue_distance"]
     assert "research_sabcd_weight_class" not in headers
     assert "research_sabcd_old" not in headers
     assert "research_sabcd_sort" not in headers
@@ -740,7 +732,8 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
     assert keys[keys.index("distance"):keys.index("distance")+2] == ["distance", "course"]
-    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+5] == ["research_sabcd","ability","condition_attention","record_venue_distance","class_attention"]
+    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+3] == ["research_sabcd","ability","record_venue_distance"]
+    assert keys[-2:] == ["condition_attention","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
     assert len(lineup.select(".stacked-condition-line")) == len(view)*3

@@ -57,7 +57,7 @@ def test_normal_route_has_no_independent_ai_or_probability_cards():
     source=inspect.getsource(app.render_colab_style_result)
     assert 'render_independent_ai' not in source
     assert 'render_game_prediction' in source
-    assert source.index('render_game_prediction')<source.index('render_game_commentary')
+    assert 'render_game_commentary' not in source
     assert '研究・監査情報' not in source
 
 

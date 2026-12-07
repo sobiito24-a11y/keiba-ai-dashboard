@@ -45,10 +45,11 @@ def test_more_than_five_never_hides_all_candidates(monkeypatch):
 def test_new_commentary_is_before_lineup_and_legacy_is_separate():
     import app, inspect
     source=inspect.getsource(app.render_game_prediction)
-    assert source.index("render_full_field_commentary(result, view)") < source.index("render_component(view, rid")
+    assert "render_full_field_commentary(result, view)" not in source
+    assert "render_component(view, rid" in source
     outer=inspect.getsource(app.render_colab_style_result)
-    assert "従来の展開・レース考察" in outer
-    assert "render_game_commentary(result)" in outer
+    assert "従来の展開・レース考察" not in outer
+    assert "render_game_commentary(result)" not in outer
 
 def test_collect_real_projection_shape_without_condition_history(monkeypatch):
     from core import all_field_commentary as mod
