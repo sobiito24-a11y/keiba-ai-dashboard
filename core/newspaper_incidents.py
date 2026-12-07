@@ -19,7 +19,7 @@ def _text(value):
 def incident_labels(past):
     # Position annotations are separate from the numeric passing positions.
     candidates = []
-    for node in past.select(".Data20, .Data20 [title], .Data20 [alt]"):
+    for node in past.select(".Data20, .Data20 [title], .Data20 [alt], .Data24, .Data24 [title], .Data24 [alt], .Corner [title], .Corner [alt]"):
         text = " ".join((node.get_text(" ", strip=True), node.get("title") or "", node.get("alt") or ""))
         for label in re.findall(r"出遅れ|出遅|スタート不利|発馬不利|直線不利|進路不利|前詰まり|接触|落鉄|躓く|つまずく|挟まれる", _text(text)):
             label = "出遅れ" if label == "出遅" else label
@@ -45,12 +45,13 @@ def _equipment(entry):
             if re.search(r"blink(?:er)?", classes, re.I) and text in ("B", ""):
                 if re.search(r"first|initial", classes, re.I):
                     return "初B"
-                if text == "B" or "ブリンカー" in explicit:
+                if text == "B" or "ブリンカー" in explicit or re.search(r"\b(?:Icon_Blinker|blinker|Blinker)\b", classes, re.I):
                     if re.search(r"color\s*:\s*(?:red|#f00(?:000)?)\b", node.get("style") or "", re.I):
                         return "初B"
                     return "B"
-            if text == "B" and re.search(r"color\s*:\s*(?:red|#f00(?:000)?)\b", node.get("style") or "", re.I):
-                return "初B"
+            if text == "B" and node.name in ("span", "i", "b", "em", "strong"):
+                red = re.search(r"color\s*:\s*(?:red|#f00(?:000)?|rgb\(255,\s*0,\s*0\))", node.get("style") or "", re.I)
+                return "初B" if red or re.search(r"(?:^|\s)(?:Txt_Red|Color_Red|Red)(?:\s|$)", classes, re.I) else "B"
     return None
 
 
@@ -82,3 +83,50 @@ def newspaper_blinkers(html, rid, names):
         if value:
             out[no]=value
     return out
+
+
+def official_jra_blinkers(html, url, identity, info):
+    """JRA official desktop racecard: the equipment icon is in td.num.
+    No first-use inference is made from the official B icon.
+    """
+    from .jra_body_weight import parse_card, _norm
+    # Validate race/date/meeting and each participating horse first.
+    parse_card(html, url, identity, info)
+    soup = BeautifulSoup(html, "html.parser")
+    names = {str(int(h["horse_no"])): _norm(h["name"]) for h in identity["horses"]}
+    out = {}
+    for tr in soup.select("table tbody tr"):
+        number = tr.select_one("td.num")
+        name = tr.select_one("td.horse .name a")
+        if not number or not name:
+            continue
+        no = _norm(number.get_text(" ", strip=True))
+        if no not in names or _norm(name.get_text(" ", strip=True)) != names[no] or no in out:
+            return {}
+        marker = number.select_one("span.horse_icon.blinker img, img[alt='ブリンカー着用']")
+        if marker is not None and _norm(marker.get("alt")) == "ブリンカー着用":
+            out[no] = "B"
+        elif marker is None:
+            out[no] = "なし"
+    # Absence is only authoritative when the full racecard is matched.
+    return out if set(out) == set(names) else {no:v for no,v in out.items() if v=="B"}
+
+
+def fetch_official_jra_blinkers(identity, info, *, get, headers=None, timeout=5):
+    from .jra_body_weight import official_card_url, _official_variants
+    try:
+        urls = _official_variants(official_card_url(identity, info))
+    except ValueError:
+        return {}
+    for url in urls:
+        try:
+            response = get(url, headers=headers, timeout=timeout)
+            response.raise_for_status()
+            if response.apparent_encoding:
+                response.encoding = response.apparent_encoding
+            values = official_jra_blinkers(response.text, response.url, identity, info)
+            if values:
+                return values
+        except Exception:
+            continue
+    return {}
