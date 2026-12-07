@@ -1972,6 +1972,12 @@ def render_game_prediction(result, *, show_header=False):
         view, rid, current_decision(result,buying_view),
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
+    if (getattr(result, "_prediction_practice_context", None)
+            and isinstance(result._practice_submission, dict)
+            and result._practice_submission.get("practice")):
+        from core.race_explorer_ui import records as display_records
+        from core.race_condition_index_display import restore_display_indices
+        result._practice_display = display_records(restore_display_indices(view), career=True)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
     if update_all:
