@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-187"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-188"
 
 
 def prepare_batch_history_view(result, archive):
