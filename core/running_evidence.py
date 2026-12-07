@@ -6,7 +6,7 @@ from math import isfinite
 import re
 import unicodedata
 
-VERSION = "running-evidence-v2"
+VERSION = "running-evidence-v3"
 LABELS = ("前走", "2走前", "3走前")
 
 
@@ -49,7 +49,7 @@ def _finish(v):
 def _runs(h):
     from .candidate_profile import day
     ctx = _map(h.get("race_context"))
-    target = day(ctx.get("race_date") or ctx.get("date"))
+    target = day(ctx.get("race_date") or ctx.get("date") or ctx.get("開催日"))
     if not target:
         return []
     slots = {}
@@ -157,11 +157,14 @@ def summarize(h):
                 strong_running=strong_running(h.get("mode"),count,front3),notes=notes)
 
 
+def display_counts(r):
+    """Distinguish unknown from a genuine zero, on both lineup paths."""
+    return (f"{r['late_count']}/{r['late_n']}" if r["late_n"] else "未取得",
+            f"{r['front3']}/{r['pos_n']}" if r["pos_n"] else "未取得")
+
+
 def name_lines(h):
     r = summarize(h)
-    lines=[]
-    if r["late_n"]:
-        lines.append(f"末脚 {r['late_count']}/{r['late_n']}")
-    if r["pos_n"]:
-        lines.append(f"先行粘り {r['front3']}/{r['pos_n']}")
+    late, front = display_counts(r)
+    lines=[f"末脚 {late}",f"先行粘り {front}"]
     return "・".join(lines), "／".join(["分母は確認できた走数。未確認は凡走扱いしない",r["late_text"],r["front_text"],*r["condition_labels"],*r["front_labels"],*r["notes"]])

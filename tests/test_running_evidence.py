@@ -83,3 +83,41 @@ def test_leading_count_internal_only():
     assert summarize(h)["front1"]==1
     assert "先頭" not in name_lines(h)[0]
     assert "先頭粘り" not in name_lines(h)[1]
+
+
+def test_jra_and_nar_missing_fields_visible_and_not_zero():
+    from core.running_evidence import display_counts
+    from core.race_explorer_ui import _cell
+    for mode in ("jra","nar"):
+        h=horse()
+        h["mode"]=mode
+        for r in h["explorer_facts"]["runs"]:
+            for k in list(r):
+                if k.startswith("past_"):
+                    r.pop(k)
+        assert display_counts(summarize(h)) == ("未取得","未取得")
+        assert name_lines(h)[0] == "末脚 未取得・先行粘り 未取得"
+        html=_cell(h,{"name":h["name"],"age":"牡3"},"name")
+        assert "末脚 未取得" in html and "先行粘り 未取得" in html
+        h["explorer_facts"]["runs"][0].update(past_late3f_seconds=36.1,past_late3f_rank=7,past_late3f_field=12)
+        assert name_lines(h)[0] == "末脚 0/1・先行粘り 未取得"
+
+
+def test_legacy_japanese_race_date_key():
+    h=horse()
+    h["race_context"]={"開催日":"2026-12-06"}
+    assert summarize(h)["late_n"]==3
+    h["race_context"]={}
+    assert name_lines(h)[0]=="末脚 未取得・先行粘り 未取得"
+
+
+def test_recovery_rows_includes_running_evidence():
+    from core.game_race_ui import recovery_rows
+    from tests.test_race_explorer_ui import field
+    for mode in ("jra","nar"):
+        _,_,_,view=field(mode,9)
+        for h in view:
+            h["explorer_facts"]["runs"]=[]
+        rows=recovery_rows(view)
+        assert len(rows)==len(view)
+        assert all(r["末脚"]=="未取得" and r["先行粘り"]=="未取得" for r in rows)
