@@ -604,7 +604,7 @@ def _accordion(panel_id, title, description, body):
     return '<details class="overview-accordion" id="'+panel_id+'" data-persist-panel><summary><span class="overview-title">'+title+'</span><span class="overview-description">'+description+'</span></summary><div class="overview-body">'+body+'</div></details>'
 
 
-def document(view, race_key='', paper_decision=None, portable=None, postrace=None):
+def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None):
     from .postrace_review_ui import review_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, nar_watch_html, paper_html, odds_status
     from .race_condition_index_display import restore_display_indices
@@ -617,7 +617,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
         sort = dict(horse.get('sort_values') or {})
         sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
-    payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses,
+    payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
                    names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[detail_html(h) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')

@@ -18,6 +18,13 @@
    window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',
       value:{ready:mountToken},dataType:'json'},'*');
  }
+ window.keibaSubmitPractice=function(value){
+   if(!mountToken)return false;
+   acknowledged=mountToken;
+   window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',
+      value:{ready:mountToken,practice:value},dataType:'json'},'*');
+   return true;
+ };
  function settle(){
    reportHeight(true);
    requestAnimationFrame(()=>reportHeight(true));
