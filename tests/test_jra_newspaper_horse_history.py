@@ -133,7 +133,7 @@ def test_real_comparison_table_places_note_under_recent_index_and_career_by_cour
     # All saved current-course stats remain in the detail and typed records.
     assert shown.select_one("td.col-career_course") is None
     assert next(x for x in schema if x["key"] == "career_course")["table_hidden"] is True
-    assert "短評：直線で前が詰まる" in shown.select_one("td.col-run_latest").get_text()
+    assert "（直線で前が詰まる）" in shown.select_one("td.col-run_latest").get_text()
     details = BeautifulSoup(detail_html(enriched[0]), "html.parser")
     assert "全場ダ" in details.select_one(".detail-jra-career").text
     assert "京都ダ1800m" in details.select_one(".detail-jra-career").text
@@ -187,7 +187,7 @@ def test_seconds_and_short_notes_from_same_verified_past_block():
     data=records([h])["3"]
     assert data["run_latest_margin"]=="+0.2" and data["run_latest_note"]=="直線詰まる"
     assert "2着 (+0.2)" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
-    assert "短評：直線詰まる" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
+    assert "（直線詰まる）" in BeautifulSoup(_lineup_cell(h,data,"run_latest"),"html.parser").text
     assert not newspaper_class_history(html,RACE_ID,{"3":"別馬"},"2026-11-08")[0]
 
 
