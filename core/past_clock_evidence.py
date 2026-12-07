@@ -207,7 +207,7 @@ def coverage(view):
     counts=dict(finish_time=0,past_late3f_seconds=0,past_late3f_rank=0,past_pace=0,past_going=0,past_corner4=0,past_initial_position=0,past_last_position=0,past_early3f_seconds=0,past_early3f_rank=0)
     for h in view:
         ctx=h.get("race_context") or {}
-        cutoff=day(ctx.get("race_date") or ctx.get("date"))
+        cutoff=day(ctx.get("race_date") or ctx.get("date") or ctx.get("開催日"))
         for run in (h.get("explorer_facts") or {}).get("runs",[]):
             if not isinstance(run,dict) or not cutoff:continue
             d=day(run.get("date"))

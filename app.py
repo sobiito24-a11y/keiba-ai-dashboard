@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-183"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-184"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1773,6 +1773,7 @@ def render_game_prediction(result, *, show_header=False):
                      "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
+                     "running_evidence", "jra_past_history_refresh", "jra_newspaper_horse_history",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui", "game_race_ui"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1886,14 +1887,16 @@ def render_game_prediction(result, *, show_header=False):
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
     before_class_refresh = view
+    history_only = st.button("過去走（末脚・先行粘り）を更新", key="running_history_"+rid, use_container_width=True)
+    history_requested = update_all or history_only
     with st.expander("過去走データの取得結果・詳細ログ", expanded=False):
         view = importlib.reload(race_class_history_ui).render(
-            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=update_all)
+            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested)
         from core.class_archive_capture import render as render_class_archive
         try:
             render_class_archive(st, before_class_refresh, view, rid,
                 result.race_info.get("race_date") or result.race_info.get("date"),
-                updated=update_all)
+                updated=history_requested)
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
     # Optional history I/O cannot stop the main comparison screen.
@@ -1949,16 +1952,22 @@ def render_game_prediction(result, *, show_header=False):
     clock_total, clock_counts = clock_coverage(view)
     if clock_total:
         st.caption(f"近3走の実測情報：走破 {clock_counts['finish_time']}/{clock_total}・上がり {clock_counts['past_late3f_seconds']}/{clock_total}・上がり順位 {clock_counts['past_late3f_rank']}/{clock_total}・ペース {clock_counts['past_pace']}/{clock_total}・馬場 {clock_counts['past_going']}/{clock_total}・序盤 {clock_counts['past_initial_position']}/{clock_total}・実4角 {clock_counts['past_corner4']}/{clock_total}（未取得は空欄。一括更新で補完）")
+    from core.running_evidence import summarize as running_summary
+    running = [running_summary(h) for h in view]
+    if running:
+        st.caption(f"末脚順位確認 {sum(r['late_n'] for r in running)}走／先行粘り確認 {sum(r['pos_n'] for r in running)}走。分母は確認走数、未取得は凡走扱いしません。")
+        if not any(r['late_n'] or r['pos_n'] for r in running):
+            st.caption("保存済み走行情報なし。上の過去走更新ボタンで公開結果を照合してください。")
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
     if show_header:
         render_full_field_commentary(result, view)
     render_component(view, rid, current_decision(result,buying_view),
-                     postrace=getattr(result, '_postrace_review', None), refresh=update_all)
+                     postrace=getattr(result, '_postrace_review', None), refresh=history_requested or career_only)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    if update_all or career_only:
+    if history_requested or career_only:
         try:
             from core.display_evidence_snapshot import observe
             result._display_evidence_observations = observe(
