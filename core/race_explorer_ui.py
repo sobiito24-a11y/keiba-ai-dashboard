@@ -345,6 +345,8 @@ def _lineup_cell(horse, cells, key):
         raw = str(item or "")
         match = re.search(r"(?<![0-9])([0-9]+-[0-9]+-[0-9]+-[0-9]+)(?![0-9])", raw)
         if match:
+            if key == "record_turn" and match.group(1) == "0-0-0-0":
+                return '<span class="record-counts" title="'+plain(raw)+'">未経験</span>'
             note = '<sup class="record-incomplete" aria-label="一部未確認">※</sup>' if "未確認" in raw else ""
             return '<span class="record-counts" title="'+plain(raw)+'">'+value(match.group(1))+note+'</span>'
         if "確認実績なし" in raw and "未確認" not in raw:
