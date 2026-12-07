@@ -74,7 +74,7 @@ def parse(html,identity,info,*,now=None):
     weights={}
     withdrawn=[]
     for table in soup.find_all("table"):
-        rows=list(_expanded(table.find_all("tr")))
+        rows=list(_expanded([tr for tr in table.find_all("tr") if tr.find_parent("table") is table]))
         header=next((i for i,r in enumerate(rows) if "馬番" in r and "馬名" in r and any(x.startswith("単勝") for x in r) and any(x.startswith("複勝") for x in r)),None)
         if header is None:
             continue
