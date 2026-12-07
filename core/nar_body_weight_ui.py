@@ -178,22 +178,29 @@ def render(result, view, *, compact=False, update_requested=None):
     # ordinary prediction screen has only the refresh button and its result.
     # This path still overlays every previously verified session observation.
     if compact:
+        card = getattr(result, "_nar_card_reference", None) or {}
         final = getattr(result, "_nar_final_weight_rows", {}) if not is_today else {}
-        if final and len(final)>count(latest):
+        official = card.get("weights") or {}
+        # Combine only exact identity-matched missing measurements; preserve
+        # already obtained current weights and independent paired ranges.
+        extra = {**official, **final}
+        prior_rows={str(r["horse_no"]):r for r in (latest or {}).get("rows",[])}
+        if any(prior_rows.get(no,{}).get("current_kg") is None for no in extra):
             # Use one official historical measurement batch, with existing
             # independently confirmed prior paired ranges if available.
             older={str(r["horse_no"]):r for r in (latest or {}).get("rows",[])}
             rows=[]
             for h in identity["horses"]:
                 no=str(h["horse_no"])
-                kg,delta=final.get(no,(None,None))
                 prior=older.get(no,{})
+                kg,delta=(prior.get("current_kg"),prior.get("change_kg")) if prior.get("current_kg") is not None else extra.get(no,(None,None))
                 low,high=prior.get("paired_min_kg"),prior.get("paired_max_kg")
                 band,distance=bw._classify(kg,low,high)
                 rows.append(dict(horse_no=h["horse_no"],name=h["name"],current_kg=kg,change_kg=delta,
                                  paired_min_kg=low,paired_max_kg=high,band=band,distance_from_range_kg=distance))
             latest=dict(race_id=rid,mode="nar",rows=rows,prestart_observed=False,
-                        retrieved_at=now.isoformat(),source_url=result._nar_final_weight_url)
+                        retrieved_at=now.isoformat(),source_url=(card.get("url") or getattr(result,"_nar_final_weight_url","")))
+            st.success(f"地方公式の馬体重を補完：{count(latest)}/{len(view)}頭。")
         feedback = st.session_state.get(notice_key)
         if feedback:
             status, message = feedback

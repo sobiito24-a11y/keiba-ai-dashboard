@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-185"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-186"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1864,6 +1864,16 @@ def render_game_prediction(result, *, show_header=False):
         st.caption("過去開催も更新可能。取得済み情報は保存・再表示します。過去の掲載値は当日リアル値と区別します。")
         update_all = st.button("レース情報を一括更新（オッズ・馬体重・過去走・適性実績）", key="race_update_all_"+rid, use_container_width=True)
         view = render_prices(result, view, compact=True, live_requested=update_all)
+        if update_all and result_race_mode(result)=="nar":
+            from core.nar_official_card_reference import fetch as fetch_official_card
+            result._nar_card_reference = None
+            try:
+                with st.spinner("地方公式出馬表の馬体重・過去走・通算情報を照合中…"):
+                    result._nar_card_reference = fetch_official_card(result)
+                card = result._nar_card_reference
+                st.caption(f"地方公式出馬表：馬体重 {len(card['weights'])}/{len(view)}頭・過去走 {sum(map(len,card['histories'].values()))}走・通算照合用 {len(card['profiles'])}/{len(view)}頭。")
+            except Exception as exc:
+                st.caption("地方公式出馬表の補完不可："+type(exc).__name__+" "+str(exc)[:160]+"（従来取得元も確認）")
     # Same one-click, read-only bodyweight panel for JRA and NAR.
     # Refresh the module on warm Streamlit workers (avoids cached signatures).
     if result_race_mode(result) in ("jra", "nar"):
@@ -1914,7 +1924,8 @@ def render_game_prediction(result, *, show_header=False):
                 shown, career_cache, career_status = career_condition_records.safe_refresh(
                     view, rid, result.race_info or {}, mode, career_cache,
                     get=requests.get, requested=bool(missing), timeout=5, budget=22,
-                    fetcher=partial(career_condition_records.fetch,only_numbers=missing))
+                    fetcher=partial(career_condition_records.fetch,only_numbers=missing,
+                                    official_profiles=(getattr(result,"_nar_card_reference",None) or {}).get("profiles")))
         else:
             shown, career_cache, career_status = career_condition_records.safe_refresh(
                 view, rid, result.race_info or {}, mode, career_cache, get=requests.get)
