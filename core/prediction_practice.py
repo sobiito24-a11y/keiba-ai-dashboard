@@ -8,7 +8,7 @@ from collections.abc import Mapping
 KEY = "personal_practice_v1"
 
 
-def confirm(race, submission, *, prior_result_known=False):
+def confirm(race, submission, *, prior_result_known=False, display_snapshot=None):
     """Validate a browser selection and lock it once per race."""
     if race.get(KEY) is not None:
         raise ValueError("確定済みの予想は変更できません")
@@ -33,6 +33,7 @@ def confirm(race, submission, *, prior_result_known=False):
         "confirmed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "prior_result_known": bool(prior_result_known),
         "evaluation": "retrospective_self_reported",
+        "display_snapshot": copy.deepcopy(display_snapshot),
     }
 
 
