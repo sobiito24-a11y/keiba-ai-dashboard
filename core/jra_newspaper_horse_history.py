@@ -74,6 +74,7 @@ def parse_newspaper_horse_history(
     detected = _page_race_id(soup)
     if detected != expected_race_id:
         return {}
+    from .newspaper_incidents import newspaper_blinkers, incident_labels
     result: dict[str, dict[str, Any]] = {}
     for block in soup.select("dl.HorseList"):
         num_node = block.select_one("dt.Waku_Horse")
@@ -93,6 +94,9 @@ def parse_newspaper_horse_history(
         past_nodes = block.select(".Past_Wrapper li.Past")
         for label, past in zip(LABELS, past_nodes[:3]):
             remark = _text(past.select_one(".Data24"))
+            labels = incident_labels(past)
+            if labels and labels not in remark:
+                remark = "／".join(x for x in (remark,labels) if x)
             month_day = _date(_text(past.select_one(".Data01")))
             if month_day and remark and len(remark) <= 140 and "ダミー" not in remark:
                 notes.append({"label": label, "month_day": list(month_day), "text": remark,
@@ -127,6 +131,11 @@ def parse_newspaper_horse_history(
             "trainer_quote": quote[:500] if quote else "",
             "version": VERSION,
         }
+    equipment = newspaper_blinkers(html, expected_race_id, {no: row["name"] for no,row in result.items() if row.get("status") != "horse_duplicate"})
+    for no, value in equipment.items():
+        result[no]["current_blinker"] = value
+        if result[no]["status"] == "no_visible_data":
+            result[no]["status"] = "captured"
     return result
 
 
@@ -159,6 +168,7 @@ def match_history_to_horse(
     """Verify horse number/name and date before accepting a past-run short note."""
     empty = {
         "jra_history_status": "未取得",
+        "current_blinker": None,
         "jra_past_short_notes": {},
         "jra_career_performance": [],
         "jra_trainer_original_quote": "",
@@ -183,6 +193,7 @@ def match_history_to_horse(
     ]
     return {
         "jra_history_status": "新聞原文取得" if notes or career else "対象データ未取得",
+        "current_blinker": evidence.get("current_blinker"),
         "jra_past_short_notes": notes,
         "jra_career_performance": career,
         "jra_trainer_original_quote": str(evidence.get("trainer_quote") or ""),
@@ -209,7 +220,7 @@ def attach_jra_newspaper_history(result: Any, html_files: Mapping[str, str] | No
         target = table.copy()
         keys = ("jra_history_status", "jra_past_short_notes",
                 "jra_career_performance", "jra_trainer_original_quote",
-                "jra_history_version")
+                "jra_history_version", "current_blinker")
         for key in keys:
             if key not in target.columns:
                 target[key] = pd.Series([None]*len(target), index=target.index, dtype="object")
@@ -272,6 +283,10 @@ def with_jra_history_context(
         notes = dict(notes) if isinstance(notes, Mapping) else {}
         career = list(career) if isinstance(career, list) else []
         current = next((row for row in career if row.get("label") == target), None)
+        from .newspaper_incidents import valid_blinker
+        blink=valid_blinker(source.get("current_blinker"))
+        if blink and not valid_blinker(candidate.get("current_blinker")):
+            candidate["current_blinker"]=blink
         candidate.update(
             jra_past_short_notes=notes,
             jra_career_performance=career,
