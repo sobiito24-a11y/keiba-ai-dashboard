@@ -218,6 +218,8 @@ def columns(view, *, review=False):
         _spec("condition_attention", "クラス", "text"),
         _spec("exact_condition_status", "条件", "text"),
         _spec("ability_rank", "純能力順位", "rank", table_hidden=True),
+        _spec("current_form_rank", "現在能力順（試験）", "rank", table_hidden=True),
+        _spec("current_form_review", "近走再確認（参考）", "text", table_hidden=True),
         _spec("distance", "距離指数", "number", rank_key="distance_rank"),
         _spec("distance_rank", "距離順位", "rank", table_hidden=True),
         _spec("course", "コース指数", "number", rank_key="course_rank"),
@@ -706,4 +708,5 @@ def records(view, *, detail=False, career=False):
             item["current_class_label"] = current_class["raw"] if current_class else None
             item["class_comparison_version"] = class_evidence["version"]
         result[no] = item
-    return result
+    from .current_form_display import annotate
+    return annotate(result)
