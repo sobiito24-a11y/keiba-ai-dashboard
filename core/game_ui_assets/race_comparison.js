@@ -141,6 +141,59 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
+  const practice = data.practice;
+  const lockedPractice = practice && practice.record;
+  let practiceAxis = lockedPractice ? lockedPractice.axis : null;
+  let practiceSubmitting = false;
+  let practicePanel, practiceAxisInput, practiceConfirm, practiceSkip, practiceStatus;
+  if (practice) {
+    if (lockedPractice) {
+      selection.clear();
+      for (const no of lockedPractice.horses || []) if (horses.has(String(no))) selection.add(String(no));
+    }
+    practicePanel = document.createElement('div');
+    practicePanel.className = 'lineup-toolbar';
+    practicePanel.style.margin = '8px 0';
+    practicePanel.innerHTML = '<strong>予想検証（最大5頭）</strong><label>◎ 軸馬 <select id="practice-axis"></select></label><button type="button" id="practice-confirm">予想確定</button><button type="button" id="practice-skip">見送り確定</button><span role="status" id="practice-status"></span>';
+    byId('selection-count').closest('.lineup-toolbar').after(practicePanel);
+    practiceAxisInput = byId('practice-axis');
+    practiceConfirm = byId('practice-confirm');
+    practiceSkip = byId('practice-skip');
+    practiceStatus = byId('practice-status');
+    practiceAxisInput.addEventListener('change', () => {practiceAxis = practiceAxisInput.value || null;});
+    function submitPractice(skip) {
+      if (lockedPractice || practiceSubmitting || (!skip && (selection.size < 1 || selection.size > 5)) || (skip && selection.size)) return;
+      if (!window.confirm(skip ? '見送りを確定しますか？' : '予想を確定すると変更できません。確定しますか？')) return;
+      practiceSubmitting = true;
+      refreshPractice();
+      if (typeof window.keibaSubmitPractice !== 'function' || !window.keibaSubmitPractice({
+        race_id: data.race_key, horses: skip ? [] : [...selection], axis: skip ? null : practiceAxis, skip
+      })) {practiceSubmitting = false; refreshPractice();}
+    }
+    practiceConfirm.addEventListener('click', () => submitPractice(false));
+    practiceSkip.addEventListener('click', () => submitPractice(true));
+    for (const input of userChecks) input.addEventListener('change', event => {
+      const no = checkHorseNo(input);
+      if (lockedPractice || practiceSubmitting || (input.checked && !selection.has(no) && selection.size >= 5)) {
+        event.stopImmediatePropagation();
+        refresh();
+      }
+    }, true);
+  }
+  function refreshPractice() {
+    if (!practice) return;
+    const frozen = Boolean(lockedPractice || practiceSubmitting);
+    if (!selection.has(practiceAxis)) practiceAxis = null;
+    practiceAxisInput.replaceChildren(new Option('指定なし', ''));
+    for (const no of [...selection].sort((a,b)=>Number(a)-Number(b))) practiceAxisInput.add(new Option(no+'番',no));
+    practiceAxisInput.value = practiceAxis || '';
+    practiceAxisInput.disabled = frozen;
+    practiceConfirm.disabled = frozen || selection.size < 1 || selection.size > 5;
+    practiceSkip.disabled = frozen || selection.size !== 0;
+    byId('clear-user-selection').disabled = frozen;
+    for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
+    practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
+  }
   const layoutRevision = '2026.12.07-58';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
@@ -346,6 +399,7 @@
       if (!row.hidden) visible++;
     }
     syncUserChecks(userChecks, selection);
+    refreshPractice();
     byId('selection-count').textContent = '自分の✓ ' + selection.size + '頭 / 表示 ' + visible + '頭';
     byId('lineup-empty').hidden = visible > 0;
     byId('lineup-filter').value = state.selectedOnly ? 'selected' : 'all';
@@ -447,7 +501,7 @@
     byId('lineup-filters').scrollIntoView({block: 'nearest'});
   }));
   bindUserChecks(userChecks, horses, selection, refresh);
-  byId('clear-user-selection').addEventListener('click', () => {selection.clear(); refresh();});
+  byId('clear-user-selection').addEventListener('click', () => {if (lockedPractice || practiceSubmitting) return; selection.clear(); refresh();});
   byId('filter-column').addEventListener('change', renderEditor);
   byId('add-column-filter').addEventListener('click', () => {
     const key = byId('filter-column').value;
