@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-179"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-180"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1897,21 +1897,34 @@ def render_game_prediction(result, *, show_header=False):
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("クラスDB研究用の蓄積に失敗しました。既存の評価は変更されていません。")
     # Optional history I/O cannot stop the main comparison screen.
+    career_only = False
     try:
         from core import career_condition_records
+        career_condition_records = importlib.reload(career_condition_records)
         mode = result_race_mode(result)
         identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
         career_cache = {**{str(h["no"]):h["career_condition_records"] for h in view if h.get("career_condition_records")}, **st.session_state.get(identity_key, {})}
-        shown, career_cache, career_status = career_condition_records.safe_refresh(
-            view, rid, result.race_info or {}, mode, career_cache,
-            get=requests.get, requested=update_all, timeout=3, budget=6)
+        existing = career_condition_records.overlay(view, career_cache)
+        missing = {str(h["no"]) for h in existing if
+                   any(not career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS)}
+        career_only = st.button("適性実績（通算）だけ取得・再確認", key="career_only_"+rid,
+                                disabled=not missing, use_container_width=True)
+        if update_all or career_only:
+            from functools import partial
+            with st.spinner("開催日前の通算適性実績を照合中…"):
+                shown, career_cache, career_status = career_condition_records.safe_refresh(
+                    view, rid, result.race_info or {}, mode, career_cache,
+                    get=requests.get, requested=bool(missing), timeout=5, budget=22,
+                    fetcher=partial(career_condition_records.fetch,only_numbers=missing))
+        else:
+            shown, career_cache, career_status = career_condition_records.safe_refresh(
+                view, rid, result.race_info or {}, mode, career_cache, get=requests.get)
         view = shown
         st.session_state[identity_key] = career_cache
-        if update_all:
-            verified_career = sum(bool(h.get("career_condition_records")) for h in view)
-            st.caption(f"通算適性実績：{verified_career}/{len(view)}頭確認。未確認の条件は未取得。")
-            if career_status == "unavailable":
-                st.caption("通算成績の取得を終了しました。馬一覧・予想はそのまま表示します。")
+        confirmed=sum(all(career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS) for h in view)
+        st.caption(f"通算適性実績：3項目確認済 {confirmed}/{len(view)}頭。開催日前の成績のみ。")
+        if (update_all or career_only) and career_status == "unavailable":
+            st.caption("通算成績の取得元・全走照合を確認できませんでした。取得済みの実績は保持します。")
     except Exception:
         if update_all:
             st.caption("通算成績を取得できませんでした。馬一覧・予想はそのまま表示します。")
@@ -1945,7 +1958,7 @@ def render_game_prediction(result, *, show_header=False):
                      postrace=getattr(result, '_postrace_review', None), refresh=update_all)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    if update_all:
+    if update_all or career_only:
         try:
             from core.display_evidence_snapshot import observe
             result._display_evidence_observations = observe(

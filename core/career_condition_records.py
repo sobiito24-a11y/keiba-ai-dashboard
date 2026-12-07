@@ -104,8 +104,6 @@ def nar_rows(html,name,cutoff,expected):
             dt=day(v("年月日"))
             if not dt:
                 return None
-            if dt>=cutoff:
-                continue
             f=_finish(v("着順"))
             if f==0:
                 continue
@@ -121,7 +119,25 @@ def nar_rows(html,name,cutoff,expected):
             if not ground and venue in NAR_CLASSES and venue not in ("盛岡","帯広"):
                 ground="ダ"
             rows.append(dict(date=dt,venue=venue,surface=ground,distance=int(d[2]),finish=f))
-    return rows if found and totals(rows)==tuple(expected) else None
+    return certified_prefix(rows,cutoff,expected) if found else None
+
+
+def certified_prefix(rows,cutoff,expected):
+    """Accept a complete dated prefix, never a total older than the target.
+    
+    All four result counts must agree. Newer dated starts may be absent from
+    the summary while the result list already includes them.
+    """
+    before=[r for r in rows if r["date"]<cutoff]
+    ordered=sorted(rows,key=lambda r:r["date"])
+    if totals(ordered)==tuple(expected):
+        return before
+    # The summary can be the pre-target total or any complete prefix between
+    # that date and today. Do not accept a summary missing a pre-target start.
+    for n in range(len(before),len(ordered)):
+        if totals(ordered[:n])==tuple(expected):
+            return before
+    return None
 
 
 def jra_rows(html,url,hid,name,cutoff):
@@ -145,15 +161,17 @@ def jra_rows(html,url,hid,name,cutoff):
                     expected.append(nums[:4])
     if not expected:
         return None
-    # Compare current total against the entire retrieved history first.
+    # Summary and individual results are updated on different schedules.
+    # Require a certified complete prefix that covers every pre-target start.
+    # A newer result must never be counted in the historical condition totals.
     all_runs=profile_runs(html,url,hid,name,date.max)
     if not all_runs or len({r["date"] for r in all_runs})!=len(all_runs):
         return None
-    rows=[dict(date=day(r["date"]),venue=r["venue"],surface=r["surface"],
+    rows=[dict(date=day(r["date"]),venue=_venue_key(r["venue"]),surface=r["surface"],
                distance=r["distance"],finish=min(r["finish"],4)) for r in all_runs]
-    if totals(rows)!=tuple(map(sum,zip(*expected))):
+    if any(not r["date"] for r in rows):
         return None
-    return [r for r in rows if r["date"] and r["date"]<cutoff]
+    return certified_prefix(rows,cutoff,tuple(map(sum,zip(*expected))))
 
 
 def summarize(rows,current):
@@ -181,7 +199,7 @@ def summarize(rows,current):
     return result
 
 
-def fetch(view,rid,info,mode,*,get,timeout=10, budget=6):
+def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None):
     deadline=monotonic()+budget
     from .jra_body_weight_history import _response
     cutoff=day(info.get("race_date") or info.get("date") or info.get("開催日"))
@@ -211,6 +229,8 @@ def fetch(view,rid,info,mode,*,get,timeout=10, budget=6):
             return {}
     except Exception:
         return {}
+    if only_numbers is not None:
+        jobs=[j for j in jobs if j[0] in only_numbers]
     by_no={str(h["no"]):h for h in view}
     def one(job):
         no,name,hid,expected=job
@@ -305,7 +325,13 @@ def safe_refresh(view,rid,info,mode,cache,*,get,requested=False,timeout=3,budget
             future=pool.submit(fetcher or fetch,view,rid,info,mode,get=get,timeout=timeout,budget=budget)
             fresh=future.result(timeout=budget+0.2)
             if isinstance(fresh,Mapping):
-                cache.update({str(k):v for k,v in fresh.items() if isinstance(v,dict)})
+                for k,v in fresh.items():
+                    if isinstance(v,dict):
+                        key=str(k)
+                        prior=cache.get(key)
+                        if isinstance(prior,dict) and all(prior.get(x)==v.get(x) for x in ("version","cutoff","name","current","scope")):
+                            v=dict(v,counts={**(prior.get("counts") or {}),**(v.get("counts") or {})})
+                        cache[key]=v
                 status="updated" if fresh else "unavailable"
             else:
                 status="unavailable"
