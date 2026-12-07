@@ -234,7 +234,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.07-59"
+COMPARISON_UI_RELEASE = "2026.12.07-60"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -505,12 +505,15 @@ def _four_trial_button(no, trial):
             +'" aria-label="4能力試験ランク '+plain(status+grade)+' の根拠を表示"><b>'
             +plain(status+grade)+'</b><small>根拠 ›</small></button>')
 
-def lineup_html(view):
+def lineup_html(view, *, projection=None):
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     from .race_matchup_display import matrix_html
-    view = restore_display_indices(view)
-    schema, cells = columns(view), records(view, career=True)
+    if projection is None:
+        view = restore_display_indices(view)
+        schema, cells = columns(view), records(view, career=True)
+    else:
+        schema, cells = projection
     current_labels = {row.get("current_class_label") for row in cells.values()}
     current_label = next(iter(current_labels)) if len(current_labels)==1 else None
     # Consolidate only the visual table; individual source fields and filters remain.
@@ -618,7 +621,24 @@ def _accordion(panel_id, title, description, body):
     return '<details class="overview-accordion" id="'+panel_id+'" data-persist-panel><summary><span class="overview-title">'+title+'</span><span class="overview-description">'+description+'</span></summary><div class="overview-body">'+body+'</div></details>'
 
 
-def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None):
+def compact_horse_note(horse, cells):
+    # No full card calculation. Retain JRA stable evidence and a small rank explanation.
+    facts = horse.get("explorer_facts") or {}
+    parts = ['<section class="compact-stable-note"><strong>'+plain(horse.get("no"))+' '+plain(horse.get("name"))+'</strong>']
+    if horse.get("mode") == "jra":
+        parts.append('<p>厩舎評価：<b>'+value(horse.get("stable") or "未取得")+'</b></p>')
+        parts.append('<p>厩舎コメント原文：'+value(facts.get("stable_comment_raw") or "未取得")+'</p>')
+        if facts.get("stable_comment_source"):
+            parts.append('<p>出典：'+value(facts["stable_comment_source"])+'</p>')
+    if cells.get("research_sabcd"):
+        parts.append('<p>SABCD：'+value(cells["research_sabcd"])+'／'+value(cells.get("research_sabcd_reason"))+'</p>')
+    if cells.get("current_form_review_reason"):
+        parts.append('<p>'+value(cells["current_form_review_reason"])+'</p>')
+    parts.append('<p>馬別カードは軽量化のため停止中です。</p></section>')
+    return ''.join(parts)
+
+
+def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
     from .postrace_review_ui import review_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, nar_watch_html, paper_html, odds_status
     from .race_condition_index_display import restore_display_indices
@@ -632,13 +652,13 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
         sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
-                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[detail_html(h) for h in view],
+                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[compact_horse_note(h, cells[str(h['no'])]) if compact else detail_html(h) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +odds_status(view)+lineup_html(view)+board_html(view, race_info=context, race_key=race_key)
+            +odds_status(view)+lineup_html(view, projection=(schema,cells))+board_html(view, race_info=context, race_key=race_key)
             +(review_html(view, postrace) if postrace else '')
             +'<details class="detail-analysis" id="detail-analysis" data-persist-panel><summary>詳細分析・研究機能 <span>独立指標10項目</span></summary>'+comparison_html(view, view[0].get('mode', 'jra') if view else 'jra')+'</details>'
             +'<details class="advanced-research" id="saved-research" data-persist-panel><summary>買い目・保存済み研究情報</summary>'+nar_watch_html(view, portable)+paper_html(view, race_key, paper_decision)+'</details>'
