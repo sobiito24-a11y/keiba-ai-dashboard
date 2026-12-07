@@ -58,7 +58,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#clear-user-selection').text == '選択クリア'
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'running_late_count', 'running_front_count', 'jockey_place_rate', 'research_sabcd']
+        'no', 'ability', 'ability_rank', 'current_form_rank', 'running_late_count', 'running_front_count', 'jockey_place_rate', 'research_sabcd']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -83,7 +83,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
     assert [option['value'] for option in lineup.select('#filter-column option')]==keys
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','running_late_count','running_front_count','jockey_place_rate','research_sabcd'}
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','current_form_rank','running_late_count','running_front_count','jockey_place_rate','research_sabcd'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.07-58" in lineup.select_one(".comparison-release").text
+    assert "2026.12.07-59" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1417,3 +1417,54 @@ def test_saved_clock_observation_restores_visible_past_run_without_changing_rank
     assert "1:35.2" in cell.text and "上36.5" in cell.text and "4角5" in cell.text
     archive["display_evidence_v1"]["observations"][0]["horse_name"]="別馬"
     assert restore_observations(view,archive,rid,info["race_date"])==view
+
+
+def test_current_form_trial_missing_ties_and_review_prompt():
+    from core.current_form_display import annotate
+    data={"1":dict(corner=1,average=100,jockey_place_rate=40,ability_rank=8,
+                   run_latest_finish="2着",jockey_sample_size=40),
+          "2":dict(corner=4,average=80,jockey_place_rate=20,ability_rank=1),
+          "3":dict(corner=1,average=100,jockey_place_rate=40,ability_rank=9),
+          "4":dict(corner=None,average=100,jockey_place_rate=50,ability_rank=2)}
+    annotate(data)
+    assert [data[str(i)]["current_form_rank"] for i in range(1,5)]==[1,3,1,None]
+    assert data["1"]["current_form_review"]=="近走再確認"
+    assert data["3"]["current_form_review"] is None
+    assert data["1"]["ability_rank"]==8
+
+
+def test_same_condition_actual_time_margin_and_sectional():
+    from core.race_matchup_display import matrix_html
+    current=dict(venue="水沢",distance=1400,surface="ダ")
+    run=dict(date="2026-11-22",venue="水沢",distance=1400,surface="ダ",
+             finish=2,race_id="202636112212",finish_time="1:27.9",
+             finish_margin="+1.0",past_going="重",past_late3f_seconds=38.3,
+             past_late3f_rank=1,past_late3f_field=12,past_head_count=12)
+    h=dict(no="1",name="馬一",mode="nar",race_context={"race_date":"2026-12-07"},
+           explorer_facts={"current_condition":current,"saved_class_history":[run]})
+    h2=dict(h,no="2",name="馬二",explorer_facts={"current_condition":current,"saved_class_history":[dict(run,surface="芝")]})
+    html=matrix_html([h,h2])
+    assert "同場同距離・実測比較" in html and "1:27.9" in html and "38.3 (1/12)" in html
+    assert "+1.0" in html and "該当走未確認" in html
+
+
+def test_archive_restores_margin_and_does_not_duplicate_timestamp_only():
+    from core.display_evidence_snapshot import new_observations,KEY
+    from core.past_clock_evidence import restore_observations
+    run=dict(run_date="2026-11-22",race_id="202636112212",venue="水沢",surface="ダ",
+             distance=1400,finish=2,finish_time="1:27.9",finish_margin="+1.0",
+             past_late3f_seconds=38.3,past_late3f_rank=1,past_late3f_field=12,
+             past_head_count=12,past_going="重",class_raw="C1",past_short_note="出遅れ")
+    row=dict(race_id="202636120710",race_date="2026-12-07",horse_no="1",horse_name="馬一",
+             mode="nar",observed_at="2026-12-07T12:00:00+00:00",past_runs=[run])
+    archive=dict(race_id=row["race_id"],**{KEY:dict(race_id=row["race_id"],observations=[row])})
+    assert new_observations([dict(row,observed_at="2026-12-07T13:00:00+00:00")],archive)==[]
+    assert new_observations([dict(row,past_runs=[dict(run,finish_time="1:27.8")])],archive)
+    h=dict(no="1",name="馬一",mode="nar",race_context={"race_date":row["race_date"]},
+           explorer_facts={"runs":[dict(date=run["run_date"],race_id=run["race_id"],
+               venue="水沢",surface="ダ",distance=1400,finish=2)]})
+    shown=restore_observations([h],archive,row["race_id"],row["race_date"])
+    restored=shown[0]["explorer_facts"]["runs"][0]
+    assert restored["finish_margin"]=="+1.0" and restored["finish_time"]=="1:27.9"
+    assert restored["class_raw"]=="C1" and restored["past_short_note"]=="出遅れ"
+    assert "finish_time" not in h["explorer_facts"]["runs"][0]

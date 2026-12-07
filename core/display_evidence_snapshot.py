@@ -66,6 +66,30 @@ def observe(view, rid, target_date, prediction, *, now=None):
     return rows
 
 
+def new_observations(rows, archive):
+    """Capture displayed facts on normal save as well as explicit refresh.
+
+    Reopening an unchanged archive must not create an endless chain of
+    timestamp-only observations. Ignore acquisition-time labels for matching;
+    do not rewrite an existing observation or invent a prestart timestamp.
+    """
+    saved = archive.get(KEY, {}) if isinstance(archive, Mapping) else {}
+    existing = saved.get("observations", []) if isinstance(saved, Mapping) else []
+    def evidence(row):
+        return {k:v for k,v in row.items() if k not in
+                ("observed_at","observation_phase","post_time","prediction_generated_at")}
+    def has_measurement(row):
+        return bool(row.get("current_blinker") or (row.get("career") or {}).get("counts")
+                    or any(any(run.get(k) is not None for k in
+                               ("finish_time","past_late3f_seconds","past_late3f_rank",
+                                "past_initial_position","past_corner4","past_last_position",
+                                "finish_margin","past_short_note","past_going","class_label"))
+                           for run in row.get("past_runs",[])))
+    return [row for row in rows if has_measurement(row) and not any(
+            evidence(old)==evidence(row) for old in existing if isinstance(old,Mapping)
+            and str(old.get("horse_no"))==str(row.get("horse_no")))]
+
+
 def append(race, result, observations):
     """Only append identity-matched observations; retain frozen grades."""
     from .game_ui_frames import normalize_name

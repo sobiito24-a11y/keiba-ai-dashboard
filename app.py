@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-191"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-192"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1773,7 +1773,7 @@ def render_game_prediction(result, *, show_header=False):
                      "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
-                     "running_evidence", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
+                     "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui", "game_race_ui"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1992,12 +1992,16 @@ def render_game_prediction(result, *, show_header=False):
         result._practice_display = display_records(restore_display_indices(view), career=True)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    if update_all or newspaper_import:
+    if update_all or newspaper_import or len(same_race)==1:
         try:
-            from core.display_evidence_snapshot import observe
-            result._display_evidence_observations = observe(
+            from core.display_evidence_snapshot import observe, new_observations
+            observations = observe(
                 view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
                 (result.debug_info or {}).get("independent_ai_v3"))
+            result._display_evidence_observations = new_observations(observations, same_race[0] if len(same_race)==1 else {})
+            if update_all or newspaper_import:
+                measured=sum(sum(run.get("finish_time") is not None for run in row.get("past_runs",[])) for row in observations)
+                st.caption(f".keiba保存対象：実測走破タイム {measured}走・新規/更新観測 {len(result._display_evidence_observations)}頭。未取得は欠損のまま。")
             if newspaper_import:
                 st.session_state[newspaper_key] = newspaper_digest
         except (ValueError, TypeError, KeyError, OSError):
