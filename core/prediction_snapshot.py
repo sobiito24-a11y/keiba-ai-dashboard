@@ -313,22 +313,34 @@ def update_material_reference(event_snapshot, race_id, result):
     event_snapshot, reference_changed = update_event(event_snapshot, race_id, result)
     result._reference_archive_changed = reference_changed
     if not additions and not observations:
-        return dict(event_snapshot)
-    event=copy.deepcopy(dict(event_snapshot))
-    for race in event.get('races',[]):
-        if str(race.get('race_id')) != str(race_id):
+        return event_snapshot
+    for original in event_snapshot.get('races',[]):
+        if str(original.get('race_id')) != str(race_id):
             continue
+        existing=(original.get('prediction_result') or {}).get('debug_info') or {}
+        pending={k:v for k,v in additions.items() if not
+                 (isinstance(existing.get(k),dict) and existing[k].get('horses'))}
+        if not pending and not observations:
+            return event_snapshot
+        race=dict(original)
         if observations:
             from .display_evidence_snapshot import KEY as display_key, append as append_display
-            race[display_key] = _json_ready(append_display(race, result, observations))
-        debug=race.setdefault('prediction_result',{}).setdefault('debug_info',{})
-        for key,saved in additions.items():
-            if isinstance(debug.get(key),dict) and debug[key].get('horses'):
-                continue
-            debug[key]=copy.deepcopy(saved)
-            race.setdefault('mobile_snapshot',{})[key]=copy.deepcopy(saved)
-        break
-    return event
+            race[display_key] = _json_ready(append_display(original, result, observations))
+        if pending:
+            prediction=dict(original.get('prediction_result') or {})
+            debug=dict(existing)
+            mobile=dict(original.get('mobile_snapshot') or {})
+            for key,saved in pending.items():
+                debug[key]=copy.deepcopy(saved)
+                mobile[key]=copy.deepcopy(saved)
+            prediction['debug_info']=debug
+            race['prediction_result']=prediction
+            race['mobile_snapshot']=mobile
+        if race==original:
+            return event_snapshot
+        return dict(event_snapshot,races=[race if item is original else item
+                                         for item in event_snapshot['races']])
+    return event_snapshot
 
 
 def replace_race_result(

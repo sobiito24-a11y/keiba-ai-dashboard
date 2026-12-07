@@ -20,7 +20,10 @@ def test_warm_streamlit_session_imports_current_panel_not_cached_legacy():
     page = (ROOT / "app.py").read_text(encoding="utf-8")
     text = _panel()
     assert "from core import race_odds_ui_live as odds_ui_module" in page
-    assert "importlib.reload(odds_ui_module).render" in page
+    assert "render_prices = odds_ui_module.render" in page
+    assert '"race_odds_ui_live", "jra_body_weight"' in page
+    assert 'getattr(comparison_ui, "_dashboard_release_refreshed", None) != release' in page
+    assert 'importlib.reload(importlib.import_module("core." + name))' in page
     assert "from core.race_odds_ui_live import render as render_prices" not in page
     assert "from core.race_odds_ui import render as render_prices" not in page
     assert "is_nar = identity['mode'] == 'nar'" in text

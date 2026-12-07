@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.07-59" in lineup.select_one(".comparison-release").text
+    assert "2026.12.07-60" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1468,3 +1468,45 @@ def test_archive_restores_margin_and_does_not_duplicate_timestamp_only():
     assert restored["finish_margin"]=="+1.0" and restored["finish_time"]=="1:27.9"
     assert restored["class_raw"]=="C1" and restored["past_short_note"]=="出遅れ"
     assert "finish_time" not in h["explorer_facts"]["runs"][0]
+
+
+def test_compact_horse_note_keeps_jra_stable_comment_and_grade():
+    from core.race_explorer_ui import compact_horse_note
+    horse=dict(no="1",name="馬一",mode="jra",stable="A",
+               explorer_facts={"stable_comment_raw":"<原文>状態良好","stable_comment_source":"新聞"})
+    html=compact_horse_note(horse,{})
+    assert "厩舎評価" in html and ">A<" in html
+    assert "厩舎コメント原文" in html and "&lt;原文&gt;" in html
+    assert "detail-runs" not in html
+    assert "厩舎コメント原文" not in compact_horse_note(dict(horse,mode="nar"),{})
+
+
+def test_compact_document_never_generates_full_horse_cards(monkeypatch):
+    import core.race_explorer_ui as ui
+    _,_,info,view=field("jra",12)
+    def fail(*a,**k):
+        raise AssertionError("full horse card must not be generated")
+    monkeypatch.setattr(ui,"detail_html",fail)
+    html=ui.document(view,info["race_id"],compact=True)
+    soup=BeautifulSoup(html,"html.parser")
+    import json
+    payload=json.loads(soup.select_one("#race-data").string)
+    assert len(payload["cards"])==12
+    assert all("厩舎評価" in card and "compact-stable-note" in card for card in payload["cards"])
+    table=soup.select_one(".same-condition-table")
+    assert table is not None and len(table.select("col"))==8
+    assert "position:static!important" in html
+
+
+def test_archive_download_cache_only_serializes_on_change(monkeypatch):
+    import core.dashboard_application as dashboard
+    monkeypatch.setattr(dashboard.st,"session_state",{})
+    calls=[]
+    monkeypatch.setattr(dashboard,"keiba_bytes",lambda event: calls.append(event) or b"archive")
+    monkeypatch.setattr(dashboard,"keiba_file_name",lambda event:"test.keiba")
+    event={"races":[]}
+    assert dashboard.cached_archive_bytes(event)==(b"archive","test.keiba")
+    assert dashboard.cached_archive_bytes(event)==(b"archive","test.keiba")
+    assert len(calls)==1
+    dashboard.cached_archive_bytes(dict(event))
+    assert len(calls)==2

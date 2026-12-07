@@ -208,7 +208,7 @@ def test_batch_class_refresh_before_new_rank_and_no_index_substitution():
     body=text[start:end]
     assert body.index("view = render_prices(") < body.index("view = annotate_independent_sabcd(")
     assert body.index("update_requested=update_all") < body.index("view = annotate_independent_sabcd(")
-    assert body.index("view = importlib.reload(race_class_history_ui).render(") < body.index("view = annotate_independent_sabcd(")
+    assert body.index("view = race_class_history_ui.render(") < body.index("view = annotate_independent_sabcd(")
     assert body.index("view = annotate_independent_sabcd(") < body.index("render_component(view,")
     assert "現行モデルの入力指数は更新対象外" in body
 

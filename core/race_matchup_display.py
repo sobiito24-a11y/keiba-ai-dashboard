@@ -205,13 +205,13 @@ def _late_text(run):
 def same_condition_html(horses,history):
     p=plain
     out=['<h3>同場同距離・実測比較</h3><p class="matchup-note">同じ会場・馬場種別・距離の近5走から直近の1走（タイム順）。馬場状態・クラス未補正。勝馬差は1着0.0秒、上がりは秒数（順位/頭数）。—は未取得、未確認は未経験とは限りません。</p>',
-         '<div class="matchup-scroll" tabindex="0" aria-label="同条件実測比較"><table style="min-width:560px;width:100%;font-size:12px;border-collapse:collapse;text-align:center"><thead><tr>',
+         '<div class="matchup-scroll" tabindex="0" aria-label="同条件実測比較"><table class="same-condition-table"><colgroup><col class="sc-horse"><col class="sc-date"><col class="sc-class"><col class="sc-going"><col class="sc-finish"><col class="sc-time"><col class="sc-gap"><col class="sc-late"></colgroup><thead><tr>',
          '<th>馬番・馬名</th><th>日付</th><th>クラス</th><th>馬場状態</th><th>着順</th><th>走破</th><th>勝馬差</th><th>上がり</th></tr></thead><tbody>']
     for horse,run in same_condition_rows(horses,history):
         out.append('<tr><th scope="row">'+p(horse["no"])+' '+p(horse.get("name"))+'</th>')
         if run:
             values=(run["date"],run["label"],run["going"],str(run["finish"])+"着",run["time"],_winner_gap(run),_late_text(run))
-            out.extend('<td style="padding:4px;border-bottom:1px solid #ddd">'+p(v if v is not None else "—")+'</td>' for v in values)
+            out.extend('<td>'+p(v if v is not None else "—")+'</td>' for v in values)
         else:
             out.append('<td colspan="7">該当走未確認</td>')
         out.append('</tr>')

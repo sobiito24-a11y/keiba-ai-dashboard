@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-192"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-193"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1775,7 +1775,7 @@ def render_game_prediction(result, *, show_header=False):
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "race_explorer_columns", "race_explorer_cards",
-                     "race_explorer_ui", "postrace_review_ui", "game_race_ui"):
+                     "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
             importlib.reload(importlib.import_module("core." + name))
         comparison_ui._dashboard_release_refreshed = release
     from core.game_race_ui import build_view, render_component, frame_number
@@ -1839,8 +1839,7 @@ def render_game_prediction(result, *, show_header=False):
         from core.nar_current_class_official import overlay as overlay_current_class, fetch as fetch_current_class, verified as verified_current_class
         class_key="nar_current_class_v3_"+rid
         current=st.session_state.get(class_key) or verified_current_class(rid,result.race_info or {})
-        if not current and class_key not in st.session_state:
-            current=fetch_current_class(rid,result.race_info or {},headers=REQUEST_HEADERS,timeout=FETCH_TIMEOUT_SECONDS)
+        # Normal navigation uses only saved/verified class; network is explicit.
         if current:
             st.session_state[class_key]=current
         view=overlay_current_class(view,rid,result.race_info or {},current)
@@ -1856,13 +1855,16 @@ def render_game_prediction(result, *, show_header=False):
     # implementation match the deployed app.py code (not the cached version).
     import importlib
     from core import race_odds_ui_live as odds_ui_module
-    render_prices = importlib.reload(odds_ui_module).render
+    render_prices = odds_ui_module.render
     # Two normal-use odds buttons only; the underlying historical/current
     # acquisition, provenance checks and overlay are preserved.
     with st.expander("レース情報更新", expanded=True):
         st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
         st.caption("過去開催も更新可能。取得済み情報は保存・再表示します。過去の掲載値は当日リアル値と区別します。")
-        update_all = st.button("レース情報を一括更新（オッズ・馬体重・過去走・適性実績）", key="race_update_all_"+rid, use_container_width=True)
+        quick = st.button("簡易更新（オッズ・馬体重・地方公式出馬表）", key="race_quick_update_"+rid, use_container_width=True)
+        detail_update = st.button("レース情報を一括更新（オッズ・馬体重・過去走・適性実績）", key="race_update_all_"+rid, use_container_width=True)
+        update_all = quick or detail_update
+        st.caption("簡易更新は取得済み過去走を活用します。未取得の上がり順位・通算適性などは一括更新で補完。")
         view = render_prices(result, view, compact=True, live_requested=update_all)
         if update_all and result_race_mode(result)=="nar":
             from core.nar_official_card_reference import fetch as fetch_official_card
@@ -1883,21 +1885,20 @@ def render_game_prediction(result, *, show_header=False):
                 # Reload it before the UI so updates to acquisition logic
                 # take effect without requiring the user to restart the app.
                 from core import jra_body_weight as jra_body_weight_module
-                importlib.reload(jra_body_weight_module)
+                # Modules already refreshed once for this release.
                 # Streamlit can retain dependent modules across reruns. Reload
                 # both career data providers as well as the top-level parser.
                 from core import jra_body_weight_sports_history as jra_sports_history_module
                 from core import jra_body_weight_history as jra_history_module
-                importlib.reload(jra_sports_history_module)
-                importlib.reload(jra_history_module)
+                # No repeated reload during navigation.
                 from core import jra_body_weight_ui as body_weight_ui_module
             else:
                 from core import nar_body_weight_ui as body_weight_ui_module
-            view = importlib.reload(body_weight_ui_module).render(result, view, compact=True, update_requested=update_all)
+            view = body_weight_ui_module.render(result, view, compact=True, update_requested=update_all)
     # Display-only class history: one visible action alongside odds and weight.
     from core import race_class_history_ui
     before_class_refresh = view
-    history_requested = update_all
+    history_requested = detail_update
     with st.expander("過去走データの取得結果・詳細ログ", expanded=False):
         st.caption("公開ページに初B・出遅れ等の記載がない場合は、閲覧できる競馬新聞をブラウザでHTML保存して取り込めます。")
         newspaper_file = st.file_uploader("競馬新聞HTML（任意・同一レース）", type=["html","htm"], key="race_newspaper_evidence_"+rid)
@@ -1906,9 +1907,9 @@ def render_game_prediction(result, *, show_header=False):
         newspaper_digest = hashlib.sha256(newspaper_data).hexdigest() if newspaper_data else None
         newspaper_key = "race_newspaper_evidence_saved_"+rid
         newspaper_import = bool(newspaper_digest and st.session_state.get(newspaper_key)!=newspaper_digest)
-        view = importlib.reload(race_class_history_ui).render(
+        view = race_class_history_ui.render(
             result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested,
-            newspaper_html=newspaper_data)
+            newspaper_html=newspaper_data if newspaper_import else None)
         from core.class_archive_capture import render as render_class_archive
         try:
             render_class_archive(st, before_class_refresh, view, rid,
@@ -1919,7 +1920,7 @@ def render_game_prediction(result, *, show_header=False):
     # Optional history I/O cannot stop the main comparison screen.
     try:
         from core import career_condition_records
-        career_condition_records = importlib.reload(career_condition_records)
+        # Keep the release-loaded module; use session-local evidence cache.
         mode = result_race_mode(result)
         identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
         career_cache = {**{str(h["no"]):h["career_condition_records"] for h in view if h.get("career_condition_records")}, **st.session_state.get(identity_key, {})}
@@ -1929,7 +1930,7 @@ def render_game_prediction(result, *, show_header=False):
             return career_condition_records.KEYS if cells.get("condition_turn") in ("左", "右") else career_condition_records.KEYS[:3]
         missing = {str(h["no"]) for h in existing if
                    any(not career_condition_records.display_cells(h).get(k) for k in career_keys(h))}
-        if update_all:
+        if detail_update:
             from functools import partial
             with st.spinner("開催日前の通算適性実績を照合中…"):
                 shown, career_cache, career_status = career_condition_records.safe_refresh(
@@ -1992,13 +1993,18 @@ def render_game_prediction(result, *, show_header=False):
         result._practice_display = display_records(restore_display_indices(view), career=True)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    if update_all or newspaper_import or len(same_race)==1:
+    # Save on explicit acquisition or the first display of a race without an observation.
+    # Mark that initial display once per loaded archive to avoid recursive save/rerun.
+    capture_key = ("display_capture_193", st.session_state.get("dashboard_loaded_signature"), rid)
+    first_capture = len(same_race)==1 and not (same_race[0].get("display_evidence_v1") or {}).get("observations") and not st.session_state.get(str(capture_key))
+    if update_all or newspaper_import or first_capture:
         try:
             from core.display_evidence_snapshot import observe, new_observations
             observations = observe(
                 view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
                 (result.debug_info or {}).get("independent_ai_v3"))
             result._display_evidence_observations = new_observations(observations, same_race[0] if len(same_race)==1 else {})
+            st.session_state[str(capture_key)] = True
             if update_all or newspaper_import:
                 measured=sum(sum(run.get("finish_time") is not None for run in row.get("past_runs",[])) for row in observations)
                 st.caption(f".keiba保存対象：実測走破タイム {measured}走・新規/更新観測 {len(result._display_evidence_observations)}頭。未取得は欠損のまま。")

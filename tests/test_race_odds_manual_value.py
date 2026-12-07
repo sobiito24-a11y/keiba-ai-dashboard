@@ -123,8 +123,10 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     assert "view = render_prices(result, view, compact=True, live_requested=update_all)" in app
     assert "from core import jra_body_weight_ui as body_weight_ui_module" in app
     assert "from core import nar_body_weight_ui as body_weight_ui_module" in app
-    assert "view = importlib.reload(body_weight_ui_module).render(result, view, compact=True, update_requested=update_all)" in app
-    assert "history_requested = update_all" in app
+    assert "view = body_weight_ui_module.render(result, view, compact=True, update_requested=update_all)" in app
+    assert "history_requested = detail_update" in app
+    assert "update_all = quick or detail_update" in app
+    assert '"jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"' in app
     assert "timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested" in app
     assert 'st.button("過去走（末脚・先行粘り）を更新"' not in app
     assert 'st.button("適性実績（通算）だけ取得・再確認"' not in app

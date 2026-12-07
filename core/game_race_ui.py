@@ -337,13 +337,13 @@ def _legacy_document(view, race_key='', paper_decision=None, portable=None):
             +'<noscript>馬別カードを表示するにはJavaScriptを有効にしてください。</noscript></main><script type="application/json" id="race-data">'+data+'</script><script>'+script+'</script></body></html>')
 
 
-def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None):
+def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
     # B remains available only through the explicit research route. Ordinary
     # predictions reach this function with their unchanged A projection.
     if view and view[0].get('active_model')=='B':
         return _legacy_document(view,race_key,paper_decision,portable)
     from .race_explorer_ui import document as comparison_document
-    return comparison_document(view,race_key,paper_decision,portable,postrace=postrace,practice=practice)
+    return comparison_document(view,race_key,paper_decision,portable,postrace=postrace,practice=practice,compact=compact)
 
 
 def theme_css():
@@ -441,7 +441,7 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     except Exception:
         st.caption("研究JSONの復旧欄を利用できません。馬一覧を続けて表示します。")
     try:
-        shown = component(html=document(view, race_key,paper_decision,portable,postrace=postrace,practice=practice),
+        shown = component(html=document(view, race_key,paper_decision,portable,postrace=postrace,practice=practice,compact=True),
                           mount_token=token, key=token, default=None)
         # No extra click is required even if the custom iframe never starts.
         if not lineup_acknowledged(shown,token):
