@@ -239,7 +239,7 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     visible=[item["key"] for item in specs if not item.get("table_hidden")]
     assert hidden not in visible
     assert "class_attention" in visible
-    assert visible[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
+    assert visible[-5:] == ["ai_memo", "independent_ai_points", "unified_trial_points", "condition_attention", "class_attention"]
     assert "ability" in visible
     assert visible.index("research_sabcd") + 1 == visible.index("ability")
     if mode=="nar":

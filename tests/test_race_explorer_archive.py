@@ -53,7 +53,8 @@ def _assert_comparison(view):
 
     selected = [view[index]["no"] for index in select_indices(view, "no")]
     pickup = dom.select(".pickup-card[data-horse-open]")
-    assert [card["data-horse-open"] for card in pickup] == selected
+    assert not pickup
+    assert not dom.select("#race-pickup,#race-development,#race-ability")
     assert 5 <= len(selected) <= 6 and len(selected) == len(set(selected))
     assert sum(view[index]["formal_member"] for index in select_indices(view)) == 5
     assert sum(not view[index]["formal_member"] for index in select_indices(view)) <= 1

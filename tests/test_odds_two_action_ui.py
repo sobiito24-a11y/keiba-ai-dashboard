@@ -14,7 +14,8 @@ def test_jra_odds_has_two_primary_actions_and_collapsed_backups():
     assert "st.button('過去単複をAIへ反映（優馬JAPAN）'" not in code
     assert "st.button('オッズ更新（無料・試験）'" not in code
     assert "st.button('JRA公式から単複取得（試験）'" not in code
-    assert "disabled=not is_past" in code
+    assert "past_action(key+'_historical_fetch', not is_past)" in code
+    assert "past_action(key+'_nar_historical_fetch', not nar_is_past)" in code
     assert "live_action(key+'_live_fetch', not is_today)" in code
     assert "return bool(live_requested) and not disabled" in code
     assert "from .jra_historical_odds_failover import fetch_once as fetch_historical" in code

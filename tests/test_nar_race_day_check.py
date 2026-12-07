@@ -99,8 +99,9 @@ def test_nar_header_renders_without_model_b_dependency():
                              race_mode="nar", overall_table=None)
     view = _view()
     html = race_header(result, view)
-    assert "NAR研究照合" in html
-    assert "Top5外再確認" in html
+    assert "NAR研究照合" not in html
+    assert "Top5外再確認" not in html
+    assert "佐賀" in html and "1400" in html
 
 
 def test_banei_is_explicitly_excluded_from_thoroughbred_fourth_corner_model():

@@ -125,9 +125,9 @@ def test_existing_race_header_invokes_v3_and_handles_unavailable_b(monkeypatch):
                              overall_table=None)
     view = _race_view()
     html = race_header(result, view)
-    assert "JRA V3・当日照合" in html
-    assert "2歳未勝利" in html
-    assert "研究B未照合" in html
+    assert "JRA V3・当日照合" not in html
+    assert "研究B未照合" not in html
+    assert "東京" in html and "芝1600m" in html and "未勝利" in html
     assert view[0]["rank"] == "1位"
 
 

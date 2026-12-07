@@ -70,7 +70,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
         assert headers.index('調教') == headers.index('脚質・位置') + 1
     assert '同場同距離指数' not in headers
     assert 'オッズ単複' in headers and '脚質・位置' in headers
-    assert headers[-2:] == ['独立AI点（研究）', '新統合AI点（試験）']
+    assert headers[-2:] == ['クラス', '前走クラス']
+    assert '独立AI点（研究）' in headers and '新統合AI点（試験）' in headers
     assert '4角想定' not in headers and '序盤傾向' not in headers
     specs=columns(view)
     keys=[spec['key'] for spec in specs]
