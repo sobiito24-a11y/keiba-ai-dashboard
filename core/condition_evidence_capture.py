@@ -45,7 +45,7 @@ def past_rows(h, target):
     from .race_explorer_columns import _past_class
     from .class_index_context import display_past_class
     from .youth_past_evidence import parse_head_count
-    from .past_finish_margin import finish_margin
+    from .past_finish_margin import finish_margin, short_note
     from .past_clock_evidence import facts as clock_facts
     facts=_map(h.get("explorer_facts"))
     by_date={}
@@ -80,6 +80,7 @@ def past_rows(h, target):
             class_context=display_past_class(r),
             past_head_count=parse_head_count(r.get("past_head_count"),r.get("finish")),
             finish_margin=finish_margin(r.get("finish_margin"),r.get("finish")),
+            past_short_note=short_note(r.get("past_short_note")),
             **clock_facts(r), past_turn=_text(r.get("past_turn")),
             class_source=_text(r.get("official_class_source") or r.get("display_class_source") or r.get("source")),
             source=_text(r.get("source")),source_url=_text(r.get("source_url"))))
@@ -119,7 +120,9 @@ def capture(view,rid,target_date,prediction,*,now=None):
         # A legacy cache has no known acquisition time; never fabricate one.
         career_phase=("prestart" if acquisition<post else "poststart") if authenticated and acquisition and acquisition<=now else "unknown"
         history=past_rows(h,target)
-        if not counts and not history:
+        from .newspaper_incidents import valid_blinker
+        blinker=valid_blinker(h.get("current_blinker"))
+        if not counts and not history and not blinker:
             continue
         grade=display_grade(h) if authenticated else None
         label,note=attention(h)
@@ -136,7 +139,7 @@ def capture(view,rid,target_date,prediction,*,now=None):
             career=dict(counts=counts,scope=career.get("scope") if counts else None,
                         source=career.get("source") if counts else None,
                         acquired_at=acquisition.isoformat() if acquisition else None,phase=career_phase),
-            past_runs=history))
+            past_runs=history, current_blinker=blinker))
     return rows
 
 
