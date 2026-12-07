@@ -154,7 +154,7 @@
     practicePanel = document.createElement('div');
     practicePanel.className = 'lineup-toolbar';
     practicePanel.style.margin = '8px 0';
-    practicePanel.innerHTML = '<strong>予想検証（最大5頭）</strong><label>◎ 軸馬 <select id="practice-axis"></select></label><button type="button" id="practice-confirm">予想確定</button><button type="button" id="practice-skip">見送り確定</button><span role="status" id="practice-status"></span>';
+    practicePanel.innerHTML = '<strong>予想検証（最大5頭）</strong><label>◎ 軸馬 <select id="practice-axis"></select></label><button type="button" id="practice-confirm">予想確定（変更不可）</button><button type="button" id="practice-skip">見送り確定</button><span role="status" id="practice-status"></span>';
     byId('selection-count').closest('.lineup-toolbar').after(practicePanel);
     practiceAxisInput = byId('practice-axis');
     practiceConfirm = byId('practice-confirm');
@@ -163,7 +163,6 @@
     practiceAxisInput.addEventListener('change', () => {practiceAxis = practiceAxisInput.value || null;});
     function submitPractice(skip) {
       if (lockedPractice || practiceSubmitting || (!skip && (selection.size < 1 || selection.size > 5)) || (skip && selection.size)) return;
-      if (!window.confirm(skip ? '見送りを確定しますか？' : '予想を確定すると変更できません。確定しますか？')) return;
       practiceSubmitting = true;
       refreshPractice();
       if (typeof window.keibaSubmitPractice !== 'function' || !window.keibaSubmitPractice({
