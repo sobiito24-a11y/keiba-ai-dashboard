@@ -30,3 +30,11 @@ def test_nar_after_race_summary_does_not_add_current_finish():
     for expected in ((1,1,0,0),(0,1,0,0)):
         result=nar_rows(html,"馬A",cutoff,expected)
         assert len(result)==1 and result[0]["finish"]==2
+
+# Include new display/identity checks in the existing targeted CI workflow.
+from tests.test_same_turn_career import (test_course_turn_special_cases,
+    test_same_turn_same_surface_other_venue_and_distance,
+    test_unknown_does_not_become_no_experience)
+from tests.test_newspaper_incidents import (test_equipment_identity_and_unknown,
+    test_incidents_only_from_published_position_annotation,
+    test_blinker_display_does_not_infer_first)
