@@ -348,6 +348,9 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
                 result._postrace_review = overlay
                 practice_changed = True
                 st.success(f"照合済み：着順 {len(overlay['runners'])}頭・払戻 {len(overlay['payouts'])}件")
+                missing = {"win", "place", "quinella", "wide", "exacta", "trio", "trifecta"} - {p["bet_type"] for p in overlay["payouts"]}
+                if missing:
+                    st.warning("一部の式別の払戻は未取得です。未取得は0円として集計しません。CSV取込で補完できます。")
             except (ValueError, TypeError, KeyError, OSError) as exc:
                 st.warning("確定結果を取得できませんでした。既存のCSV取込も利用できます："+str(exc)[:200])
         imported = _render_postrace_import(event, selected, result)
@@ -385,7 +388,8 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         message = getattr(result, "_practice_submission", None)
         if isinstance(message, dict) and message.get("practice") is not None:
             try:
-                frozen = confirm(selected, message["practice"], prior_result_known=prior_result_known)
+                frozen = confirm(selected, message["practice"], prior_result_known=prior_result_known,
+                                 display_snapshot=getattr(result, "_practice_display", None))
                 updated = attach(updated, race_id, frozen)
                 practice_changed = True
                 st.session_state["practice_rerun"] = True
