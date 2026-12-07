@@ -45,7 +45,7 @@ def horse_links(html, names, day, venue, race_no):
     day_jp_padded = day.strftime("%Y年%m月%d日")
     if not (day_jp in page or day_jp_padded in page or day.isoformat() in page or day.strftime("%Y/%m/%d") in page):
         return {}
-    if venue not in page or f"{race_no}R" not in page:
+    if venue not in page or not any(x in page for x in (f"{race_no}R",f"第{race_no}競走")):
         return {}
     found, conflicts = {}, set()
     for tr in soup.select("tr"):
@@ -57,7 +57,7 @@ def horse_links(html, names, day, venue, race_no):
                 url = urlparse(a.get("href", ""))
                 if url.hostname not in (None, "www.keiba.go.jp", "sp.keiba.go.jp", "keiba.go.jp"):
                     continue
-                if "RaceHorseInfo" not in url.path:
+                if not any(p in url.path for p in ("RaceHorseInfo","HorseMarkInfo")):
                     continue
                 code = parse_qs(url.query).get("k_lineageLoginCode", [])
                 if len(code) != 1 or not re.fullmatch(r"\d{10,12}", code[0]):
@@ -111,6 +111,8 @@ def parse_history(html, expected_name, cutoff):
                     indices["タイム"] = vals.index("タイム")
                 if "差" in vals:
                     indices["差"] = vals.index("差")
+                for label in ("頭数","上3F","上がり3F"):
+                    if label in vals:indices[label]=vals.index(label)
                 continue
             if not indices or len(vals) <= max(indices.values()):
                 continue
@@ -131,7 +133,10 @@ def parse_history(html, expected_name, cutoff):
                 else:
                     continue
             from .past_finish_margin import finish_margin
+            from .youth_past_evidence import parse_head_count,parse_late3f
             result.append(dict(date=when.isoformat(), venue=v("競馬場").removeprefix("J"),
+                past_head_count=parse_head_count(v("頭数"),v("着順")) if "頭数" in indices else None,
+                past_late3f_seconds=parse_late3f(v("上3F" if "上3F" in indices else "上がり3F")) if "上3F" in indices or "上がり3F" in indices else None,
                 finish_margin=finish_margin(v("差"),v("着順"),unsigned=True) if "差" in indices else None,
                 distance=int(distance[1]), finish=int(v("着順")), race_name=literal[indices["競走名"]],
                 race_id=official_race_id(when, v("競馬場"), v("R")),
@@ -167,7 +172,15 @@ def fetch_histories(rid, names, target_date, *, headers=None, timeout=12):
                    dict(k_babaCode=baba,k_raceDate=day.strftime("%Y/%m/%d"),k_raceNo=race_no))
         codes = horse_links(card, names, day, venue_name, race_no)
     except requests.RequestException:
-        return {}, ["NAR公式：出馬表に接続できません"]
+        codes = {}
+    if len(codes)<len(names):
+        try:
+            desktop=get("https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/DebaTable",
+                        dict(k_babaCode=baba,k_raceDate=day.strftime("%Y/%m/%d"),k_raceNo=race_no))
+            extra=horse_links(desktop,names,day,venue_name,race_no)
+            codes={**extra,**codes}
+        except requests.RequestException:
+            pass
     if not codes:
         return {}, ["NAR公式：馬番・馬名の照合0頭"]
     def one(pair):

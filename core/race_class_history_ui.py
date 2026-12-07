@@ -92,6 +92,12 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
         if update_requested:
             st.caption("今回クラス："+current["label"]+"（地方競馬公式）" if current else "今回クラス：公式組番号未確認")
         view=overlay(view,rid,result.race_info or {},current)
+    card = getattr(result,"_nar_card_reference",None) or {}
+    if valid and mode=="nar" and card.get("histories"):
+        from .game_ui_frames import merge_class_history
+        histories=dict(histories)
+        for no,runs in card["histories"].items():
+            histories[no]=merge_class_history(histories.get(no,[]),runs,date)
     shown = _overlay(view, histories, date) if histories else view
     from .race_matchup_time_refresh import coverage, fetch_missing_times
     before, _ = _counts(shown, mode)

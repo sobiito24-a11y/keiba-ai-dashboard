@@ -199,7 +199,7 @@ def summarize(rows,current):
     return result
 
 
-def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None):
+def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None, official_profiles=None):
     deadline=monotonic()+budget
     from .jra_body_weight_history import _response
     cutoff=day(info.get("race_date") or info.get("date") or info.get("開催日"))
@@ -216,7 +216,9 @@ def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None):
                 return {}
             baba,venue=meet
             card=f"https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/DebaTable?k_babaCode={baba}&k_raceDate={cutoff:%Y/%m/%d}&k_raceNo={int(rid[-2:])}"
-            mapping=nar_card(_response(get,card,timeout=min(timeout,3)),names,cutoff,venue,int(rid[-2:]))
+            mapping=dict(official_profiles or {})
+            if not mapping:
+                mapping=nar_card(_response(get,card,timeout=min(timeout,5)),names,cutoff,venue,int(rid[-2:]))
             jobs=[(no,names[no],hid,expected) for no,(hid,expected) in mapping.items()]
         elif mode=="jra":
             from .jra_body_weight_sports_history import parse_racecard_ids
@@ -237,7 +239,7 @@ def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None):
         try:
             url=("https://www.keiba.go.jp/KeibaWeb/DataRoom/HorseMarkInfo?k_lineageLoginCode="+hid if mode=="nar"
                  else "https://sports.yahoo.co.jp/keiba/directory/horse/"+hid)
-            raw=_response(get,url,timeout=min(timeout,3))
+            raw=_response(get,url,timeout=min(timeout,5))
             rows=nar_rows(raw,name,cutoff,expected) if mode=="nar" else jra_rows(raw,url,hid,name,cutoff)
             if rows is None:
                 return no,None
@@ -289,7 +291,7 @@ def overlay(view,cache):
         item.pop("career_condition_records",None)
         r=cache.get(str(h.get("no")))
         ctx=h.get("race_context") or {}
-        cutoff=day(ctx.get("race_date") or ctx.get("date"))
+        cutoff=day(ctx.get("race_date") or ctx.get("date") or ctx.get("開催日"))
         current=(h.get("explorer_facts") or {}).get("current_condition") or {}
         if (isinstance(r,dict) and isinstance(r.get("counts"),Mapping)
                 and r.get("version")==VERSION and cutoff

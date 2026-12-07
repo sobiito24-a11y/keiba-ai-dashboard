@@ -204,7 +204,8 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         # Sportsnavi has a different, explicit sectional column layout. For
         # JRA historical races try it first, regardless of the current mode.
         sports=bool(alt and host=="race.netkeiba.com")
-        urls=((alt,)+primary if sports else primary+((alt,) if alt else ()))
+        # NAR official results are the primary dated source as well.
+        urls=((alt,)+primary if alt else primary)
         for url in urls:
             provider=urlparse(url).hostname
             status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0,matched_rank=0,matched_positions=0)
