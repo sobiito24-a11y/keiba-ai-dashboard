@@ -30,6 +30,11 @@ def _cell(horse, cells, key):
         no = plain(horse.get('no'))
         transfer = transfer_display(horse)
         tag = ('<small class="horse-transfer" title="確認された所属情報または前走出走区分。加点なし">'+plain(transfer)+'</small>') if transfer else ''
+        from .newspaper_incidents import valid_blinker
+        blink=valid_blinker(horse.get("current_blinker"))
+        if blink:
+            label={"初B":"初ブリンカー","B":"ブリンカー着用","なし":"ブリンカー非着用"}[blink]
+            tag += '<small class="horse-transfer" style="color:'+("#b42318" if blink=="初B" else "inherit")+'" title="'+plain(label)+'（新聞明示）">'+plain(blink)+'</small>'
         from .running_evidence import name_lines
         summary, detail = name_lines(horse)
         observed = '<small style="display:block;white-space:normal;font-size:10px;color:inherit" title="'+plain(detail)+'">'+plain(summary)+'</small>' if summary else ''
@@ -336,7 +341,7 @@ def _lineup_cell(horse, cells, key):
             parts.append('<small class="run-observed-clock">タイム・上がり未取得</small>')
         note = cells.get(key+"_note")
         if present(note):
-            parts.append('<small class="run-short-review">短評：'+value(note)+'</small>')
+            parts.append('<small class="run-short-review" title="競馬新聞の過去走記載">（'+value(note)+'）</small>')
         flag = run_review_flags(cells).get(key)
         if flag:
             parts.append('<small class="run-review-flag" title="'+plain(flag)+'">要因確認</small>')
