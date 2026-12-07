@@ -200,15 +200,17 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             st.session_state[cache_key] = histories
             shown = _overlay(view, histories, date)
         clock_total, clock_counts = clock_coverage(shown)
-        if mode=="jra":
-            st.caption(f"上がり結合：{before_clock['past_late3f_seconds']}→{clock_counts['past_late3f_seconds']}/{clock_total}走")
-            if clock_counts["past_late3f_seconds"] < clock_total:
-                for provider in sorted({a["provider"] for a in provider_audit}):
-                    attempts=[a for a in provider_audit if a["provider"]==provider]
-                    st.caption(f"{provider}：{len(attempts)}件接続試行／結果表 {sum(bool(a['rows']) for a in attempts)}件／上がり照合 {sum(a['matched_sectional'] for a in attempts)}走／通信失敗 {sum('error' in a for a in attempts)}件")
-                if not provider_audit:st.caption("過去結果取得対象なし（ID・会場・日付・着順または取得済み項目を確認）")
-        if clock_total and clock_counts["past_late3f_seconds"] < clock_total:
-            st.caption("上がり未取得：公開欄の欠損・接続・レースID・馬名・着順の照合など、いずれかの条件が未確認。順位は全頭確認時のみ表示します。")
+        from .running_evidence import summarize
+        observed=[summarize(h) for h in shown]
+        if observed:
+            st.caption(f"走行実績：末脚順位 {sum(r['late_n'] for r in observed)}/{3*len(observed)}枠・先行粘り {sum(r['pos_n'] for r in observed)}/{3*len(observed)}枠（出走歴不足も含む）")
+        if any(r["late_n"]<3 or r["pos_n"]<3 for r in observed):
+            for provider in sorted({a["provider"] for a in provider_audit}):
+                attempts=[a for a in provider_audit if a["provider"]==provider]
+                st.caption(f"{provider}：接続試行 {len(attempts)}件／結果表 {sum(bool(a['rows']) for a in attempts)}件／馬・着順一致 {sum(a['matched'] for a in attempts)}走／上がり秒 {sum(a['matched_sectional'] for a in attempts)}走／順位 {sum(a.get('matched_rank',0) for a in attempts)}走／通過2点 {sum(a.get('matched_positions',0) for a in attempts)}走／通信失敗 {sum('error' in a for a in attempts)}件（取得元別の延べ件数）")
+            if not provider_audit:
+                st.caption("過去結果取得対象なし（過去走ID・日付・着順または取得済み項目を確認）")
+            st.caption("未確認の理由候補：出走歴不足、公開欄欠損、通信失敗、照合不一致。上がり順位は全頭確認時のみ。")
         known, total = _counts(shown, mode)
         timed, time_total = coverage(shown)
         previous_known = sum(bool(_past_class(r, mode)) for h in shown for r in (h.get("explorer_facts") or {}).get("runs", []) if r.get("label") == "前走")

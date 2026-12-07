@@ -343,3 +343,10 @@ def test_passing_endpoints_from_newspaper_boxes_and_two_corner_result():
     assert "序盤2→終盤2" in rendered and "上37.0" in rendered
     cells["run_latest_past_corner4"]=2
     assert "序盤2→4角2" in compact_html(cells,"run_latest")
+
+def test_running_observation_does_not_stop_at_rank_only():
+    from core.race_matchup_time_refresh import complete_running_observation
+    assert not complete_running_observation({"past_late3f_rank":1})
+    assert not complete_running_observation({"past_late3f_rank":1,"past_initial_position":2})
+    assert complete_running_observation({"past_late3f_rank":1,"past_initial_position":2,"past_last_position":1})
+    assert complete_running_observation({"past_late3f_rank":1}, {"past_initial_position","past_last_position"})

@@ -24,7 +24,7 @@ def test_all_three_and_read_only():
     assert "同回り" not in r["condition_labels"][2]
     assert "調教C（単独除外なし）" in r["notes"]
     assert "3歳・古馬混合（参考）" in r["notes"]
-    assert "末脚 3/3・先行 2/3・先頭 1/3"==name_lines(h)[0]
+    assert "末脚 3/3・先行粘り 2/3"==name_lines(h)[0]
     assert "内数" in r["lead_text"]
     assert h==original
 
@@ -77,3 +77,9 @@ def test_mode_specific_recurrence_and_no_double_count():
     assert not r["strong_running"]
     h["mode"]="nar"
     assert summarize(h)["strong_running"]
+
+def test_leading_count_internal_only():
+    h=horse()
+    assert summarize(h)["front1"]==1
+    assert "先頭" not in name_lines(h)[0]
+    assert "先頭粘り" not in name_lines(h)[1]

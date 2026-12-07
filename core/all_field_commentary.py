@@ -162,7 +162,6 @@ def collect(view, pace):
             form_notes.append(observed["late_text"] + ("（" + "・".join(observed["late_labels"]) + "）" if observed["late_labels"] else ""))
         if observed["pos_n"]:
             form_notes.append(observed["front_text"] + ("（" + "・".join(observed["front_labels"]) + "）" if observed["front_labels"] else ""))
-            form_notes.append(observed["lead_text"])
         condition_notes.extend(observed["condition_labels"])
         form = recent_top3 or rising or running
         # JRA: predicted position remains context, not a standalone route.
@@ -252,7 +251,7 @@ def render(view, pace):
         context += "競り合いと余力を比較。Hだけで前方を減点しない。"
     lines = ['<section style="border:1px solid #9ca3af88;border-radius:8px;padding:10px;color:inherit;overflow-wrap:anywhere">',
              '<b style="color:inherit">'+escape(overview)+'</b><p style="margin:4px 0">'+escape(context)+'</p>',
-             '<small>走行実績の参考判定：中央は末脚または先行持続2回以上、地方は末脚2回以上または先行持続1回以上。先頭持続は先行持続の内数で二重評価しない。他の選出経路もあります。独立精度未検証。更新後の情報を含む場合は発走前予想ではありません。</small>']
+             '<small>走行実績の参考判定：中央は末脚または先行粘り2回以上、地方は末脚2回以上または先行粘り1回以上。他の選出経路もあります。独立精度未検証。更新後の情報を含む場合は発走前予想ではありません。</small>']
     if not rows:
         lines.append('<p><b>該当馬なし</b>：複数の根拠が確認できません。</p>')
     else:
@@ -277,7 +276,7 @@ def render(view, pace):
         lines.append('<details><summary>全頭の走行実績（馬番順・参考）</summary>')
         for h in sorted(measured,key=lambda h:int(h["no"]) if str(h.get("no")).isdigit() else 999):
             r=h["running_evidence"]
-            desc="／".join([r["late_text"],r["front_text"],r["lead_text"],*r["condition_labels"],*r["notes"]])
+            desc="／".join([r["late_text"],r["front_text"],*r["condition_labels"],*r["notes"]])
             lines.append('<div style="padding:6px 0;border-top:1px solid #9ca3af66"><b>'+escape(str(h["no"])+"番 "+str(h["name"]))+'</b><br>'+escape(desc)+'</div>')
         lines.append('</details>')
     lines.append("</section>")
