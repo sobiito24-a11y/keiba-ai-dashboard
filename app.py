@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-188"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-190"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1916,8 +1916,11 @@ def render_game_prediction(result, *, show_header=False):
         identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
         career_cache = {**{str(h["no"]):h["career_condition_records"] for h in view if h.get("career_condition_records")}, **st.session_state.get(identity_key, {})}
         existing = career_condition_records.overlay(view, career_cache)
+        def career_keys(h):
+            cells = career_condition_records.display_cells(h)
+            return career_condition_records.KEYS if cells.get("condition_turn") in ("左", "右") else career_condition_records.KEYS[:3]
         missing = {str(h["no"]) for h in existing if
-                   any(not career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS)}
+                   any(not career_condition_records.display_cells(h).get(k) for k in career_keys(h))}
         if update_all:
             from functools import partial
             with st.spinner("開催日前の通算適性実績を照合中…"):
@@ -1931,8 +1934,10 @@ def render_game_prediction(result, *, show_header=False):
                 view, rid, result.race_info or {}, mode, career_cache, get=requests.get)
         view = shown
         st.session_state[identity_key] = career_cache
-        confirmed=sum(all(career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS) for h in view)
-        st.caption(f"通算適性実績：3項目確認済 {confirmed}/{len(view)}頭。開催日前の成績のみ。")
+        confirmed=sum(all(career_condition_records.display_cells(h).get(k) for k in career_condition_records.KEYS[:3]) for h in view)
+        turn_count=sum(bool(career_condition_records.display_cells(h).get("record_turn")) for h in view)
+        turn_applicable=sum(career_condition_records.display_cells(h).get("condition_turn") in ("左","右") for h in view)
+        st.caption(f"通算適性実績：従来3項目 {confirmed}/{len(view)}頭・同回り {turn_count}/{turn_applicable}頭。開催日前の成績のみ。")
         if update_all and career_status == "unavailable":
             st.caption("通算成績の取得元・全走照合を確認できませんでした。取得済みの実績は保持します。")
     except Exception:
