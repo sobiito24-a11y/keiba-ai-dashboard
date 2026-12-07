@@ -83,15 +83,24 @@ def _history(horse):
                 rid = None
             if rid and rid[4:6] in _NAR_CODES.values() and official_race_id(when,venue,rid[-2:]) != rid:
                 rid = None
+            from .past_clock_evidence import facts as clock_facts
+            from .past_finish_margin import finish_margin
+            observed = clock_facts(run)
             item = dict(id=rid,date=when.isoformat(),venue=venue,distance=dist,finish=finish,
                         label=_past_class(run,horse.get("mode")),name=run.get("race_name"),
-                        time=observed_time(run.get("finish_time")),surface=run.get("surface"))
+                        time=observed_time(run.get("finish_time")),surface=run.get("surface"),
+                        going=observed["past_going"],late=observed["past_late3f_seconds"],
+                        late_rank=observed["past_late3f_rank"],late_field=observed["past_late3f_field"],
+                        margin=finish_margin(run.get("finish_margin"),run.get("finish")))
             old = by_date.get(when)
             if old:
                 if any(old[k] and item[k] and old[k] != item[k] for k in ("id","venue","distance","finish")):
                     conflicts.add(when)
                     continue
-                item = {k:old.get(k) or item.get(k) for k in item}
+                new = item
+                item = {k:old.get(k) if old.get(k) not in (None,"") else item.get(k) for k in item}
+                if old.get("late") is not None and new.get("late") != old["late"] and old.get("late_rank") is None:
+                    item["late_rank"] = item["late_field"] = None
             by_date[when] = item
     recent = [by_date[d] for d in sorted(by_date,reverse=True)[:5] if d not in conflicts]
     verified = [r for r in recent if r["id"] and r["venue"] not in ("","未取得","不明","-") and r["finish"] and r["distance"]]
@@ -156,6 +165,60 @@ def race_columns(view):
     return horses,columns,history
 
 
+def _surface(value):
+    return {"ダート":"ダ","ダ":"ダ","芝":"芝","障":"障"}.get(value)
+
+
+def same_condition_rows(view, history):
+    """Most recent verified same track/surface/distance start for every horse."""
+    rows=[]
+    for h in view:
+        no=str(h.get("no"))
+        condition=_map(_map(h.get("explorer_facts")).get("current_condition"))
+        venue=_venue(condition.get("venue"))
+        dist=_distance(condition.get("distance"))
+        surface=_surface(condition.get("surface"))
+        runs,_=history.get(no,({},False))
+        eligible=[r for r in runs.values() if venue and dist and surface and
+                  (r["venue"],r["distance"],_surface(r["surface"]))==(venue,dist,surface)]
+        run=max(eligible,key=lambda r:r["date"]) if eligible else None
+        rows.append((h,run))
+    from .past_clock_evidence import seconds
+    return sorted(rows,key=lambda pair:(
+        seconds(pair[1]["time"]) if pair[1] and pair[1]["time"] else float("inf"),
+        int(pair[0]["no"])))
+
+
+def _winner_gap(run):
+    # Source finish_margin is signed: for a winner, it measures the runner-up.
+    return "0.0" if run["finish"]==1 else run.get("margin")
+
+
+def _late_text(run):
+    late=run.get("late")
+    rank=run.get("late_rank")
+    field=run.get("late_field")
+    return (str(late) if late is not None else "—")+(
+        " ("+str(rank)+"/"+str(field)+")" if rank is not None and field is not None else "")
+
+
+def same_condition_html(horses,history):
+    p=plain
+    out=['<h3>同場同距離・実測比較</h3><p class="matchup-note">同じ会場・馬場種別・距離の近5走から直近の1走（タイム順）。馬場状態・クラス未補正。勝馬差は1着0.0秒、上がりは秒数（順位/頭数）。—は未取得、未確認は未経験とは限りません。</p>',
+         '<div class="matchup-scroll" tabindex="0" aria-label="同条件実測比較"><table style="min-width:560px;width:100%;font-size:12px;border-collapse:collapse;text-align:center"><thead><tr>',
+         '<th>馬番・馬名</th><th>日付</th><th>クラス</th><th>馬場状態</th><th>着順</th><th>走破</th><th>勝馬差</th><th>上がり</th></tr></thead><tbody>']
+    for horse,run in same_condition_rows(horses,history):
+        out.append('<tr><th scope="row">'+p(horse["no"])+' '+p(horse.get("name"))+'</th>')
+        if run:
+            values=(run["date"],run["label"],run["going"],str(run["finish"])+"着",run["time"],_winner_gap(run),_late_text(run))
+            out.extend('<td style="padding:4px;border-bottom:1px solid #ddd">'+p(v if v is not None else "—")+'</td>' for v in values)
+        else:
+            out.append('<td colspan="7">該当走未確認</td>')
+        out.append('</tr>')
+    out.append('</tbody></table></div>')
+    return ''.join(out)
+
+
 def matrix_html(view):
     horses,columns,history = race_columns(view)
     p = plain
@@ -181,12 +244,15 @@ def matrix_html(view):
             finish = run["finish"]
             kind = "first" if finish==1 else "second" if finish==2 else "third" if finish==3 else "other"
             time = '<span class="matchup-time">'+p(run["time"])+'</span>' if run["time"] else '<span class="matchup-time matchup-time-missing">—</span>'
-            out.append('<td class="matchup-result"><span class="matchup-finish matchup-'+kind+'">'+str(finish)+'</span>'+time+'</td>')
+            details = '<small style="display:block" title="馬場状態・勝馬差・上がり（順位/頭数）">'+p(run.get('going') or '—')+' / '+p(_winner_gap(run) or '—')+'秒<br>'+p(_late_text(run))+'</small>'
+            out.append('<td class="matchup-result"><span class="matchup-finish matchup-'+kind+'">'+str(finish)+'</span>'+time+details+'</td>')
         out.append('</tr>')
     out.append('</tbody></table></div>')
     if not columns:
         out.append('<p class="matchup-note">照合できた共通の過去レースはありません。</p>')
     entries = [r for race in columns for r in race["entries"].values()]
     times = sum(bool(r["time"]) for r in entries)
-    out.append('<p class="matchup-note">数字＝着順、右＝走破タイム（— 未取得）。空欄＝そのレースでの出走記録未確認。確認済み対戦レース '+str(len(columns))+'件。走破タイム '+str(times)+'/'+str(len(entries))+'件。未取得は一括更新で補完。</p></section>')
+    out.append('<p class="matchup-note">数字＝着順、右＝走破タイム（— 未取得）。空欄＝そのレースでの出走記録未確認。確認済み対戦レース '+str(len(columns))+'件。走破タイム '+str(times)+'/'+str(len(entries))+'件。未取得は一括更新で補完。下段は馬場状態・勝馬差・上がり（順位/頭数）。</p>')
+    out.append(same_condition_html(horses,history))
+    out.append('</section>')
     return ''.join(out)
