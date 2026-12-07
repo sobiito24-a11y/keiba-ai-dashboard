@@ -65,7 +65,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
-    from .newspaper_incidents import newspaper_blinkers, fetch_official_jra_blinkers
+    from .newspaper_incidents import newspaper_blinkers, fetch_official_jra_blinkers, fetch_yuma_blinkers
     blink_key = cache_key + "_equipment"
     blinkers = dict(st.session_state.get(blink_key, {})) if valid else {}
     if valid and mode == "nar":
@@ -141,8 +141,14 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                     fresh[no] = merge_class_history(fresh.get(no, []), rows, date)
             except requests.RequestException:
                 messages.append("中央別経路：接続できません")
-        if mode=="jra" and len(blinkers)<len(names):
+        if mode=="jra":
             identity=dict(mode="jra",race_id=rid,horses=[dict(horse_no=int(no),name=name) for no,name in names.items()])
+            yuma=fetch_yuma_blinkers(identity,result.race_info or {},get=requests.get,headers=headers,timeout=min(timeout,5))
+            for no, value in yuma.items():
+                if no not in blinkers or (value=="初B" and blinkers[no]=="B"):
+                    blinkers[no]=value
+            st.caption(f"優馬JAPAN・装具確認 {len(yuma)}/{len(names)}頭（初Bの明示情報を取得）。")
+        if mode=="jra" and len(blinkers)<len(names):
             official_equipment=fetch_official_jra_blinkers(identity,result.race_info or {},
                 get=requests.get,headers=headers,timeout=min(timeout,5))
             for no, value in official_equipment.items():
