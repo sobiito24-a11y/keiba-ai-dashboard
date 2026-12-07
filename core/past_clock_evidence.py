@@ -182,6 +182,10 @@ def restore_observations(view, archive, race_id, target_date):
                 or str(ob.get("horse_no"))!=str(h.get("no"))
                 or normalize_name(ob.get("horse_name"))!=normalize_name(h.get("name"))):
                 continue
+            from .newspaper_incidents import valid_blinker
+            blink=valid_blinker(ob.get("current_blinker"))
+            if blink:
+                h["current_blinker"]=blink
             restored = restore_record(h, ob)
             if restored:
                 prior = h.get("career_condition_records") or {}
@@ -194,7 +198,7 @@ def restore_observations(view, archive, race_id, target_date):
                 history.append(dict(date=d.isoformat(),race_id=raw.get("race_id"),
                     venue=raw.get("venue"),surface=raw.get("surface"),distance=raw.get("distance"),
                     finish=raw.get("finish"),past_head_count=raw.get("past_head_count"),
-                    past_turn=raw.get("past_turn"),**facts(raw)))
+                    past_turn=raw.get("past_turn"),past_short_note=raw.get("past_short_note"),**facts(raw)))
         if history and isinstance(h.get("explorer_facts"),dict):
             supplement_class_facts(h["explorer_facts"],history,target_date)
     return result
