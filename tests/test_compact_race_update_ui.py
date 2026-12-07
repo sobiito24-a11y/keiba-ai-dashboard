@@ -94,7 +94,8 @@ def test_nar_compact_odds_has_exactly_two_buttons_and_no_other_widgets(monkeypat
     assert shown == view == before
     if clicked:
         assert seen[-1][0]["observation_id"] == quote["observation_id"]
-        assert st.notices and "オッズ更新結果" in st.notices[-1][1]
+        assert any("オッズ更新結果" in msg for _,msg in st.notices)
+        assert any("保存・取得オッズ" in msg for _,msg in st.notices)
         st.pressed = None
         st.buttons.clear()
         race_odds_ui_live.render(result, view, compact=True)
@@ -138,7 +139,8 @@ def test_nar_compact_weight_has_one_button_and_overlays_exact_horse(monkeypatch)
     assert (shown[0]["mark"], shown[0]["rank"], shown[0]["score"]) == (
         before[0]["mark"], before[0]["rank"], before[0]["score"])
     assert view == before
-    assert st.notices and st.notices[-1][0] == "success"
+    assert any(kind == "success" for kind,_ in st.notices)
+    assert any("対象開催日の記録" in msg for _,msg in st.notices)
 
 
 def test_class_history_compact_button_updates_all_matching_horses(monkeypatch):

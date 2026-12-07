@@ -229,7 +229,7 @@ def _published_count(rows):
 
 
 async def fetch_once(identity, info, *, now=None, request_get=None,
-                     browser_fallback=True, history_cache=None):
+                     browser_fallback=True, history_cache=None, allow_historical=False):
     """Refresh the exact saved JRA race, independently of predicted rankings.
 
     A valid card containing ZERO current weights might be an outdated cached
@@ -239,7 +239,8 @@ async def fetch_once(identity, info, *, now=None, request_get=None,
     """
     now = now or datetime.now(JST)
     if not is_today(identity, info, now):
-        raise ValueError("JRAの当日開催レースのみ更新できます")
+        if not allow_historical or race_facts(identity, info)[2] >= now.strftime("%Y%m%d"):
+            raise ValueError("JRAの当日開催レースのみ更新できます")
     rid, _venue, _day, _meeting, _meeting_day, _race_no = race_facts(identity, info)
     import requests
     get = request_get or requests.get

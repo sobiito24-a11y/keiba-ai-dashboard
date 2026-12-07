@@ -98,21 +98,22 @@ def test_overlay_is_read_only_and_never_changes_ranks_or_marks():
 
 
 @pytest.mark.parametrize("key", ["nar_body_weight", "jra_body_weight"])
-def test_without_paired_history_shows_current_and_dash(key):
+def test_without_paired_history_distinguishes_missing_from_no_paired_finish(key):
     data = {key: 468, key+"_change": -2,
             key+"_min": None, key+"_max": None}
     html = _cell({"no": "2"}, data, key)
     assert "468" in html and "(-2)" in html
-    assert 'nar-bodyweight-paired">-</small>' in html
+    assert 'nar-bodyweight-paired">連対時 未取得</small>' in html
     missing = dict(data, **{key: None})
     html = _cell({"no": "2"}, missing, key)
-    assert "未取得" in html and 'nar-bodyweight-paired">-</small>' in html
+    assert "未取得" in html and 'nar-bodyweight-paired">連対時 未取得</small>' in html
 
 
-def test_table_has_jra_weight_immediately_after_popularity():
+def test_table_has_jra_weight_next_to_odds_without_popularity():
     view = [{"mode": "jra"}]
     visible = [spec["key"] for spec in columns(view) if not spec.get("table_hidden")]
-    assert visible.index("jra_body_weight") == visible.index("popularity") + 1
+    assert "popularity" not in visible
+    assert visible.index("jra_body_weight") == visible.index("odds") + 1
     assert "nar_body_weight" not in visible
 
 

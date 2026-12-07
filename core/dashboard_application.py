@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.07-178"
+RESUME_RELEASE = "2026.12.07-179"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -219,7 +219,7 @@ def _render_saved_prediction_open() -> None:
     from .dashboard_browser_resume import browser_resume, encode_archive, decode_archive
     st.subheader("保存した予想を開く")
     st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
-    st.caption("最後に開いたファイルと更新済みの過去走情報（20MBまで）を端末に保存します。共有端末では端末保存を削除してください。")
+    st.caption("最後に開いたファイルと取得済みオッズ・馬体重・適性実績・過去走情報（20MBまで）を端末に保存します。共有端末では端末保存を削除してください。")
     uploaded = st.file_uploader(
         "予想データ（.keiba／研究データ付きZIP）",
         accept_multiple_files=False,
@@ -347,7 +347,7 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     with save_area:
         with st.expander("予想データ保存", expanded=False):
             _render_save_buttons(updated, selected)
-    return bool(getattr(result, "_display_evidence_observations", None))
+    return bool(getattr(result, "_display_evidence_observations", None) or getattr(result, "_reference_archive_changed", False))
 
 
 def _render_postrace_import(event, selected, result) -> None:

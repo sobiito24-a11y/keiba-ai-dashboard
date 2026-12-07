@@ -296,7 +296,9 @@ def restore_prediction_result(race_snapshot: Mapping[str, Any]) -> PredictionRes
     from .material_reconsideration import ensure_current_material_reference
     ensure_current_material_reference(result)
     from .race_odds import restore as restore_odds
-    return restore_odds(result, race_snapshot)
+    restore_odds(result, race_snapshot)
+    from .race_reference_archive import restore
+    return restore(result, race_snapshot)
 
 
 def update_material_reference(event_snapshot, race_id, result):
@@ -307,6 +309,9 @@ def update_material_reference(event_snapshot, race_id, result):
     additions={k:v for k,v in material_snapshot(result).items()
                if k==condition_key(result.race_mode) or v.get('calculation_context')=='same_day_saved_inputs_reference'}
     observations = getattr(result, "_display_evidence_observations", [])
+    from .race_reference_archive import update_event
+    event_snapshot, reference_changed = update_event(event_snapshot, race_id, result)
+    result._reference_archive_changed = reference_changed
     if not additions and not observations:
         return dict(event_snapshot)
     event=copy.deepcopy(dict(event_snapshot))

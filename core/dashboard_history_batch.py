@@ -76,7 +76,7 @@ def refresh_race(race, prepare, state):
                     tuple((str(h.get("no")), str(h.get("name"))) for h in shown)))
     try:
         shown, cache, _ = safe_refresh(shown, rid, result.race_info or {}, mode,
-                   state.get(identity, {}), get=requests.get, requested=True, timeout=3, budget=6)
+                   {**{str(h["no"]):h["career_condition_records"] for h in shown if h.get("career_condition_records")}, **state.get(identity, {})}, get=requests.get, requested=True, timeout=3, budget=6)
         state[identity] = cache
     except (ValueError, TypeError, KeyError, OSError, requests.RequestException):
         pass

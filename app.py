@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-178"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-179"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1860,6 +1860,7 @@ def render_game_prediction(result, *, show_header=False):
     # acquisition, provenance checks and overlay are preserved.
     with st.expander("レース情報更新", expanded=True):
         st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
+        st.caption("過去開催も更新可能。取得済み情報は保存・再表示します。過去の掲載値は当日リアル値と区別します。")
         update_all = st.button("このレースのオッズ・馬体重・過去走を更新", key="race_update_all_"+rid, use_container_width=True)
         view = render_prices(result, view, compact=True, live_requested=update_all)
     # Same one-click, read-only bodyweight panel for JRA and NAR.
@@ -1900,7 +1901,7 @@ def render_game_prediction(result, *, show_header=False):
         from core import career_condition_records
         mode = result_race_mode(result)
         identity_key = repr(("career-condition-v1", rid, mode, tuple((str(h.get("no")),str(h.get("name"))) for h in view)))
-        career_cache = st.session_state.get(identity_key, {})
+        career_cache = {**{str(h["no"]):h["career_condition_records"] for h in view if h.get("career_condition_records")}, **st.session_state.get(identity_key, {})}
         shown, career_cache, career_status = career_condition_records.safe_refresh(
             view, rid, result.race_info or {}, mode, career_cache,
             get=requests.get, requested=update_all, timeout=3, budget=6)
