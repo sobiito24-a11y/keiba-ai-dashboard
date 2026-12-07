@@ -125,9 +125,11 @@ def render_batch(st, event, prepare):
             st.caption(f"処理済 {len(report)}/{len(races)}R・観測記録 {ok}R・未取得/エラー {len(report)-ok}R。取得件数は項目ごとに異なります。")
             with st.expander("レース別取得状況", expanded=False):
                 st.dataframe(report, use_container_width=True, hide_index=True)
-        if report or any((r.get(KEY) or {}).get("observations") for r in races):
+        if (report or any((r.get(KEY) or {}).get("observations") for r in races)) and st.checkbox("補完済みファイルを準備", key="history_batch_prepare_download"):
+            from .dashboard_application import cached_archive_bytes
+            payload, name = cached_archive_bytes(event)
             st.download_button("補完済み全レースを.keibaで保存",
-                               data=keiba_bytes(event), file_name=keiba_file_name(event),
+                               data=payload, file_name=name,
                                mime="application/zip", key="history_batch_download",
                                use_container_width=True)
             st.caption("保存済み予想を開くモードでは更新後に端末へ自動保存します。念のため.keibaの控えも保存できます。")
