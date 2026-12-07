@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.06-176"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-177"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1938,6 +1938,8 @@ def render_game_prediction(result, *, show_header=False):
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
+    if show_header:
+        render_full_field_commentary(result, view)
     render_component(view, rid, current_decision(result,buying_view),
                      postrace=getattr(result, '_postrace_review', None), refresh=update_all)
     # Archive observed reference evidence separately from the frozen prediction.
@@ -1962,16 +1964,24 @@ def render_game_prediction(result, *, show_header=False):
     return view
 
 
+def render_full_field_commentary(result, view):
+    """Always visible above the lineup; no separate click or network request."""
+    import importlib
+    from core import all_field_commentary
+    from core.race_development import snapshot
+    st.subheader("全頭AI考察（試作）")
+    try:
+        st.markdown(importlib.reload(all_field_commentary).render(
+            view, snapshot(result).get("pace_prediction")), unsafe_allow_html=True)
+    except Exception:
+        # A missing or invalid reference must not stop the normal lineup.
+        st.caption("考察を表示できませんでした。馬一覧・保存済み考察は引き続き確認できます。")
+
+
 def render_game_commentary(result, view=None):
-    from core.race_development import render_html, snapshot
-    from core.all_field_commentary import render as render_all_field_commentary
-    if view:
-        try:
-            st.markdown(render_all_field_commentary(view, snapshot(result).get("pace_prediction")), unsafe_allow_html=True)
-        except (ValueError, TypeError, KeyError, AttributeError):
-            st.caption("全頭AI考察は入力不足のため保留。保存考察は引き続き表示します。")
+    from core.race_development import render_html
     rows = jra_enriched_display_rows(result) if result_race_mode(result) == 'jra' else nar_enriched_display_rows(result)
-    st.markdown(render_html(result, mobile=True, display_rows=rows), unsafe_allow_html=True)
+    st.markdown(render_html(result, mobile=False, display_rows=rows), unsafe_allow_html=True)
 
 
 def render_colab_style_result(result: PredictionResult) -> Any:
@@ -1979,9 +1989,9 @@ def render_colab_style_result(result: PredictionResult) -> Any:
     ensure_current_material_reference(result)
     from core.game_race_ui import theme_css
     st.markdown(theme_css(), unsafe_allow_html=True)
-    view = render_game_prediction(result, show_header=True)
-    with st.expander("展開・レース考察の詳細", expanded=False):
-        render_game_commentary(result, view)
+    render_game_prediction(result, show_header=True)
+    with st.expander("従来の展開・レース考察（保存時の参考）", expanded=False):
+        render_game_commentary(result)
     # Preserve the export decision without rendering its obsolete purchase block.
     return None if result_race_mode(result) == "nar" else build_investment_decision(result_prediction_table(result), result.race_mode, race_info=result.race_info, prediction_logic_version=getattr(result, "logic_version", "v3"))
 

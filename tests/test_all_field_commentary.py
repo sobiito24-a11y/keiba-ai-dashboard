@@ -15,3 +15,19 @@ def test_no_forced_selection_or_ability_order():
 
 def test_duplicate_horse_numbers_abstain():
     assert select([row(1,"A",True,True),row(1,"D",True,True)]) == []
+
+def test_visible_panel_has_coverage_even_without_candidates(monkeypatch):
+    from core import all_field_commentary as mod
+    monkeypatch.setattr(mod,"collect",lambda v,p:[dict(row(1,"A"), reasons=[], caution=[])])
+    html=mod.render([{}],"M")
+    assert "全1頭を確認" in html
+    assert "該当馬なし" in html
+    assert "予測ペース：M" in html
+
+def test_new_commentary_is_before_lineup_and_legacy_is_separate():
+    import app, inspect
+    source=inspect.getsource(app.render_game_prediction)
+    assert source.index("render_full_field_commentary(result, view)") < source.index("render_component(view, rid")
+    outer=inspect.getsource(app.render_colab_style_result)
+    assert "従来の展開・レース考察" in outer
+    assert "render_game_commentary(result)" in outer
