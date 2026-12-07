@@ -17,7 +17,7 @@ import unicodedata
 def _compact(value):
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", str(value or "")))
 
-KEYS=("record_venue","record_distance","record_venue_distance")
+KEYS=("record_venue","record_distance","record_venue_distance","record_turn")
 SKIP={"取消","除外","取止","取止め","競走取止","出走取消","競走除外","中止前"}
 OTHER={"中止","競走中止","失格"}
 VERSION="career-condition-v1"
@@ -174,6 +174,38 @@ def jra_rows(html,url,hid,name,cutoff):
     return certified_prefix(rows,cutoff,tuple(map(sum,zip(*expected))))
 
 
+# Modern flat-course directions. Unknown/overseas and obstacle courses
+# are not silently counted as either direction.
+_LEFT = {"東京","中京","新潟","盛岡","浦和","船橋","川崎"}
+_RIGHT = {"札幌","函館","福島","中山","京都","阪神","小倉","門別","水沢",
+          "金沢","笠松","名古屋","園田","姫路","高知","佐賀"}
+
+
+def course_turn(venue, ground, distance):
+    venue = _venue_key(venue)
+    if ground not in ("芝", "ダ"):
+        return None
+    distance = _distance_int(distance)
+    if venue == "新潟" and ground == "芝":
+        if distance is None:
+            return None
+        if distance == 1000:
+            return "直線"
+    if venue == "大井":
+        if ground != "ダ" or distance is None:
+            return None
+        if distance == 1650:
+            return "左"
+        if distance in (1000, 1200, 1400, 1500, 1600, 1700, 1800, 2000, 2400, 2600):
+            return "右"
+        return None
+    if venue in _LEFT:
+        return "左"
+    if venue in _RIGHT:
+        return "右"
+    return None
+
+
 def summarize(rows,current):
     venue=_venue_key(current.get("venue"))
     distance=_distance_int(current.get("distance"))
@@ -196,6 +228,22 @@ def summarize(rows,current):
             matched.append(r)
         if not unknown:
             result[key]=list(totals(matched))
+    # Same surface and same direction; distance and venue may differ.
+    turn=course_turn(venue,ground,distance)
+    if turn in ("左","右"):
+        matched=[]
+        unknown=False
+        for row in rows:
+            rg=row.get("surface")
+            if rg is not None and rg!=ground:
+                continue
+            rt=course_turn(row.get("venue"),rg,row.get("distance"))
+            if rg is None or rt is None:
+                unknown=True
+            elif rt==turn:
+                matched.append(row)
+        if not unknown:
+            result["record_turn"]=list(totals(matched))
     return result
 
 
@@ -313,6 +361,8 @@ def display_cells(h):
                   if scope in ("通算","中央通算") and isinstance(counts,list) and len(counts)==4
                   and all(type(n)==int and n>=0 for n in counts) else None)
     out["condition_record_scope"]=scope
+    current=(h.get("explorer_facts") or {}).get("current_condition") or {}
+    out["condition_turn"]=course_turn(current.get("venue"),surface(current.get("surface")),current.get("distance"))
     return out
 
 

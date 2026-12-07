@@ -103,6 +103,11 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 if len(ids) == 1:
                     key = (no, next(iter(ids)))
                     fields = tuple(past.select_one(sel).get_text(" ", strip=True) if past.select_one(sel) else None for sel in (".Data23", ".Data24", ".Data12", ".Data21", ".Data11", ".Data13", ".Data19", ".Data20"))
+                    # Capture explicit incident labels before stripping nested position notes.
+                    from .newspaper_incidents import incident_labels
+                    notes = incident_labels(past)
+                    if notes:
+                        fields = (fields[0], "／".join(dict.fromkeys([x for x in (fields[1], notes) if x])), *fields[2:])
                     # Notes and bias labels are not position tokens.
                     corners=past.select(".Data20 .Corner")
                     if corners:
@@ -159,7 +164,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 finish_margin=finish_margin(gap,finish),
                 past_head_count=parse_head_count(run.get("head_count"), finish),
                 past_late3f_seconds=parse_late3f(late3f),
-                past_short_note=short_note(note) if str(run["race_id"])[4:6] in {f"{i:02d}" for i in range(1,11)} else None,
+                past_short_note=short_note(note),
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
                 race_name=title, class_raw=run.get("race_data2"),
                 class_grade_raw=run.get("race_grade"), finish=finish,

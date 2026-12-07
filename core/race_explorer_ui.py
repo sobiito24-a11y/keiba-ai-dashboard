@@ -30,6 +30,11 @@ def _cell(horse, cells, key):
         no = plain(horse.get('no'))
         transfer = transfer_display(horse)
         tag = ('<small class="horse-transfer" title="確認された所属情報または前走出走区分。加点なし">'+plain(transfer)+'</small>') if transfer else ''
+        from .newspaper_incidents import valid_blinker
+        blink=valid_blinker(horse.get("current_blinker"))
+        if blink:
+            label={"初B":"初ブリンカー","B":"ブリンカー着用","なし":"ブリンカー非着用"}[blink]
+            tag += '<small class="horse-transfer" style="color:'+("#b42318" if blink=="初B" else "inherit")+'" title="'+plain(label)+'（新聞明示）">'+plain(blink)+'</small>'
         from .running_evidence import name_lines
         summary, detail = name_lines(horse)
         observed = '<small style="display:block;white-space:normal;font-size:10px;color:inherit" title="'+plain(detail)+'">'+plain(summary)+'</small>' if summary else ''
@@ -336,15 +341,17 @@ def _lineup_cell(horse, cells, key):
             parts.append('<small class="run-observed-clock">タイム・上がり未取得</small>')
         note = cells.get(key+"_note")
         if present(note):
-            parts.append('<small class="run-short-review">短評：'+value(note)+'</small>')
+            parts.append('<small class="run-short-review" title="競馬新聞の過去走記載">（'+value(note)+'）</small>')
         flag = run_review_flags(cells).get(key)
         if flag:
             parts.append('<small class="run-review-flag" title="'+plain(flag)+'">要因確認</small>')
         return ''.join(parts) or '<span class="run-blank" aria-label="過去走データ未取得" title="過去走データ未取得"></span>'
-    if key in ("record_venue", "record_distance", "record_venue_distance"):
+    if key in ("record_venue", "record_distance", "record_venue_distance", "record_turn"):
         raw = str(item or "")
         match = re.search(r"(?<![0-9])([0-9]+-[0-9]+-[0-9]+-[0-9]+)(?![0-9])", raw)
         if match:
+            if key == "record_turn" and match.group(1) == "0-0-0-0":
+                return '<span class="record-counts" title="'+plain(raw)+'">未経験</span>'
             note = '<sup class="record-incomplete" aria-label="一部未確認">※</sup>' if "未確認" in raw else ""
             return '<span class="record-counts" title="'+plain(raw)+'">'+value(match.group(1))+note+'</span>'
         if "確認実績なし" in raw and "未確認" not in raw:
@@ -445,6 +452,10 @@ def _stacked_condition_html(horse, cells):
     labels = (venue, ground+dist if distance else dist,
               venue+ground+dist if current.get("venue") and distance else "同会場・同距離")
     keys = ("record_venue","record_distance","record_venue_distance")
+    turn = cells.get("condition_turn")
+    if turn in ("左", "右"):
+        labels += (ground+turn+"回り",)
+        keys += ("record_turn",)
     return '<div class="stacked-condition-record">'+''.join(
         '<div class="stacked-condition-line"><span class="stacked-condition-label" title="'+plain(label)+'">'+plain(label)+'</span>'
         +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+ _lineup_cell(horse,cells,"exact_condition_status") +_earlier_condition_html(horse)+'</div>'
@@ -596,7 +607,7 @@ def lineup_html(view):
             +nar_help+sabcd_help+class_help+
             '<p class="help">初期表示は馬番順・SABCD非表示です。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
-            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
+            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
 
 

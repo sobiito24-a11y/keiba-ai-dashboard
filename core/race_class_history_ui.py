@@ -65,12 +65,16 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
+    from .newspaper_incidents import newspaper_blinkers
+    blink_key = cache_key + "_equipment"
+    blinkers = dict(st.session_state.get(blink_key, {})) if valid else {}
     if valid and mode == "nar":
         from .nar_verified_class_history import verified_histories
         from .game_ui_frames import merge_class_history
         for no, runs in verified_histories(rid, names, date).items():
             histories = {**histories, no: merge_class_history(histories.get(no, []), runs, date)}
     if valid and newspaper_html:
+        blinkers.update(newspaper_blinkers(newspaper_html, rid, names))
         from .game_ui_frames import merge_class_history
         supplied, audit = newspaper_class_history(newspaper_html, rid, names, date)
         if supplied:
@@ -117,6 +121,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             if response.apparent_encoding:
                 response.encoding = response.apparent_encoding
             fresh, messages = newspaper_class_history(response.text, rid, names, date)
+            blinkers.update(newspaper_blinkers(response.text, rid, names))
         except requests.RequestException:
             messages = ["netkeiba：接続できません"]
         if mode == "jra" and _needs_jra_alternate(fresh, names):
@@ -127,6 +132,8 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                 if alt.apparent_encoding:
                     alt.encoding = alt.apparent_encoding
                 extra, audit = newspaper_class_history(alt.text, rid, names, date)
+                for no, value in newspaper_blinkers(alt.text, rid, names).items():
+                    blinkers.setdefault(no, value)
                 if not extra:
                     messages.extend("中央別経路："+m for m in audit)
                 from .game_ui_frames import merge_class_history
@@ -239,4 +246,9 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                     st.caption("・".join(dict.fromkeys(messages)) or "公開情報から確認できない項目は未取得のままです。")
     elif not valid:
         st.warning("レースID・開催日・馬番・馬名を確認できないため更新できません。")
+    if valid:
+        st.session_state[blink_key] = blinkers
+        shown = [dict(h, current_blinker=blinkers[str(h.get("no"))]) if str(h.get("no")) in blinkers else h for h in shown]
+        if update_requested:
+            st.caption(f"ブリンカー：明示情報 {len(blinkers)}/{len(names)}頭（表示なしは未確認）。")
     return shown
