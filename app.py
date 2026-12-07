@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.07-190"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.07-191"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1773,7 +1773,7 @@ def render_game_prediction(result, *, show_header=False):
                      "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
-                     "running_evidence", "jra_past_history_refresh", "jra_newspaper_horse_history",
+                     "running_evidence", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "race_explorer_columns", "race_explorer_cards",
                      "race_explorer_ui", "postrace_review_ui", "game_race_ui"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1899,8 +1899,16 @@ def render_game_prediction(result, *, show_header=False):
     before_class_refresh = view
     history_requested = update_all
     with st.expander("過去走データの取得結果・詳細ログ", expanded=False):
+        st.caption("公開ページに初B・出遅れ等の記載がない場合は、閲覧できる競馬新聞をブラウザでHTML保存して取り込めます。")
+        newspaper_file = st.file_uploader("競馬新聞HTML（任意・同一レース）", type=["html","htm"], key="race_newspaper_evidence_"+rid)
+        newspaper_data = newspaper_file.getvalue() if newspaper_file is not None else None
+        import hashlib
+        newspaper_digest = hashlib.sha256(newspaper_data).hexdigest() if newspaper_data else None
+        newspaper_key = "race_newspaper_evidence_saved_"+rid
+        newspaper_import = bool(newspaper_digest and st.session_state.get(newspaper_key)!=newspaper_digest)
         view = importlib.reload(race_class_history_ui).render(
-            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested)
+            result, view, headers=REQUEST_HEADERS, timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested,
+            newspaper_html=newspaper_data)
         from core.class_archive_capture import render as render_class_archive
         try:
             render_class_archive(st, before_class_refresh, view, rid,
@@ -1984,12 +1992,14 @@ def render_game_prediction(result, *, show_header=False):
         result._practice_display = display_records(restore_display_indices(view), career=True)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    if update_all:
+    if update_all or newspaper_import:
         try:
             from core.display_evidence_snapshot import observe
             result._display_evidence_observations = observe(
                 view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
                 (result.debug_info or {}).get("independent_ai_v3"))
+            if newspaper_import:
+                st.session_state[newspaper_key] = newspaper_digest
         except (ValueError, TypeError, KeyError, OSError):
             st.caption("適性実績の.keiba保存用記録を作成できませんでした。")
     # Journal is display research only, after the main lineup is rendered.

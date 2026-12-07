@@ -32,9 +32,9 @@ def _cell(horse, cells, key):
         tag = ('<small class="horse-transfer" title="確認された所属情報または前走出走区分。加点なし">'+plain(transfer)+'</small>') if transfer else ''
         from .newspaper_incidents import valid_blinker
         blink=valid_blinker(horse.get("current_blinker"))
-        if blink:
-            label={"初B":"初ブリンカー","B":"ブリンカー着用","なし":"ブリンカー非着用"}[blink]
-            tag += '<small class="horse-transfer" style="color:'+("#b42318" if blink=="初B" else "inherit")+'" title="'+plain(label)+'（新聞明示）">'+plain(blink)+'</small>'
+        if blink in ("初B","B"):
+            label={"初B":"初ブリンカー","B":"ブリンカー着用（初着用かは未確認の場合あり）"}[blink]
+            tag += '<small class="horse-transfer" style="color:'+("#b42318" if blink=="初B" else "inherit")+'" title="'+plain(label)+'">'+plain(blink)+'</small>'
         from .running_evidence import name_lines
         summary, detail = name_lines(horse)
         observed = '<small style="display:block;white-space:normal;font-size:10px;color:inherit" title="'+plain(detail)+'">'+plain(summary)+'</small>' if summary else ''

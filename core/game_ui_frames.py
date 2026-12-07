@@ -107,7 +107,9 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                     from .newspaper_incidents import incident_labels
                     notes = incident_labels(past)
                     if notes:
-                        fields = (fields[0], "／".join(dict.fromkeys([x for x in (fields[1], notes) if x])), *fields[2:])
+                        remarks = [fields[1]] if fields[1] else []
+                        remarks += [n for n in notes.split("／") if not any(n in v for v in remarks)]
+                        fields = (fields[0], "／".join(remarks), *fields[2:])
                     # Notes and bias labels are not position tokens.
                     corners=past.select(".Data20 .Corner")
                     if corners:
@@ -273,8 +275,14 @@ def _fill_class_fields(saved, extra):
         out["past_early3f_field"]=extra_clock["past_early3f_field"]
     if not _known(out.get("past_turn")) and _known(extra.get("past_turn")):
         out["past_turn"] = extra["past_turn"]
-    if not short_note(out.get("past_short_note")) and short_note(extra.get("past_short_note")):
-        out["past_short_note"] = extra["past_short_note"]
+    old_note, new_note = short_note(out.get("past_short_note")), short_note(extra.get("past_short_note"))
+    if new_note:
+        if not old_note:
+            out["past_short_note"] = new_note
+        elif new_note not in old_note:
+            merged_note = "／".join([old_note]+[n for n in new_note.split("／") if n not in old_note])
+            if short_note(merged_note):
+                out["past_short_note"] = merged_note
     # A saved sponsor title is not class evidence. Keep it intact and use
     # a separate verified literal class label if the newspaper has one.
     label = saved_class(extra)

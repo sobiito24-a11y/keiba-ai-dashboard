@@ -38,3 +38,6 @@ from tests.test_same_turn_career import (test_course_turn_special_cases,
 from tests.test_newspaper_incidents import (test_equipment_identity_and_unknown,
     test_incidents_only_from_published_position_annotation,
     test_blinker_display_does_not_infer_first)
+
+from tests.test_newspaper_incidents import (test_public_yuma_racecard_actual_initial_blinker_structure,
+    test_official_jra_racecard_blinker_icon_in_number_column, test_incident_in_note_and_tooltip)
