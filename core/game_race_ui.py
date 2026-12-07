@@ -382,11 +382,11 @@ def race_header(result, view=None):
 def recovery_rows(view):
     """Native fallback: same stored grades and verified career values, all horses."""
     from .race_explorer_columns import records
-    from .race_explorer_ui import rank_default_order, earlier_condition_rows
+    from .race_explorer_ui import horse_number_order, earlier_condition_rows
     from .running_evidence import summarize, display_counts
     cells=records(view,career=True)
     rows=[]
-    for h in sorted(view,key=lambda h:rank_default_order(cells[str(h["no"])])):
+    for h in sorted(view,key=lambda h:horse_number_order(cells[str(h["no"])])):
         row=cells[str(h["no"])]
         def show(key):
             v=row.get(key)
@@ -396,7 +396,7 @@ def recovery_rows(view):
             r={k:row.get(key+"_"+k) for k in ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field")}
             return " / ".join(v for v in (r["finish_time"],late_label(r)) if v) or "未取得"
         late, front = display_counts(summarize(h))
-        rows.append({"馬番":h["no"],"馬名":h["name"],"末脚":late,"先行粘り":front,"SABCD":show("research_sabcd"),
+        rows.append({"馬番":h["no"],"馬名":h["name"],"末脚":late,"先行粘り":front,
                      "3走前タイム・上がり":recent_clock("run_old"),"2走前タイム・上がり":recent_clock("run_middle"),"前走タイム・上がり":recent_clock("run_latest"),
                      "純能力":show("ability"),"条件適性・確認事項":show("condition_attention")+" / "+show("condition_attention_note"),"同会場":show("record_venue"),
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),

@@ -58,7 +58,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#clear-user-selection').text == '選択クリア'
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'independent_ai_rank', 'research_sabcd', 'unified_trial_points', 'jockey_place_rate']
+        'no', 'ability', 'ability_rank', 'running_late_count', 'running_front_count', 'jockey_place_rate', 'research_sabcd']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -79,19 +79,19 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert [header['data-column'] for header in lineup.select('.explorer-table th')]==table_keys
     assert not lineup.select('th.col-popularity, td.col-popularity')
     assert lineup.select('th.col-odds, td.col-odds')
-    assert lineup.select_one('#lineup-sort option[value="independent_ai_rank"]').text == '独立AI順'
+    assert lineup.select_one('#lineup-sort option[value="running_late_count"]').text == '末脚（回数）'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
     assert [option['value'] for option in lineup.select('#filter-column option')]==keys
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','independent_ai_rank','ability_rank','research_sabcd','unified_trial_points','jockey_place_rate'}
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','running_late_count','running_front_count','jockey_place_rate','research_sabcd'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
     assert '純能力' in headers
     assert headers.index('SABCD') + 1 == headers.index('純能力')
-    assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'research_sabcd'
+    assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'no'
     assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
-    assert lineup.select_one('#lineup-grade-visible').has_attr('checked')
+    assert not lineup.select_one('#lineup-grade-visible').has_attr('checked')
     assert not lineup.select_one('#lineup-independent-visible').has_attr('checked')
     assert not lineup.select_one('#lineup-trial-visible').has_attr('checked')
     assert not lineup.select('.col-rank')
@@ -661,7 +661,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.04-57" in lineup.select_one(".comparison-release").text
+    assert "2026.12.07-58" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -799,10 +799,10 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
     assert not buttons and "four_trials" not in payload
     assert not soup.select_one("#lineup-view-four")
     assert soup.select_one("#lineup-view-all").has_attr("checked")
-    from core.race_explorer_ui import rank_default_order
+    from core.race_explorer_ui import horse_number_order
     by_no={str(h["no"]):h["values"] for h in payload["horses"]}
     assert [r["data-horse"] for r in soup.select("#lineup-workspace tr[data-horse]")] == sorted(
-        by_no,key=lambda n:rank_default_order(by_no[n]))
+        by_no,key=lambda n:horse_number_order(by_no[n]))
     for card in payload["cards"]:
         assert "four-rank-explanation" not in card
         assert "four-ability-detail" in card
@@ -1005,7 +1005,7 @@ def test_native_lineup_recovery_has_every_horse_and_no_legacy_grade():
         assert {str(r["馬番"]) for r in rows}==set(expected)
         for row in rows:
             saved=expected[str(row["馬番"])]
-            assert row["SABCD"]==(saved["research_sabcd"] or "未取得")
+            assert "SABCD" not in row
             assert row["同場同距離"]==(saved["record_venue_distance"] or "未取得")
         assert view==before
 

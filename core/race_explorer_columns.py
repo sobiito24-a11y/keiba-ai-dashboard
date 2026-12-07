@@ -202,6 +202,8 @@ def columns(view, *, review=False):
         _spec("user", "自分の✓", "boolean"),
         _spec("frame", "枠番", "number"), _spec("no", "馬番", "number"),
         _spec("name", "馬名・性齢", "text"), _spec("age", "性齢", "text", table_hidden=True),
+        _spec("running_late_count", "末脚（回数）", "number", table_hidden=True),
+        _spec("running_front_count", "先行粘り（回数）", "number", table_hidden=True),
         _spec("jockey", "騎手・複勝率", "text"),
         _spec("jockey_place_rate", "騎手複勝率", "number", table_hidden=True),
         _spec("jockey_sample_size", "騎手対象走数", "number", table_hidden=True),
@@ -520,7 +522,12 @@ def records(view, *, detail=False, career=False):
         jockey_rate = _number(jockey_audit.get("current_jockey_place_rate")) if matched_jockey else None
         if jockey_n is None or jockey_n == 0 or jockey_rate is None or not 0 <= jockey_rate <= 100:
             jockey_rate = None
+        from .running_evidence import summarize as running_summary
+        running = running_summary(horse)
         item = dict(
+            running_late_count=running["late_count"] if running["late_n"] else None,
+            running_front_count=running["front3"] if running["pos_n"] else None,
+            running_late_n=running["late_n"], running_front_n=running["pos_n"],
             user=False, frame=_integer(horse.get("frame"), maximum=8),
             no=_integer(horse.get("no")), name=_text(horse.get("name")),
             age=_text(horse.get("age")),

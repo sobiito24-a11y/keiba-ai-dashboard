@@ -33,6 +33,12 @@
         || compareValues(validRank(av.independent_ai_rank), validRank(bv.independent_ai_rank), 'rank', 'asc')
         || compareValues(no(a), no(b), 'number', 'asc');
     }
+    if (key === 'running_late_count' || key === 'running_front_count') {
+      const coverage = key === 'running_late_count' ? 'running_late_n' : 'running_front_n';
+      return compareValues(av[key], bv[key], 'number', direction)
+        || compareValues(av[coverage], bv[coverage], 'number', 'desc')
+        || compareValues(no(a), no(b), 'number', 'asc');
+    }
     return compareValues(av[key], bv[key], type, direction)
       || compareValues(no(a), no(b), 'number', 'asc');
   }
@@ -135,12 +141,12 @@
   try { oldSelection = JSON.parse(sessionStorage.getItem(manualKey) || '[]'); } catch (error) {}
   const savedSelection = Array.isArray(saved.selection) ? saved.selection : oldSelection;
   const selection = new Set((Array.isArray(savedSelection) ? savedSelection : []).map(String).filter(no => horses.has(no)));
-  const layoutRevision = '2026.12.04-47';
+  const layoutRevision = '2026.12.07-58';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
     view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
-    sort: preserveSort ? saved.sort : (specs.has('research_sabcd') ? 'research_sabcd' : 'no'),
+    sort: preserveSort ? saved.sort : 'no',
     direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
     selectedOnly: saved.selectedOnly === true,
     filters: {},
@@ -323,7 +329,7 @@
       const ah = horses.get(a.dataset.horse), bh = horses.get(b.dataset.horse);
       // All normal columns retain their previous behavior. Only research
       // SABCD gets the saved pure-ability rank as its secondary sort key.
-      if (state.sort === 'research_sabcd')
+      if (['research_sabcd','running_late_count','running_front_count'].includes(state.sort))
         return compareHorses(ah, bh, state.sort, spec.type, state.direction);
       return compareValues(fieldValue(ah, state.sort), fieldValue(bh, state.sort),
                            spec.type, state.direction)
@@ -385,7 +391,7 @@
     persist();
     resize();
   }
-  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate'].includes(key) ? 'desc' : 'asc';
+  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count'].includes(key) ? 'desc' : 'asc';
   function sortBy(key, toggle = false) {
     if (!specs.has(key)) return;
     state.direction = toggle && state.sort === key ? state.direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);
@@ -413,7 +419,7 @@
     choice.value = filter.choice || '';
     if (byId('column-filter-error')) byId('column-filter-error').textContent = '';
   }
-  for (const [id, key, initial] of [['lineup-grade-visible','gradeVisible',true],['lineup-independent-visible','independentVisible',false],['lineup-trial-visible','trialVisible',false]]) {
+  for (const [id, key, initial] of [['lineup-grade-visible','gradeVisible',false],['lineup-independent-visible','independentVisible',false],['lineup-trial-visible','trialVisible',false]]) {
     const input = byId(id);
     if (!input) continue;
     state[key] = saved.layoutRevision === layoutRevision && typeof saved[key] === 'boolean' ? saved[key] : initial;

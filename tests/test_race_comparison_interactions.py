@@ -232,3 +232,17 @@ main2.checked=true; main2.change();
 selection.clear(); refresh();
 assert.deepEqual(inputs.map(i=>i.checked),[false,false,false,false]);
 """)
+
+def test_running_sort_counts_coverage_and_missing():
+    node_check("""
+const horses=[
+ {no:1,values:{running_late_count:1,running_late_n:1}},
+ {no:2,values:{running_late_count:2,running_late_n:3}},
+ {no:3,values:{running_late_count:null,running_late_n:0}},
+ {no:4,values:{running_late_count:1,running_late_n:3}},
+ {no:5,values:{running_late_count:0,running_late_n:3}}
+];
+const order=d=>horses.slice().sort((a,b)=>rules.compareHorses(a,b,'running_late_count','number',d)).map(h=>h.no);
+assert.deepEqual(order('desc'),[2,4,1,5,3]);
+assert.deepEqual(order('asc'),[5,4,1,2,3]);
+""")

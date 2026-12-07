@@ -202,9 +202,9 @@ def _cell(horse, cells, key):
 def _options(schema, first=None):
     # The sort menu is deliberately compact; all other visible columns
     # remain sortable through their headers, and filters remain unchanged.
-    priority = (first, 'ability', 'ability_rank', 'independent_ai_rank', 'research_sabcd', 'unified_trial_points', 'jockey_place_rate') if first else ()
+    priority = (first, 'ability', 'ability_rank', 'running_late_count', 'running_front_count', 'jockey_place_rate', 'research_sabcd') if first else ()
     ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
-    return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']=='research_sabcd' else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
+    return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']==first else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
 
 
 def comparison_widths():
@@ -226,7 +226,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.04-57"
+COMPARISON_UI_RELEASE = "2026.12.07-58"
 _VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -450,6 +450,11 @@ def _stacked_condition_html(horse, cells):
         +_lineup_cell(horse,cells,key)+'</div>' for key,label in zip(keys,labels))+ _lineup_cell(horse,cells,"exact_condition_status") +_earlier_condition_html(horse)+'</div>'
 
 
+def horse_number_order(row):
+    no = row.get("no")
+    return (type(no) is not int or no <= 0, no if type(no) is int and no > 0 else 0)
+
+
 def rank_default_order(row):
     """Match the browser SABCD comparator; unknown grades/ranks stay last."""
     tier = {"S":0,"A":1,"B":2,"C":3,"D":4}.get(row.get("research_sabcd"),5)
@@ -517,7 +522,7 @@ def lineup_html(view):
         alternate = ""
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none">'+alternate+'<button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
-    for horse in sorted(view, key=lambda h: rank_default_order(cells[str(h.get('no', ''))])):
+    for horse in sorted(view, key=lambda h: horse_number_order(cells[str(h.get('no', ''))])):
         no = str(horse.get('no', ''))
         row = cells[no]
         content = []
@@ -570,7 +575,7 @@ def lineup_html(view):
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>脚質・位置</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
-            '<div class="lineup-evaluation-switches"><label><input type="checkbox" id="lineup-grade-visible" checked> SABCD表示</label>'
+            '<div class="lineup-evaluation-switches"><label><input type="checkbox" id="lineup-grade-visible"> SABCD表示</label>'
             '<label><input type="checkbox" id="lineup-independent-visible"> 独立AI点表示</label>'
             '<label><input type="checkbox" id="lineup-trial-visible"> 新統合AI点表示</label></div></div>'
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
@@ -589,7 +594,7 @@ def lineup_html(view):
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +nar_help+sabcd_help+class_help+
-            '<p class="help">全頭のSABCDは総合評価です。プラス・注意材料は馬別詳細で確認できます。</p>'
+            '<p class="help">初期表示は馬番順・SABCD非表示です。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
