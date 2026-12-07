@@ -74,8 +74,9 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
             from .dashboard_history_batch import render_batch
             event = render_batch(st, event, prepare_history_view)
         changed = _render_event(event, render_mobile_result)
+        practice_rerun = st.session_state.pop("practice_rerun", False)
         if action == "保存した予想を開く" and (event is not original_event or changed):
-            if _queue_updated_resume(st.session_state.dashboard_event_snapshot):
+            if _queue_updated_resume(st.session_state.dashboard_event_snapshot) or practice_rerun:
                 st.rerun()
 
 
@@ -309,14 +310,54 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     result = restore_prediction_result(selected)
     # Frozen after-race evidence is strictly separate from prediction_result.
     from .race_result_review import KEY as postrace_key, validate as validate_postrace
+    from .prediction_practice import KEY as practice_key, confirm, attach, attach_review
+    saved_mode = st.session_state.get("dashboard_action") == "保存した予想を開く"
+    practice = saved_mode and st.checkbox(
+        "予想検証モード（最大5頭・結果は確定後）", key="dashboard_practice_mode")
+    record = selected.get(practice_key)
+    prior_result_known = False
+    practice_changed = False
     saved_review = selected.get(postrace_key)
-    if saved_review is not None:
+    if practice:
+        st.caption("過去レースの仮想検証です。発走後に取得した情報や記憶の影響は除外できないため、事前予想とは区別します。")
+        if not record:
+            prior_result_known = st.checkbox(
+                "このレースの結果を既に知っている", key="practice_known_"+race_id)
+            prior_result_known = prior_result_known or bool(st.session_state.get("practice_exposed_"+race_id))
+            if prior_result_known:
+                st.caption("結果既知として記録します。結果を知らずに選んだ集計とは分けられます。")
+        else:
+            st.success("予想確定済み：" + ("見送り" if record.get("skipped") else "・".join(record.get("horses", []))+"番"))
+        result._prediction_practice_context = {"record": record}
+    if saved_review is not None and (not practice or record):
         try:
             result._postrace_review = validate_postrace(selected, saved_review)
+            if not practice:
+                st.session_state["practice_exposed_"+race_id] = True
         except (ValueError, TypeError, KeyError) as exc:
             st.warning("保存済みの結果照合データが不正です。予想はそのまま閲覧できます: " + str(exc))
-    if st.session_state.get("dashboard_action") == "保存した予想を開く":
-        _render_postrace_import(event, selected, result)
+    if saved_mode and (not practice or record):
+        if practice and not record.get("skipped") and st.button(
+                "確定着順・払戻を取得", key="practice_result_"+race_id, use_container_width=True):
+            from .practice_result_fetch import fetch_review
+            try:
+                with st.spinner("確定結果と払戻を照合中…"):
+                    overlay = fetch_review(selected)
+                event = attach_review(event, race_id, overlay)
+                selected = next(r for r in event["races"] if str(r["race_id"]) == race_id)
+                result._postrace_review = overlay
+                practice_changed = True
+                st.success(f"照合済み：着順 {len(overlay['runners'])}頭・払戻 {len(overlay['payouts'])}件")
+            except (ValueError, TypeError, KeyError, OSError) as exc:
+                st.warning("確定結果を取得できませんでした。既存のCSV取込も利用できます："+str(exc)[:200])
+        imported = _render_postrace_import(event, selected, result)
+        if imported:
+            if practice and imported != selected.get(postrace_key):
+                event = attach_review(event, race_id, imported)
+                selected = next(r for r in event["races"] if str(r["race_id"]) == race_id)
+                practice_changed = True
+            elif not practice:
+                st.session_state["practice_exposed_"+race_id] = True
     st.session_state.prediction_result = result
     save_area = st.container()
     st.markdown(
@@ -340,6 +381,16 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         if dict(after_selection) != dict(before_selection)
         else dict(event)
     )
+    if practice and not record:
+        message = getattr(result, "_practice_submission", None)
+        if isinstance(message, dict) and message.get("practice") is not None:
+            try:
+                frozen = confirm(selected, message["practice"], prior_result_known=prior_result_known)
+                updated = attach(updated, race_id, frozen)
+                practice_changed = True
+                st.session_state["practice_rerun"] = True
+            except (ValueError, TypeError, KeyError) as exc:
+                st.error("予想確定できません："+str(exc))
     from .prediction_snapshot import update_material_reference
     updated = update_material_reference(updated, race_id, result)
     selected = next((r for r in updated.get("races", []) if str(r.get("race_id")) == race_id), selected)
@@ -347,7 +398,9 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     with save_area:
         with st.expander("予想データ保存", expanded=False):
             _render_save_buttons(updated, selected)
-    return bool(getattr(result, "_display_evidence_observations", None) or getattr(result, "_reference_archive_changed", False))
+    if practice:
+        st.caption("全レースの予想が終わったら「予想データ保存」→「全会場まとめて保存」で.keibaを出力し、ChatGPTに添付してください。")
+    return bool(practice_changed or getattr(result, "_display_evidence_observations", None) or getattr(result, "_reference_archive_changed", False))
 
 
 def _render_postrace_import(event, selected, result) -> None:
@@ -415,6 +468,7 @@ def _render_postrace_import(event, selected, result) -> None:
             key="postrace_export_"+rid,
             use_container_width=True,
         )
+        return overlay
 
 
 def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | None:
