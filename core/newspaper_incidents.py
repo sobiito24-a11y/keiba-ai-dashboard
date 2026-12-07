@@ -130,3 +130,52 @@ def fetch_official_jra_blinkers(identity, info, *, get, headers=None, timeout=5)
         except Exception:
             continue
     return {}
+
+
+def yuma_blinkers(html, url, identity, info):
+    """Read the explicitly labelled B/初B beside the name in a public racecard."""
+    from .jra_body_weight import race_facts, _norm
+    rid, _, day, _, _, race_no = race_facts(identity, info)
+    u=urlparse(url)
+    key=day+rid[4:6]+f"{race_no:02d}"
+    if u.scheme!="https" or u.hostname not in ("www.keiba.jp","keiba.jp") or u.path not in (f"/db/race/{key}/",f"/db/race/{key}/index.html"):
+        return {}
+    soup=BeautifulSoup(html,"html.parser")
+    table=soup.select_one("table.racecard-table_top")
+    if not table or (table.get("data-opdt"),table.get("data-rcoursecd"),table.get("data-rno"))!=(day,rid[4:6],f"{race_no:02d}"):
+        return {}
+    names={str(int(h["horse_no"])):_norm(h["name"]) for h in identity["horses"]}
+    out={}
+    for tr in table.select("tr"):
+        number=tr.select_one("td.horse-number")
+        header=tr.select_one("td.horse-detail .line_1st")
+        name=header.select_one("h3.name") if header else None
+        if not number or not name:
+            continue
+        no=_norm(number.get_text(" ",strip=True))
+        if no not in names or _norm(name.get_text(" ",strip=True))!=names[no] or no in out:
+            return {}
+        markers={_norm(x.get_text(" ",strip=True)) for x in header.select("span.bold")}
+        if "初B" in markers:
+            out[no]="初B"
+        elif "B" in markers:
+            out[no]="B"
+        else:
+            out[no]="なし"
+    return out if set(out)==set(names) else {no:v for no,v in out.items() if v!="なし"}
+
+
+def fetch_yuma_blinkers(identity, info, *, get, headers=None, timeout=5):
+    from .jra_body_weight import race_facts
+    try:
+        rid,_,day,_,_,race_no=race_facts(identity,info)
+        url=f"https://www.keiba.jp/db/race/{day}{rid[4:6]}{race_no:02d}/"
+        h=dict(headers or {})
+        h["User-Agent"]="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
+        response=get(url,headers=h,timeout=timeout)
+        response.raise_for_status()
+        if response.apparent_encoding:
+            response.encoding=response.apparent_encoding
+        return yuma_blinkers(response.text,response.url,identity,info)
+    except Exception:
+        return {}
