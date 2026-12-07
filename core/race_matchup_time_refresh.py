@@ -143,6 +143,12 @@ def result_times(html, race_id):
     return {n:(r["finish"],r["finish_time"]) for n,r in result_clock_facts(html,race_id).items()}
 
 
+def complete_running_observation(row, known=()):
+    # Do not end fallback lookup after ranking alone.
+    available=set(known) | {k for k,v in row.items() if v is not None}
+    return {"past_late3f_rank","past_initial_position","past_last_position"}.issubset(available)
+
+
 def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12, audit=None):
     """One public result lookup per shared past race with a missing time."""
     cutoff = _day(target_date)
@@ -201,7 +207,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         urls=((alt,)+primary if sports else primary+((alt,) if alt else ()))
         for url in urls:
             provider=urlparse(url).hostname
-            status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0)
+            status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0,matched_rank=0,matched_positions=0)
             diagnostics.append(status)
             try:
                 request_headers=headers
@@ -229,6 +235,8 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 if not published or published["finish"]!=run["finish"]:continue
                 status["matched"]+=1
                 status["matched_sectional"]+=published.get("past_late3f_seconds") is not None
+                status["matched_rank"]+=published.get("past_late3f_rank") is not None
+                status["matched_positions"]+=all(published.get(k) is not None for k in ("past_initial_position","past_last_position"))
                 previous=out.get(no)
                 if previous and any(previous.get(k) is not None and published.get(k) is not None and previous[k]!=published[k]
                                     for k in ("finish_time","past_late3f_seconds","past_late3f_rank")):
@@ -238,7 +246,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 row.update({k:v for k,v in published.items() if k!="finish" and v is not None})
                 if previous:row={**row,**previous,**{k:v for k,v in row.items() if previous.get(k) is None}}
                 out[no]=row
-            if all(no in out and out[no].get("past_late3f_rank") is not None and (not sports or out[no].get("past_initial_position") is not None) for no in missing):break
+            if all(no in out and complete_running_observation(out[no],known_fields.get((str(no),rid),set())) for no in missing):break
         return list(out.items()),diagnostics
     histories = {}
     # Bound the number of concurrent public requests; no background worker.

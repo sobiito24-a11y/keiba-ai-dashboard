@@ -134,8 +134,8 @@ def summarize(h):
                 front_labels.append(f"{run['label']} {a}→{b}→{finish}着")
     count = sum(r<=3 for r in ranks)
     late = f"上がり3位内 {count}/{len(ranks)}走確認" if ranks else "上がり順位未取得"
-    front = f"先行持続 {front3}/{pos_known}走確認" if pos_known else "先行持続未確認"
-    lead = f"先頭持続 {front1}/{pos_known}走確認（先行持続の内数）" if pos_known else "先頭持続未確認"
+    front = f"先行粘り {front3}/{pos_known}走確認" if pos_known else "先行粘り未確認"
+    lead = f"先頭粘り {front1}/{pos_known}走確認（先行粘りの内数）" if pos_known else "先頭粘り未確認"
     delta, upgrade = _number(p.get("weight_delta")), _upgrade(h)
     notes = []
     if delta is not None and delta != 0:
@@ -163,6 +163,5 @@ def name_lines(h):
     if r["late_n"]:
         lines.append(f"末脚 {r['late_count']}/{r['late_n']}")
     if r["pos_n"]:
-        lines.append(f"先行 {r['front3']}/{r['pos_n']}")
-        lines.append(f"先頭 {r['front1']}/{r['pos_n']}")
-    return "・".join(lines), "／".join([r["late_text"],r["front_text"],r["lead_text"],*r["condition_labels"],*r["front_labels"],*r["notes"]])
+        lines.append(f"先行粘り {r['front3']}/{r['pos_n']}")
+    return "・".join(lines), "／".join(["分母は確認できた走数。未確認は凡走扱いしない",r["late_text"],r["front_text"],*r["condition_labels"],*r["front_labels"],*r["notes"]])
