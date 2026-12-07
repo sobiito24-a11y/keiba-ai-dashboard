@@ -198,7 +198,14 @@ def restore_observations(view, archive, race_id, target_date):
                 history.append(dict(date=d.isoformat(),race_id=raw.get("race_id"),
                     venue=raw.get("venue"),surface=raw.get("surface"),distance=raw.get("distance"),
                     finish=raw.get("finish"),past_head_count=raw.get("past_head_count"),
-                    past_turn=raw.get("past_turn"),past_short_note=raw.get("past_short_note"),**facts(raw)))
+                    past_turn=raw.get("past_turn"),past_short_note=raw.get("past_short_note"),
+                    finish_margin=raw.get("finish_margin"),
+                    race_name=raw.get("race_name"),class_raw=raw.get("class_raw"),
+                    class_grade_raw=raw.get("class_grade_raw"),
+                    display_class_label=raw.get("display_class_label"),display_class_source=raw.get("display_class_source"),
+                    official_class_label=raw.get("official_class_label"),official_class_source=raw.get("official_class_source"),
+                    source=raw.get("source"),source_url=raw.get("source_url"),
+                    finish_time_source_url=raw.get("finish_time_source_url"),**facts(raw)))
         if history and isinstance(h.get("explorer_facts"),dict):
             supplement_class_facts(h["explorer_facts"],history,target_date)
     return result
