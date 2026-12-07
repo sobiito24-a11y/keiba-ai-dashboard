@@ -8,6 +8,10 @@ import json
 from . import race_odds as odds
 
 
+class _FinalPageComplete(Exception):
+    pass
+
+
 def render(result, view, *, compact=False, live_requested=None):
     import streamlit as st
     def caption(value):
@@ -302,7 +306,22 @@ def render(result, view, *, compact=False, live_requested=None):
         nar_is_today = nar_date_valid and saved_day == now_nar.date()
         if past_col.button('過去オッズ取得',
                      key=key+'_nar_historical_fetch', disabled=not nar_is_past) or (bool(live_requested) and nar_is_past):
+            public_quote = None
             try:
+                from .nar_past_reference import fetch_once as fetch_final_page
+                with st.spinner('地方公式の最終単複オッズ・馬体重を照合中…'):
+                    public_quote, final_weights = fetch_final_page(identity, result.race_info or {}, now=now_nar)
+                result._nar_final_weight_rows = final_weights
+                result._nar_final_weight_url = public_quote['source_url']
+                state['history'] = odds.merge(state['history'], [public_quote], identity)
+                activate_observation(public_quote)
+                st.session_state[key+'_status'] = '地方公式の最終単複オッズを反映。'
+            except Exception:
+                public_quote = None
+            try:
+                if public_quote is not None:
+                    # Do not download a monthly archive when the dated final table was found.
+                    raise _FinalPageComplete()
                 month_key = nar_day[:6]
                 cache = st.session_state.get('_nar_monthly_odds_one_month')
                 if cache and cache['month'] == month_key:
@@ -323,6 +342,8 @@ def render(result, view, *, compact=False, live_requested=None):
                     f"取得：NAR公式の確定単勝{quote['coverage']['win']['count']}頭・"
                     f"複勝{quote['coverage']['place']['count']}頭を反映。"
                     "発走直前のオッズではなく確定値です。")
+            except _FinalPageComplete:
+                pass
             except ValueError as exc:
                 st.session_state[key+'_status'] = 'NAR公式過去オッズ未取得：' + str(exc)
             except Exception as exc:

@@ -35,3 +35,24 @@ def test_restore_career_counts_with_matching_cutoff():
         career={"scope":"中央通算","counts":{"record_venue_distance":[1,0,1,2]}})
     assert restore_record(h,ob)["counts"]["record_venue_distance"]==[1,0,1,2]
     assert restore_record(h,dict(ob,race_date="2026-12-07")) is None
+
+
+def test_nar_final_page_matches_date_and_names():
+    from core.nar_past_reference import parse
+    from datetime import datetime
+    ident={"mode":"nar","race_id":"202644120601","horses":[{"horse_no":1,"name":"馬A"},{"horse_no":2,"name":"馬B"}]}
+    info={"venue":"大井","race_date":"2026-12-06"}
+    html="""<h4>2026年12月6日（日） 大 井 第1競走 10:00発走</h4>
+    <h4>単勝・複勝 オッズ （最終）</h4><table>
+    <tr><th>枠</th><th>馬番</th><th>馬名</th><th>単勝オッズ</th><th colspan="2">複勝オッズ</th><th>性齢</th><th>馬体重(増減)</th></tr>
+    <tr><td rowspan="2">1</td><td>1</td><td>馬A</td><td>2.5</td><td>1.2-</td><td>1.7</td><td>牡3</td><td>480 (+2)</td></tr>
+    <tr><td>2</td><td>馬B</td><td>6.5</td><td>1.8-</td><td>2.7</td><td>牡3</td><td>462 (-1)</td></tr></table>"""
+    now=datetime.fromisoformat("2026-12-07T10:00:00+09:00")
+    q,weights=parse(html,ident,info,now=now)
+    assert q["coverage"]["place"]["count"]==2
+    assert weights=={"1":(480,2),"2":(462,-1)}
+    import pytest
+    with pytest.raises(ValueError):
+        parse(html.replace("馬A","別馬"),ident,info,now=now)
+    with pytest.raises(ValueError):
+        parse(html.replace("（最終）","（中間）"),ident,info,now=now)
