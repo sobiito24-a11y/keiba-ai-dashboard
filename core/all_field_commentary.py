@@ -9,7 +9,7 @@ from math import isfinite, ceil
 from collections.abc import Mapping
 import re
 
-VERSION = "all-field-commentary-v2"
+VERSION = "all-field-commentary-v3"
 MAX_DISPLAY = 5
 
 
@@ -74,7 +74,7 @@ def classify(h):
         return "▲", "近走内容の裏付け"
     if fit and form and (position or state) and not severe and h.get("ability_mid"):
         return "▲", "適性と近走内容"
-    if specific or (fit and (form or position or h.get("running_support"))) or (form and position and state):
+    if h.get("verified_running") or specific or (fit and (form or position or h.get("running_support"))) or (form and position and state):
         return "✔︎", "今回条件による再確認"
     return None, None
 
@@ -98,6 +98,7 @@ def collect(view, pace):
     from .candidate_profile import day
     from .sabcd_fixed_candidate import display_grade
     from .race_condition_index_display import display_facts
+    from .running_evidence import summarize
     facts = []
     size = len(view)
     escapes = sum(str(h.get("style")) in ("逃","逃げ") for h in view)
@@ -155,22 +156,19 @@ def collect(view, pace):
             form_notes.append("前走"+match[1]+"着")
         if rising:
             form_notes.append("同条件の近3走指数 "+"→".join(f"{v:g}" for v in reversed(indices)))
-        running = False
-        # Actual late rank must exist; missing never becomes a good finish.
-        from .past_clock_evidence import facts as observed_clock
-        for _,run in runs[:2]:
-            observed = observed_clock(run)
-            r = observed.get("past_late3f_rank")
-            if r is not None and 1 <= r <= 3:
-                form_notes.append(f"{run.get('label','過去走')}の上がり{r}位")
-                running = True
-                break
-        if latest:
-            observed = observed_clock(latest)
-            first, last = observed.get("past_initial_position"), observed.get("past_corner4")
-            if first is not None and last is not None:
-                form_notes.append(f"前走は序盤{first}番手→4角{last}番手")
+        observed = summarize(h)
+        running = observed["strong_running"]
+        if observed["late_n"]:
+            form_notes.append(observed["late_text"] + ("（" + "・".join(observed["late_labels"]) + "）" if observed["late_labels"] else ""))
+        if observed["pos_n"]:
+            form_notes.append(observed["front_text"] + ("（" + "・".join(observed["front_labels"]) + "）" if observed["front_labels"] else ""))
+        condition_notes.extend(observed["condition_labels"])
         form = recent_top3 or rising or running
+        # JRA: predicted position remains context, not a standalone route.
+        # NAR: retain the old scenario logic, separate from observed strength.
+        if h.get("mode") == "jra":
+            position = position and (running or recent_top3 or rising)
+        state_notes.extend(observed["notes"])
         if pos_risk:
             caution.append(pos_risk)
         j = mapping(mapping(mapping(h.get("candidate_evidence")).get("audit")).get("jockey"))
@@ -190,13 +188,14 @@ def collect(view, pace):
             caution.append("調教"+training+("・"+str(int(rest))+"日ぶり" if rest is not None and rest>=70 else ""))
         if rest is not None and rest>=90 and not severe:
             caution.append(f"{int(rest)}日ぶり")
-        if load is not None and load>=2:
-            caution.append(f"斤量前走比+{load:g}kg")
+        if load is not None and abs(load)>=2:
+            caution.append(f"斤量前走比{load:+g}kg（単独加減点なし）")
         if rank is not None and not mid:
             caution.append("純能力は下位で能力差が残る")
         facts.append(dict(no=str(h.get("no") or ""),name=h.get("name"),grade=display_grade(h),
                           pure_rank=rank, ability_strong=strong,ability_mid=mid, exact=bool(label),level=bool(level),
                           index_fit=bool(indexes),position_fit=position,form=form,running_support=running,
+                          verified_running=running, running_evidence=observed,
                           state_support=jockey or train_good,severe=severe,reasons=reasons,caution=caution,
                           condition_notes=condition_notes,form_notes=form_notes,state_notes=state_notes,
                           position_text=pos_text,corner=corner,style=h.get("style")))
@@ -272,5 +271,13 @@ def render(view, pace):
         lines.extend(_horse(h) for h in first)
         if rest:
             lines.append('<details><summary>ほかの該当馬 '+str(len(rest))+'頭（同じ判定条件）</summary>'+''.join(_horse(h) for h in rest)+'</details>')
+    measured=[h for h in facts if h.get("running_evidence")]
+    if measured:
+        lines.append('<details><summary>全頭の走行実績（馬番順・参考）</summary>')
+        for h in sorted(measured,key=lambda h:int(h["no"]) if str(h.get("no")).isdigit() else 999):
+            r=h["running_evidence"]
+            desc="／".join([r["late_text"],r["front_text"],*r["condition_labels"],*r["notes"]])
+            lines.append('<div style="padding:6px 0;border-top:1px solid #9ca3af66"><b>'+escape(str(h["no"])+"番 "+str(h["name"]))+'</b><br>'+escape(desc)+'</div>')
+        lines.append('</details>')
     lines.append("</section>")
     return "".join(lines)
