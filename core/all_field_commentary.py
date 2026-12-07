@@ -113,14 +113,14 @@ def collect(view, pace):
         mid = rank is not None and rank <= ceil(size/2)
         corner = valid_rank(h.get("corner"),size)
         position, pos_text, pos_risk = position_context(h.get("mode"),pace,corner,h.get("style"),size,escapes)
-        reasons, caution = [], []
+        reasons, caution, condition_notes, form_notes, state_notes = [], [], [], [], []
         if rank is not None:
             reasons.append(f"純能力{rank}位")
         if label:
-            reasons.append(label + "（" + str(note or "確認済み") + "）")
+            condition_notes.append(label + "（" + str(note or "確認済み") + "）")
         if level:
             ex = level.get("example") or {}
-            reasons.append(level["label"] + "（" + str(ex.get("class_label") or "クラス確認済み") + "・" + str(ex.get("finish")) + "着）")
+            condition_notes.append(level["label"] + "（" + str(ex.get("class_label") or "クラス確認済み") + "・" + str(ex.get("finish")) + "着）")
         # Same condition metrics belong to one domain, not four separate votes.
         metrics = mapping(display_facts(h).get("metrics"))
         indexes = []
@@ -129,7 +129,7 @@ def collect(view, pace):
             r, v = valid_rank(cell.get("rank"),size), num(cell.get("value"))
             if r is not None and v is not None and r <= min(3, size):
                 indexes.append(f"{title}{v:g}（{r}位）")
-        reasons.extend(indexes[:2])
+        condition_notes.extend(indexes[:2])
         runs = []
         for run in p.get("runs", []) or []:
             if not isinstance(run,Mapping):
@@ -152,36 +152,40 @@ def collect(view, pace):
         comparable = len(keys)==3 and all(keys[0]) and all(k==keys[0] for k in keys)
         rising = comparable and all(v is not None for v in indices) and indices[0]>indices[1]>=indices[2]
         if recent_top3:
-            reasons.append("前走"+match[1]+"着")
+            form_notes.append("前走"+match[1]+"着")
         if rising:
-            reasons.append("同条件の近3走指数 "+"→".join(f"{v:g}" for v in reversed(indices)))
+            form_notes.append("同条件の近3走指数 "+"→".join(f"{v:g}" for v in reversed(indices)))
         running = False
         # Actual late rank must exist; missing never becomes a good finish.
+        from .past_clock_evidence import facts as observed_clock
         for _,run in runs[:2]:
-            r = num(run.get("past_late3f_rank"))
-            if r is not None and r.is_integer() and 1 <= r <= 3:
-                reasons.append(f"{run.get('label','過去走')}の上がり{int(r)}位")
+            observed = observed_clock(run)
+            r = observed.get("past_late3f_rank")
+            if r is not None and 1 <= r <= 3:
+                form_notes.append(f"{run.get('label','過去走')}の上がり{r}位")
                 running = True
                 break
+        if latest:
+            observed = observed_clock(latest)
+            first, last = observed.get("past_initial_position"), observed.get("past_corner4")
+            if first is not None and last is not None:
+                form_notes.append(f"前走は序盤{first}番手→4角{last}番手")
         form = recent_top3 or rising or running
-        if pos_text:
-            reasons.append(pos_text)
         if pos_risk:
             caution.append(pos_risk)
-        j = mapping(h.get("research_inputs"))
-        rate, n = num(j.get("jockey_rate")), num(j.get("jockey_n"))
-        # Source rates may be fractions or percentages; reject invalid ranges.
-        if rate is not None and 0 <= rate <= 1:
-            rate *= 100
-        jockey = n is not None and n >= 20 and rate is not None and (30 if h.get("mode")=="jra" else 35)<=rate<=100
+        j = mapping(mapping(mapping(h.get("candidate_evidence")).get("audit")).get("jockey"))
+        from .jockey_positive import identity
+        matched = bool(identity(p.get("current_jockey"))) and identity(p.get("current_jockey")) == identity(j.get("current_jockey_name"))
+        rate, n = num(j.get("current_jockey_place_rate")), num(j.get("current_jockey_sample_size"))
+        jockey = matched and n is not None and n.is_integer() and n >= 20 and rate is not None and (30 if h.get("mode")=="jra" else 35)<=rate<=100
         if jockey:
-            reasons.append(f"騎手複勝率{rate:g}%（{n:g}走）")
+            state_notes.append(f"騎手複勝率{rate:g}%（{n:g}走）")
         training = p.get("training") or h.get("training")
         rest, load = num(p.get("rest_days")), num(p.get("weight_delta"))
         train_good = h.get("mode")=="jra" and training in ("A","B")
         severe = h.get("mode")=="jra" and rest is not None and rest>=70 and training in ("C","D")
         if train_good:
-            reasons.append("調教"+training)
+            state_notes.append("調教"+training)
         if h.get("mode")=="jra" and training in ("C","D"):
             caution.append("調教"+training+("・"+str(int(rest))+"日ぶり" if rest is not None and rest>=70 else ""))
         if rest is not None and rest>=90 and not severe:
@@ -194,7 +198,8 @@ def collect(view, pace):
                           pure_rank=rank, ability_strong=strong,ability_mid=mid, exact=bool(label),level=bool(level),
                           index_fit=bool(indexes),position_fit=position,form=form,running_support=running,
                           state_support=jockey or train_good,severe=severe,reasons=reasons,caution=caution,
-                          corner=corner,style=h.get("style")))
+                          condition_notes=condition_notes,form_notes=form_notes,state_notes=state_notes,
+                          position_text=pos_text,corner=corner,style=h.get("style")))
     return facts
 
 
@@ -203,11 +208,29 @@ def _horse(h):
     # Explicit inherited text color, not the legacy pale blue h5.
     title = '<b style="color:inherit;font-size:16px">'+escape(identity)+'</b>'
     grade = "SABCD "+str(h.get("grade") or "未確認")
-    body = "、".join(h.get("reasons", []))
-    if body:
-        body += "。"
+    parts = []
+    ability = "純能力"+str(h["pure_rank"])+"位" if h.get("pure_rank") is not None else ""
+    conditions = "、".join(h.get("condition_notes", []))
+    form = "、".join(h.get("form_notes", []))
+    state = "、".join(h.get("state_notes", []))
+    pos = h.get("position_text")
+    if ability and conditions:
+        parts.append(ability + ("ながら、" if not h.get("ability_mid") else "で、") + conditions + "が確認できる。")
+    elif ability:
+        parts.append(ability+"。")
+    elif conditions:
+        parts.append(conditions+"が確認できる。")
+    if form:
+        parts.append("近走では"+form+"。")
+    if pos:
+        parts.append("今回は"+pos+"で、"+("脚質との整合も確認できる。" if h.get("position_fit") else "位置取りと展開の推移を確認したい。"))
+    if state:
+        parts.append(state+"も比較材料。")
+    if not parts and h.get("reasons"):
+        parts.append("、".join(h["reasons"])+"。")
     if h.get("caution"):
-        body += "注意："+ "、".join(h["caution"])+"。"
+        parts.append("一方、"+"、".join(h["caution"])+"。")
+    body = "".join(parts)
     return ('<div style="border-top:1px solid #9ca3af66;padding:9px 0">'
             +title+' <small style="color:inherit">'+escape(grade+"｜"+h["role"])+'</small>'
             +'<p style="margin:4px 0;line-height:1.55;color:inherit">'+escape(body)+'</p></div>')

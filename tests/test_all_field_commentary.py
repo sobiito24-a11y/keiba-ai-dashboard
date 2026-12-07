@@ -49,3 +49,22 @@ def test_new_commentary_is_before_lineup_and_legacy_is_separate():
     outer=inspect.getsource(app.render_colab_style_result)
     assert "従来の展開・レース考察" in outer
     assert "render_game_commentary(result)" in outer
+
+def test_collect_real_projection_shape_without_condition_history(monkeypatch):
+    from core import all_field_commentary as mod
+    from core import condition_evidence, class_index_context
+    monkeypatch.setattr(condition_evidence,"exact_condition_positive",lambda h:(None,None))
+    monkeypatch.setattr(class_index_context,"class_display_evidence",lambda h:{"signals":[]})
+    view=[]
+    for i in range(1,9):
+        view.append(dict(no=str(i),name="馬"+str(i),mode="jra",ability_rank=i,
+                         corner=i,style="先" if i<4 else "差",
+                         distance={"rank":1,"value":80} if i==1 else {},
+                         race_context={"race_date":"2026-12-06"},
+                         explorer_facts={"runs":[],"training":"未取得"}))
+    got=mod.collect(view,"M")
+    assert len(got)==8
+    assert got[0]["index_fit"] and got[0]["position_fit"]
+    assert not got[0]["exact"] and not got[0]["form"]
+    assert mod.select(got)[0]["no"]=="1"
+    assert "純能力1位" in mod.render(view,"M")
