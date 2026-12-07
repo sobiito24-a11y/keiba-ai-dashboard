@@ -371,48 +371,12 @@ def race_header(result, view=None):
         p={text(pick(h,'netkeiba_pace','_netkeiba_pace','provider_pace_market')) for h in rows}
         p.discard('')
         if len(p)==1 and next(iter(p)) in ('H','M','S'):values[-1]=('ペース',next(iter(p)))
-    # The assessment is based only on the complete display projection; a
-    # missing view never produces a confident label.
-    from .race_tendency import as_html
-    assessment = as_html(view) if view is not None else ''
-    # Read-only historic graded winner odds: race title and conditions must
-    # match. Strictly earlier calendar years; never rewrites pre-race scores.
-    grade_note = ''
-    if result.race_mode == 'jra':
-        from .jra_graded_tendency_ui import render as render_graded_history
-        grade_note = render_graded_history(
-            name, mode='jra',
-            race_date=pick(info,'race_date','date','開催日'),
-            venue=pick(info,'racecourse','venue','競馬場'),
-            distance=pick(info,'distance_label','distance','距離'),
-            surface=pick(info,'surface','芝ダート'),
-            going=pick(info,'going','馬場状態'))
-    # Race-day V3: a read-only class-aware agreement/miss lens. Do not use
-    # postrace reconstructed Model B or silently change official A/marks.
-    today_check = ''
-    if result.race_mode == 'jra' and view is not None:
-        report = None
-        try:
-            from .model_b import resolve as resolve_model_b
-            report = resolve_model_b(result)
-        except (AttributeError, ValueError, KeyError, TypeError, OSError):
-            report = None  # Do not break ordinary JRA predictions if B fails.
-        from .jra_race_day_check import annotate as annotate_today, render as render_today
-        annotate_today(view, report, info)
-        today_check = render_today(view)
-    from .jra_rank_second_look import render as render_jra_second_look
-    rank_check = render_jra_second_look(view) if result.race_mode == 'jra' else ''
-    nar_check = ''
-    if result.race_mode == 'nar' and view is not None:
-        from .nar_race_day_check import annotate as annotate_nar_day, render as render_nar_day
-        annotate_nar_day(view, info)
-        nar_check = render_nar_day(view)
     if view:
         from .class_index_context import display_current_class
         labels={p["raw"] if p else None for h in view for p in (display_current_class(h),)}
         label=next(iter(labels)) if len(labels)==1 else None
         values.append(("今回クラス",label or "未確認"))
-    return '<section class="game-race-header"><span class="game-eyebrow">KEIBA AI / RACE BRIEFING</span><h2>'+escape(name)+'</h2>'+assessment+grade_note+today_check+rank_check+nar_check+'<div class="game-race-meta">'+''.join('<span><small>'+escape(k)+'</small> '+escape(text(v) or '—')+'</span>' for k,v in values)+'</div></section>'
+    return '<section class="game-race-header"><span class="game-eyebrow">KEIBA AI / RACE BRIEFING</span><h2>'+escape(name)+'</h2>' + '<div class="game-race-meta">'+''.join('<span><small>'+escape(k)+'</small> '+escape(text(v) or '—')+'</span>' for k,v in values)+'</div></section>'
 
 
 def recovery_rows(view):

@@ -75,10 +75,10 @@ def test_header_shows_single_label_under_name_and_marks_retrospective():
     title = page.select_one(".game-race-header h2")
     tag = page.select_one(".game-race-tendency")
     assert title.text == "アルゼンチン共和国杯"
-    assert tag is not None and tag.select_one("strong").text == "混戦傾向"
-    assert "後日算出" in tag.text
+    assert tag is None
+    assert "後日算出" not in page.get_text()
     assert page.select_one(".game-race-meta") is not None
-    assert page.select_one("h2").find_next_sibling()["class"] == ["game-race-tendency"]
+    assert page.select_one("h2").find_next_sibling()["class"] == ["game-race-meta"]
     assert BeautifulSoup(race_header(result), "html.parser").select_one(".game-race-tendency") is None
 
 

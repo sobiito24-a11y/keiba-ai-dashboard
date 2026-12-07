@@ -49,12 +49,12 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     assert visible == [
         "user", "frame", "no", "name", "odds",
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
-        "research_sabcd", "ability", "condition_attention", "record_venue_distance", "class_attention", "jockey", "style",
+        "research_sabcd", "ability", "record_venue_distance", "jockey", "style",
         *(['training'] if mode == 'jra' else []),
         "distance", "course", "record_venue", "record_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",
         "rest_days", "weight", "weight_delta",
-        "ai_memo", "independent_ai_points", "unified_trial_points",
+        "ai_memo", "independent_ai_points", "unified_trial_points", "condition_attention", "class_attention",
     ]
     if mode == "nar":
         assert "nar_hybrid_score" in keys and "nar_hybrid_rank" in keys
@@ -239,7 +239,7 @@ def test_research_composite_columns_are_hidden_not_deleted(mode, hidden):
     visible=[item["key"] for item in specs if not item.get("table_hidden")]
     assert hidden not in visible
     assert "class_attention" in visible
-    assert visible[-3:] == ["ai_memo", "independent_ai_points", "unified_trial_points"]
+    assert visible[-5:] == ["ai_memo", "independent_ai_points", "unified_trial_points", "condition_attention", "class_attention"]
     assert "ability" in visible
     assert visible.index("research_sabcd") + 1 == visible.index("ability")
     if mode=="nar":

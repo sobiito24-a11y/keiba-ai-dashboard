@@ -124,10 +124,11 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     assert "from core import jra_body_weight_ui as body_weight_ui_module" in app
     assert "from core import nar_body_weight_ui as body_weight_ui_module" in app
     assert "view = importlib.reload(body_weight_ui_module).render(result, view, compact=True, update_requested=update_all)" in app
-    assert "history_requested = update_all or history_only" in app
+    assert "history_requested = update_all" in app
     assert "timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested" in app
-    assert "過去走（末脚・先行粘り）を更新" in app
-    assert "このレースのオッズ・馬体重・過去走を更新" in app
+    assert 'st.button("過去走（末脚・先行粘り）を更新"' not in app
+    assert 'st.button("適性実績（通算）だけ取得・再確認"' not in app
+    assert "レース情報を一括更新（オッズ・馬体重・過去走・適性実績）" in app
     odds_ui=(Path(__file__).resolve().parents[1]/"core/race_odds_ui.py").read_text(encoding="utf-8")
     assert "build_observation(typed, identity" in odds_ui
     assert "外部サイト" in odds_ui

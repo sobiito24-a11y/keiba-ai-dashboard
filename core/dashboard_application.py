@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.07-184"
+RESUME_RELEASE = "2026.12.07-185"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -42,7 +42,7 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
     _init_state()
     st.title("Keiba AI Dashboard")
     st.caption("画面更新版 "+RESUME_RELEASE+" ｜ 端末復元対応")
-    st.caption("AIレース考察 v4：末脚・先行粘りを中央地方別に参考判定します。")
+    st.caption("レース情報の一括更新と全頭比較。")
     st.markdown(
         '<div class="ka-dashboard-intro">Mobileと同じ予想を全レース一括作成し、開催単位で保存・復元します。</div>',
         unsafe_allow_html=True,
