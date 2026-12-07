@@ -127,7 +127,11 @@ def render(result, view, *, compact=False, update_requested=None):
     rid = identity["race_id"]
     key = "nar_body_weight_book_v1"
     book = st.session_state.setdefault(key, bw.empty_book())
-    latest = bw.latest_observation(book, rid)
+    saved = getattr(result, "_reference_weight", None)
+    latest = bw.latest_observation(book, rid) or saved
+    count = lambda q: sum(r.get("current_kg") is not None for r in (q or {}).get("rows", []))
+    if count(saved)>count(latest):
+        latest=saved
     now = datetime.now(race_odds.JST)
     day = rid[:4] + rid[6:10]
     is_today = now.strftime("%Y%m%d") == day
@@ -138,8 +142,9 @@ def render(result, view, *, compact=False, update_requested=None):
         st.caption(f"[楽天競馬・対象出走表]({url}) ｜ {day}｜取得時刻はアプリ受信時刻（JST）。"
                    " 発走前と確認できない観測は研究用集計から除外します。")
 
-    if (st.button("当日馬体重を更新", key=rid+"_weight_fetch", disabled=not is_today)
-        if update_requested is None else bool(update_requested) and is_today):
+    available_day = day <= now.strftime("%Y%m%d")
+    if (st.button("当日馬体重を更新", key=rid+"_weight_fetch", disabled=not available_day)
+        if update_requested is None else bool(update_requested) and available_day):
         last = st.session_state.get("_nar_weight_last_global")
         previous = st.session_state.get(rid+"_weight_last")
         if last and (now-last).total_seconds() < 30:
@@ -155,7 +160,9 @@ def render(result, view, *, compact=False, update_requested=None):
                     quote = bw.make_observation(result, view, url, html, now=now)
                     book = bw.add_observation(book, quote)
                     st.session_state[key] = book
-                    latest = bw.latest_observation(book, rid)
+                    fresh = bw.latest_observation(book, rid)
+                    if count(fresh) >= count(latest):
+                        latest = fresh
                 coverage = sum(h["current_kg"] is not None for h in quote["rows"])
                 st.session_state[notice_key] = (
                     "success", f"馬体重を{coverage}/{len(quote['rows'])}頭確認。"
@@ -175,6 +182,9 @@ def render(result, view, *, compact=False, update_requested=None):
         if feedback:
             status, message = feedback
             getattr(st, status)(message)
+        if latest:
+            result._reference_weight_update = latest
+            st.caption("馬体重：対象開催日の記録｜取得 "+str(latest.get("retrieved_at","未確認")))
         return _overlay(view, latest)
 
     with st.expander("更新できないとき：出走表HTMLを取り込む", expanded=False):

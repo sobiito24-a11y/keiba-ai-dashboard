@@ -25,9 +25,10 @@ def render(result, view, *, compact=False, live_requested=None):
     # History restored from .keiba is available for an explicit choice, but it
     # does not prove that the user has imported current prices in this session.
     runtime_key = key + '_observation_runtime_v3'
+    restored_id = getattr(result, '_reference_odds_active', None) if compact else None
     runtime = st.session_state.setdefault(runtime_key, dict(
         seen_history_ids=[q['observation_id'] for q in state['history']],
-        active_observation=None, revision=0))
+        active_observation=restored_id, revision=0))
 
     def activate_observation(quote):
         runtime['active_observation'] = quote['observation_id']
@@ -72,7 +73,7 @@ def render(result, view, *, compact=False, live_requested=None):
                 except ValueError:
                     is_past = False
                 if past_col.button('過去オッズ取得',
-                             key=key+'_historical_fetch', disabled=not is_past):
+                             key=key+'_historical_fetch', disabled=not is_past) or (bool(live_requested) and is_past):
                     previous = st.session_state.get(key+'_historical_last_request')
                     across = st.session_state.get('_jra_historical_global_last_request')
                     if previous and (now_historical-previous).total_seconds() < 180:
@@ -300,7 +301,7 @@ def render(result, view, *, compact=False, live_requested=None):
         nar_is_past = nar_date_valid and _date(2026, 3, 1) <= saved_day < now_nar.date()
         nar_is_today = nar_date_valid and saved_day == now_nar.date()
         if past_col.button('過去オッズ取得',
-                     key=key+'_nar_historical_fetch', disabled=not nar_is_past):
+                     key=key+'_nar_historical_fetch', disabled=not nar_is_past) or (bool(live_requested) and nar_is_past):
             try:
                 month_key = nar_day[:6]
                 cache = st.session_state.get('_nar_monthly_odds_one_month')
@@ -529,7 +530,11 @@ def render(result, view, *, compact=False, live_requested=None):
         active_id = runtime.get('active_observation')
         selected = next((q for q in reversed(state['history'])
                          if q.get('observation_id') == active_id), None)
-        return odds.overlay(view, selected, '取得オッズ' if selected else 'オッズ未取得')
+        if selected and selected.get('horse_count', 0):
+            result._reference_odds_update = dict(state=state, active=selected['observation_id'])
+        if selected:
+            caption("保存・取得オッズ："+str(selected.get("source","不明"))+"｜取得 "+odds.format_time(selected.get("received_at"))+"｜提供元時刻 "+odds.format_time(selected.get("observed_at")))
+        return odds.overlay(view, selected, '保存・取得オッズ（時刻確認）' if selected else 'オッズ未取得')
     choices = [('未取得', None)]
     choices += [('保存時オッズ', q) for q in state['saved']] + [('更新オッズ', q) for q in state['history']]
     # A saved prediction's price is not the current pre-race observation.

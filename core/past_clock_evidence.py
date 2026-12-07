@@ -174,12 +174,18 @@ def restore_observations(view, archive, race_id, target_date):
     result=deepcopy(view)
     for h in result:
         history=[]
+        from .career_condition_records import restore_record
         for ob in data.get("observations",[]):
             if (not isinstance(ob,dict) or str(ob.get("race_id"))!=str(race_id)
                 or ob.get("mode")!=h.get("mode") or day(ob.get("race_date"))!=target
                 or str(ob.get("horse_no"))!=str(h.get("no"))
                 or normalize_name(ob.get("horse_name"))!=normalize_name(h.get("name"))):
                 continue
+            restored = restore_record(h, ob)
+            if restored:
+                prior = h.get("career_condition_records") or {}
+                if not prior or (restored.get("acquired_at") or "") >= (prior.get("acquired_at") or ""):
+                    h["career_condition_records"] = restored
             for raw in ob.get("past_runs",[]):
                 if not isinstance(raw,dict):continue
                 d=day(raw.get("run_date"))

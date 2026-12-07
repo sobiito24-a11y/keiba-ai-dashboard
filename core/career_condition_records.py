@@ -318,3 +318,30 @@ def safe_refresh(view,rid,info,mode,cache,*,get,requested=False,timeout=3,budget
         return shown,cache,status
     except Exception:
         return view,{},"unavailable"
+
+
+def restore_record(horse, observation):
+    """Recover dated career totals from already identity-matched observation."""
+    c=observation.get("career") or {}
+    current=(horse.get("explorer_facts") or {}).get("current_condition") or {}
+    saved=observation.get("condition") or {}
+    if not isinstance(c,Mapping) or not isinstance(saved,Mapping):
+        return None
+    if not all(current.get(k) for k in ("venue","surface","distance")):
+        return None
+    if (_venue_key(saved.get("venue")) != _venue_key(current.get("venue"))
+            or surface(saved.get("surface")) != surface(current.get("surface"))
+            or _distance_int(saved.get("distance")) != _distance_int(current.get("distance"))):
+        return None
+    scope=c.get("scope")
+    if scope != ("中央通算" if horse.get("mode")=="jra" else "通算"):
+        return None
+    counts=c.get("counts") or {}
+    if not isinstance(counts,Mapping) or not counts or any(
+        k not in KEYS or not isinstance(v,list) or len(v)!=4 or any(type(n)!=int or n<0 for n in v)
+        for k,v in counts.items()):
+        return None
+    record=dict(version=VERSION,cutoff=observation.get("race_date"),
+                name=normalize_name(horse.get("name")),current=dict(current),scope=scope,
+                counts={k:list(v) for k,v in counts.items()},source=c.get("source"),acquired_at=c.get("acquired_at"))
+    return overlay([horse],{str(horse.get("no")):record})[0].get("career_condition_records")

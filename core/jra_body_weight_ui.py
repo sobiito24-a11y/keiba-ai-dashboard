@@ -14,7 +14,7 @@ def render(result, view, *, compact=False, update_requested=None):
         return view
     try:
         identity = race_odds.identity_from_result(result)
-        rid, _, _, _, _, _ = bw.race_facts(identity, result.race_info or {})
+        rid, _, race_day, _, _, _ = bw.race_facts(identity, result.race_info or {})
         today = bw.is_today(identity, result.race_info or {})
     except (TypeError, ValueError, KeyError) as exc:
         st.warning("馬体重更新不可：" + str(exc))
@@ -23,7 +23,7 @@ def render(result, view, *, compact=False, update_requested=None):
     book_key = "jra_body_weight_observations_v1"
     book = st.session_state.setdefault(book_key, {})
     career_cache = st.session_state.setdefault("jra_paired_career_cache_v1", {})
-    latest = book.get(rid)
+    latest = book.get(rid) or getattr(result, "_reference_weight", None)
     expected = {str(h["horse_no"]): bw._norm(h["name"]) for h in identity["horses"]}
     if latest and (latest.get("mode") != "jra" or latest.get("race_id") != rid
                    or {str(h["horse_no"]): h["name"] for h in latest.get("rows", [])} != expected):
@@ -31,8 +31,9 @@ def render(result, view, *, compact=False, update_requested=None):
 
     note_key = "jra_body_weight_note_" + rid
     now = datetime.now(race_odds.JST)
-    if (st.button("当日馬体重を更新", key=rid + "_jra_weight_fetch", disabled=not today)
-        if update_requested is None else bool(update_requested) and today):
+    available_day = race_day <= now.strftime("%Y%m%d")
+    if (st.button("当日馬体重を更新", key=rid + "_jra_weight_fetch", disabled=not available_day)
+        if update_requested is None else bool(update_requested) and available_day):
         previous = st.session_state.get(rid + "_jra_weight_last")
         if previous and (now - previous).total_seconds() < 30:
             st.session_state[note_key] = ("warning", "JRA公式への再確認は30秒間隔でお願いします。")
@@ -42,7 +43,7 @@ def render(result, view, *, compact=False, update_requested=None):
                 with st.spinner("JRA公式の出馬表から馬体重を照合しています…"):
                     observed = asyncio.run(bw.fetch_once(
                         identity, result.race_info or {}, now=now,
-                        history_cache=career_cache))
+                        history_cache=career_cache, allow_historical=not today))
                 st.session_state["jra_paired_career_cache_v1"] = career_cache
                 available = observed["current_count"]
                 prior_count = (sum(x.get("current_kg") is not None for x in latest.get("rows", []))
@@ -112,4 +113,8 @@ def render(result, view, *, compact=False, update_requested=None):
     if feedback:
         status, message = feedback
         getattr(st, status)(message)
+    if latest:
+        result._reference_weight_update = latest
+        if compact:
+            st.caption("馬体重：対象開催日の記録｜取得 "+str(latest.get("retrieved_at","未確認")))
     return bw.overlay(view, latest)
