@@ -65,7 +65,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
            tuple(sorted((no, normalize_name(name)) for no, name in names.items())))
     cache_key = repr(key)
     histories = st.session_state.get(cache_key, {}) if valid else {}
-    from .newspaper_incidents import newspaper_blinkers
+    from .newspaper_incidents import newspaper_blinkers, fetch_official_jra_blinkers
     blink_key = cache_key + "_equipment"
     blinkers = dict(st.session_state.get(blink_key, {})) if valid else {}
     if valid and mode == "nar":
@@ -124,7 +124,7 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
             blinkers.update(newspaper_blinkers(response.text, rid, names))
         except requests.RequestException:
             messages = ["netkeiba：接続できません"]
-        if mode == "jra" and _needs_jra_alternate(fresh, names):
+        if mode == "jra" and (_needs_jra_alternate(fresh, names) or len(blinkers)<len(names)):
             # JRA newspaper history is also served by the shutuba_past page.
             try:
                 alt = requests.get(f"https://race.netkeiba.com/race/shutuba_past.html?race_id={rid}", headers=headers, timeout=timeout)
@@ -141,6 +141,13 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
                     fresh[no] = merge_class_history(fresh.get(no, []), rows, date)
             except requests.RequestException:
                 messages.append("中央別経路：接続できません")
+        if mode=="jra" and len(blinkers)<len(names):
+            identity=dict(mode="jra",race_id=rid,horses=[dict(horse_no=int(no),name=name) for no,name in names.items()])
+            official_equipment=fetch_official_jra_blinkers(identity,result.race_info or {},
+                get=requests.get,headers=headers,timeout=min(timeout,5))
+            for no, value in official_equipment.items():
+                blinkers.setdefault(no,value)
+            st.caption(f"JRA公式出馬表・装具確認 {len(official_equipment)}/{len(names)}頭（初着用は新聞の明示のみ）。")
         if mode=="jra":
             # The public analysis newspaper can expose individual front 3F
             # that the ordinary result table does not publish. Read only
@@ -249,6 +256,8 @@ def render(result, view, *, headers=None, timeout=20, update_requested=None, new
     if valid:
         st.session_state[blink_key] = blinkers
         shown = [dict(h, current_blinker=blinkers[str(h.get("no"))]) if str(h.get("no")) in blinkers else h for h in shown]
-        if update_requested:
-            st.caption(f"ブリンカー：明示情報 {len(blinkers)}/{len(names)}頭（表示なしは未確認）。")
+        if update_requested or newspaper_html:
+            st.caption(f"ブリンカー：初B {sum(v=='初B' for v in blinkers.values())}頭・B {sum(v=='B' for v in blinkers.values())}頭・非着用 {sum(v=='なし' for v in blinkers.values())}頭・未確認 {len(names)-len(blinkers)}頭。初Bは新聞の明示のみ。")
+            if not any(h.get("explorer_facts",{}).get("runs") and any(r.get("past_short_note") for r in h["explorer_facts"]["runs"]) for h in shown):
+                st.caption("過去走の不利・短評は公開情報にない場合があります。ブラウザで保存した競馬新聞HTMLで補完できます。")
     return shown
