@@ -19,7 +19,7 @@ def _text(value):
 def incident_labels(past):
     # Position annotations are separate from the numeric passing positions.
     candidates = []
-    for node in past.select(".Data20, .Data24, .Data20 [title], .Data20 [alt]"):
+    for node in past.select(".Data20, .Data20 [title], .Data20 [alt]"):
         text = " ".join((node.get_text(" ", strip=True), node.get("title") or "", node.get("alt") or ""))
         for label in re.findall(r"出遅れ|出遅|スタート不利|発馬不利|直線不利|進路不利|前詰まり|接触|落鉄|躓く|つまずく|挟まれる", _text(text)):
             label = "出遅れ" if label == "出遅" else label
