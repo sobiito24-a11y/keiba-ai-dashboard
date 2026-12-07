@@ -63,7 +63,7 @@ def past_rows(h, target):
                 continue
             merged=dict(old)
             for k,v in run.items():
-                if merged.get(k) in (None,"") and v not in (None,""):
+                if merged.get(k) in (None,"","未取得","—","不明","-") and v not in (None,"","未取得","—","不明","-"):
                     merged[k]=v
             by_date[d]=merged
         else:
@@ -77,6 +77,10 @@ def past_rows(h, target):
             venue=_identity_value(r,"venue"),surface=_identity_value(r,"surface"),
             distance=_identity_value(r,"distance"),finish=_identity_value(r,"finish"),
             time_index=_number(r.get("time_index")),class_label=_past_class(r,h.get("mode")),
+            race_name=_text(r.get("race_name")),class_raw=_text(r.get("class_raw")),
+            class_grade_raw=_text(r.get("class_grade_raw")),display_class_label=_text(r.get("display_class_label")),
+            official_class_label=_text(r.get("official_class_label")),official_class_source=_text(r.get("official_class_source")),
+            display_class_source=_text(r.get("display_class_source")),finish_time_source_url=_text(r.get("finish_time_source_url")),
             class_context=display_past_class(r),
             past_head_count=parse_head_count(r.get("past_head_count"),r.get("finish")),
             finish_margin=finish_margin(r.get("finish_margin"),r.get("finish")),
