@@ -622,7 +622,7 @@ def records(view, *, detail=False, career=False):
             jockey_change=_text(facts.get("jockey_change")),
             record_venue=condition.get("venue"),
             record_distance=condition.get("surface_distance"),
-            record_venue_distance=condition.get("venue_distance"), materials=materials,
+            record_venue_distance=condition.get("venue_distance"), record_turn=None, materials=materials,
             rest_label=_text(facts.get("rest_label")),
             weight_label=_text(facts.get("weight_label")),
             weight_delta_label=_text(facts.get("weight_delta_label")),
