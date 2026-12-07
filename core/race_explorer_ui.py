@@ -30,7 +30,10 @@ def _cell(horse, cells, key):
         no = plain(horse.get('no'))
         transfer = transfer_display(horse)
         tag = ('<small class="horse-transfer" title="確認された所属情報または前走出走区分。加点なし">'+plain(transfer)+'</small>') if transfer else ''
-        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span></button>'
+        from .running_evidence import name_lines
+        summary, detail = name_lines(horse)
+        observed = '<small style="display:block;white-space:normal;font-size:10px;color:inherit" title="'+plain(detail)+'">'+plain(summary)+'</small>' if summary else ''
+        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+observed+'</button>'
     if key in ('score', 'nar_hybrid_score', 'ability', 'distance', 'course', 'star', 'away'):
         rank_key = 'rank' if key == 'score' else key + '_rank'
         return comparison_index_html(item, cells.get(rank_key))

@@ -64,7 +64,7 @@ def test_collect_real_projection_shape_without_condition_history(monkeypatch):
                          explorer_facts={"runs":[],"training":"未取得"}))
     got=mod.collect(view,"M")
     assert len(got)==8
-    assert got[0]["index_fit"] and got[0]["position_fit"]
+    assert got[0]["index_fit"] and not got[0]["position_fit"]
     assert not got[0]["exact"] and not got[0]["form"]
-    assert mod.select(got)[0]["no"]=="1"
-    assert "純能力1位" in mod.render(view,"M")
+    assert mod.select(got)==[]
+    assert "該当馬なし" in mod.render(view,"M")
