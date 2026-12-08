@@ -419,6 +419,25 @@ def lineup_acknowledged(value, token):
     return isinstance(value,dict) and value.get("ready")==token
 
 
+def cached_lineup_document(session, view, race_key, paper_decision, portable, postrace, practice, *, refresh=False):
+    """Reuse identical display HTML in this session, never share user data."""
+    import hashlib
+    import pickle
+    try:
+        signature = hashlib.sha256(pickle.dumps(
+            (race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+    except Exception:
+        signature = None
+    cache = session.get("_compact_lineup_document_195") or {}
+    if not refresh and signature and cache.get("signature") == signature:
+        return cache["html"]
+    html = document(view, race_key, paper_decision, portable,
+                    postrace=postrace, practice=practice, compact=True)
+    if signature:
+        session["_compact_lineup_document_195"] = {"signature":signature,"html":html}
+    return html
+
+
 def render_component(view, race_key, paper_decision=None, postrace=None, *, refresh=False, practice=None):
     # Declare from an importable module: Streamlit's __main__ can be transient.
     import streamlit.components.v1 as components
@@ -441,7 +460,7 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     except Exception:
         st.caption("研究JSONの復旧欄を利用できません。馬一覧を続けて表示します。")
     try:
-        shown = component(html=document(view, race_key,paper_decision,portable,postrace=postrace,practice=practice,compact=True),
+        shown = component(html=cached_lineup_document(st.session_state, view, race_key, paper_decision, portable, postrace, practice, refresh=refresh or archive_changed or redraw),
                           mount_token=token, key=token, default=None)
         # No extra click is required even if the custom iframe never starts.
         if not lineup_acknowledged(shown,token):
