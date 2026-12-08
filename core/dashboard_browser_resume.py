@@ -26,8 +26,10 @@ def decode_archive(message):
 
 def browser_resume(*, save=None, manual_restore=False):
     from streamlit.components.v1 import declare_component
+    import streamlit as st
+    generation = st.session_state.get("dashboard_resume_generation", 0)
     component=declare_component("keiba_browser_resume",path=str(Path(__file__).with_name("dashboard_resume_component")))
-    return component(save=save,restore=False,manual_restore=manual_restore,key="dashboard_browser_resume_v3",default=None)
+    return component(save=save,restore=False,manual_restore=manual_restore,key=f"dashboard_browser_resume_v4_{generation}",default=None)
 
 def race_navigation_state(races, race_id):
     """A URL may select only a race present in the validated archive."""
