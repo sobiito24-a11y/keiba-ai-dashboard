@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.08-194"
+RESUME_RELEASE = "2026.12.08-195"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -75,9 +75,12 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
             event = render_batch(st, event, prepare_history_view)
         changed = _render_event(event, render_mobile_result)
         practice_rerun = st.session_state.pop("practice_rerun", False)
-        if action == "保存した予想を開く" and (event is not original_event or changed):
-            if _queue_updated_resume(st.session_state.dashboard_event_snapshot) or practice_rerun:
-                st.rerun()
+        if action == "保存した予想を開く" and (changed or st.session_state.dashboard_event_snapshot is not original_event):
+            # Browsing and enrichment update the in-memory archive only.
+            # A full-device export is an explicit action, never a rerun trigger.
+            st.session_state["dashboard_device_dirty"] = True
+        if practice_rerun:
+            st.rerun()
 
 
 def _init_state() -> None:
@@ -180,6 +183,7 @@ def _queue_updated_resume(event):
     if entry["signature"] == state.get("dashboard_resume_sent"):
         return False
     state["dashboard_resume_pending"] = entry
+    state["dashboard_device_dirty"] = False
     state.pop("dashboard_resume_note", None)
     return True
 
@@ -209,6 +213,7 @@ def _load_saved_payload(name, payload, *, from_browser=False):
     st.session_state.dashboard_rendered_race_id = ""
     st.session_state.dashboard_loaded_signature = signature
     st.session_state.dashboard_loaded_filename = str(name)
+    st.session_state["dashboard_device_dirty"] = False
     from .dashboard_browser_resume import race_navigation_state
     # Restore only a race that exists in the newly validated archive.
     st.session_state.update(race_navigation_state(event["races"],st.query_params.get("ka_race","")))
@@ -220,7 +225,7 @@ def _render_saved_prediction_open() -> None:
     from .dashboard_browser_resume import browser_resume, encode_archive, decode_archive
     st.subheader("保存した予想を開く")
     st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
-    st.caption("ファイルを選ぶだけでは読み込みません。選択したファイル、または端末保存の読み込みボタンを押してください。取得済み情報は端末保存（20MBまで）に保持します。")
+    st.caption("読み込みはボタンを押したときだけ。更新済み情報は画面内に保持し、必要なときに端末保存（20MBまで）できます。")
     uploaded = st.file_uploader(
         "予想データ（.keiba／研究データ付きZIP）",
         accept_multiple_files=False,
@@ -249,6 +254,10 @@ def _render_saved_prediction_open() -> None:
         state.dashboard_event_snapshot=None
     # File selection and browser initialization do not parse a prediction.
     # The browser offers a separate explicit restore button.
+    if state.get("dashboard_loaded_signature") and state.get("dashboard_device_dirty"):
+        st.caption("更新済み情報は現在の画面に保持しています。端末へ残す場合は下のボタンを押してください。")
+        if st.button("更新済みデータを端末に保存", key="dashboard_save_device_explicit", use_container_width=True):
+            _queue_updated_resume(state.get("dashboard_event_snapshot"))
     pending = state.get("dashboard_resume_pending")
     if pending and not state.get("dashboard_resume_disabled"):
         save = pending
@@ -256,7 +265,7 @@ def _render_saved_prediction_open() -> None:
         st.caption(state["dashboard_resume_note"])
     message=browser_resume(save=save, manual_restore=True)
     if state.get("dashboard_loaded_signature"):
-        st.caption("読み込み中のファイル："+str(state.get("dashboard_loaded_filename") or "名前未確認"))
+        st.caption("読み込み済み："+str(state.get("dashboard_loaded_filename") or "名前未確認"))
     if isinstance(message,dict) and message.get("id") and message["id"]!=state.get("dashboard_resume_message"):
         state["dashboard_resume_message"]=message["id"]
         kind=message.get("kind")
@@ -270,6 +279,7 @@ def _render_saved_prediction_open() -> None:
                     state["dashboard_resume_sent"] = signature
                     state.pop("dashboard_resume_note", None)
                 else:
+                    state["dashboard_device_dirty"] = True
                     state["dashboard_resume_note"] = "更新済み端末保存に失敗しました。.keibaを保存してください。"
             elif signature and signature == state.get("dashboard_loaded_signature"):
                 state["dashboard_resume_sent"] = signature
@@ -287,6 +297,8 @@ def _render_saved_prediction_open() -> None:
                 signature=_load_saved_payload(*restored,from_browser=True)
                 if signature:
                     state["dashboard_resume_sent"]=signature
+                    # Retire the component value carrying the large restore packet.
+                    state["dashboard_resume_generation"] = state.get("dashboard_resume_generation", 0) + 1
             else:
                 st.warning("端末保存の予想データを復元できませんでした。ファイルを選択してください。")
 
@@ -403,7 +415,7 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
             _render_save_buttons(updated, selected)
     if practice:
         st.caption("全レースの予想が終わったら「予想データ保存」→「全会場まとめて保存」で.keibaを出力し、ChatGPTに添付してください。")
-    return bool(practice_changed or getattr(result, "_display_evidence_observations", None) or getattr(result, "_reference_archive_changed", False))
+    return bool(practice_changed or updated is not event or getattr(result, "_reference_archive_changed", False))
 
 
 def _render_postrace_import(event, selected, result) -> None:
@@ -522,8 +534,8 @@ def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | 
     if not current:
         st.info("選択できるレースがありません。")
         return None
-    if st.session_state.get("dashboard_action")=="保存した予想を開く" and st.query_params.get("ka_race")!=current:
-        st.query_params["ka_race"]=current
+    # Race selection stays in the session; URL writes can trigger client navigation.
+    # The archive itself remains manually reopenable.
     return next((dict(item) for item in venue_races if str(item.get("race_id") or "") == current), None)
 
 

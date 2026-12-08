@@ -43,7 +43,7 @@ async function render(){
 openButton.onclick=()=>{if(busy||args.manual_restore!==true||!valid(entry))return;emit("restore",{name:entry.name,data:entry.data,manual:true});};
 clear.onclick=async()=>{if(busy)return;busy=true;try{await operate("delete");entry=null;checked=true;paint("端末保存を削除しました（現在の表示は維持）");emit("cleared");}catch(e){paint("端末保存を削除できませんでした");}finally{busy=false;}};
 window.addEventListener("message",e=>{if(e.source!==parent||e.data?.type!=="streamlit:render")return;args=e.data.args||{};render();});
-function recover(){if(document.visibilityState==="hidden")return;checked=false;render();height();}
+function recover(){if(document.visibilityState==="hidden")return;if(!checked)render();else height();}
 window.addEventListener("pageshow",recover);
 document.addEventListener("visibilitychange",recover);
 send("streamlit:componentReady",{apiVersion:1});height();

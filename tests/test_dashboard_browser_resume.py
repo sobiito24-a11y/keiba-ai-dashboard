@@ -98,3 +98,62 @@ def test_browser_component_restore_only_emits_from_click():
     assert 'openButton.onclick=()=>{if(busy||args.manual_restore!==true||!valid(entry))return;emit("restore"' in html
     assert 'manual:true' in html
     assert 'args.restore&&!restored' not in html
+
+
+def test_ordinary_dashboard_navigation_never_exports_or_forces_rerun(monkeypatch):
+    from core import dashboard_application as app
+    from core import dashboard_history_batch as batch
+    class State(dict):
+        __getattr__ = dict.__getitem__
+        __setattr__ = dict.__setitem__
+    event={"races":[{"race_id":"race1"},{"race_id":"race2"}]}
+    state=State(dashboard_event_snapshot=event)
+    monkeypatch.setattr(app.st,"session_state",state)
+    monkeypatch.setattr(app.st,"query_params",{"ka_resume":"1"})
+    for name in ("markdown","title","caption","divider"):
+        monkeypatch.setattr(app.st,name,lambda *a,**k:None)
+    monkeypatch.setattr(app.st,"radio",lambda *a,**k:"保存した予想を開く")
+    monkeypatch.setattr(app,"_render_saved_prediction_open",lambda:None)
+    def forbidden(*a,**k):
+        raise AssertionError("navigation must not export or force rerun")
+    monkeypatch.setattr(app,"_queue_updated_resume",forbidden)
+    monkeypatch.setattr(app.st,"rerun",forbidden)
+    def render(event,callback):
+        state.dashboard_event_snapshot=event
+        return False
+    monkeypatch.setattr(app,"_render_event",render)
+    app.render_dashboard(None)
+    assert not state.get("dashboard_device_dirty")
+    def changed(event,callback):
+        state.dashboard_event_snapshot=dict(event,changed=True)
+        return True
+    monkeypatch.setattr(app,"_render_event",changed)
+    app.render_dashboard(None)
+    assert state.dashboard_device_dirty is True
+
+
+def test_ordinary_view_does_not_capture_or_write_url():
+    from pathlib import Path
+    root=Path(__file__).resolve().parents[1]
+    app=(root/"app.py").read_text()
+    dashboard=(root/"core/dashboard_application.py").read_text()
+    assert "or first_capture" not in app
+    assert "capture_key" not in app
+    assert 'st.query_params["ka_race"]=current' not in dashboard
+    assert 'if _queue_updated_resume(st.session_state.dashboard_event_snapshot)' not in dashboard
+
+
+def test_lineup_html_cache_respects_data_practice_and_refresh(monkeypatch):
+    from core import game_race_ui as ui
+    calls=[]
+    monkeypatch.setattr(ui,"document",lambda *a,**k: calls.append((a,k)) or str(len(calls)))
+    session={}
+    view=[{"no":"1","name":"馬一"}]
+    def render(v=view,practice=None,refresh=False):
+        return ui.cached_lineup_document(session,v,"race",None,None,None,practice,refresh=refresh)
+    assert render()=="1"
+    assert render([dict(view[0])])=="1"
+    assert render(practice={"record":None})=="2"
+    assert render(practice={"record":None},refresh=True)=="3"
+    assert render([{"no":"1","name":"馬一","stable":"A"}])=="4"
+    assert len(calls)==4
