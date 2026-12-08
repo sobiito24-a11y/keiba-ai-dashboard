@@ -132,5 +132,5 @@ def render_batch(st, event, prepare):
                                data=payload, file_name=name,
                                mime="application/zip", key="history_batch_download",
                                use_container_width=True)
-            st.caption("保存済み予想を開くモードでは更新後に端末へ自動保存します。念のため.keibaの控えも保存できます。")
+            st.caption("更新情報は画面に保持されます。端末保存または.keibaダウンロードは必要なときに実行してください。")
     return event
