@@ -1037,11 +1037,13 @@ assert.ok(messages.some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=540));
 assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue'&&m.value.ready==='mount-1').length,1);
 const count=messages.length;
 listeners.message(event);
-assert.ok(messages.length>count);
-assert.ok(messages.slice(count).some(m=>m.type==='streamlit:setFrameHeight'));
+assert.equal(messages.length,count); // identical render must not trigger duplicate messages
 assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1);
 listeners.pageshow();
 assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1);
+main.scrollHeight=700;
+listeners.pageshow();
+assert.ok(messages.slice(count).some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=700));
 """
     result=subprocess.run([node,"-e",harness],capture_output=True,text=True)
     assert result.returncode==0,result.stderr
