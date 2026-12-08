@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.07-193"
+RESUME_RELEASE = "2026.12.08-194"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -212,7 +212,7 @@ def _load_saved_payload(name, payload, *, from_browser=False):
     from .dashboard_browser_resume import race_navigation_state
     # Restore only a race that exists in the newly validated archive.
     st.session_state.update(race_navigation_state(event["races"],st.query_params.get("ka_race","")))
-    st.success(f"{'端末から自動復元' if from_browser else '読み込み'}：保存時点の正式予想 {len(event['races'])}R（正式予想の再計算なし）。")
+    st.success(f"{'端末保存から読み込み' if from_browser else '読み込み'}：保存時点の正式予想 {len(event['races'])}R（正式予想の再計算なし）。")
     return signature
 
 
@@ -220,7 +220,7 @@ def _render_saved_prediction_open() -> None:
     from .dashboard_browser_resume import browser_resume, encode_archive, decode_archive
     st.subheader("保存した予想を開く")
     st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
-    st.caption("最後に開いたファイルと取得済みオッズ・馬体重・適性実績・過去走情報（20MBまで）を端末に保存します。共有端末では端末保存を削除してください。")
+    st.caption("ファイルを選ぶだけでは読み込みません。選択したファイル、または端末保存の読み込みボタンを押してください。取得済み情報は端末保存（20MBまで）に保持します。")
     uploaded = st.file_uploader(
         "予想データ（.keiba／研究データ付きZIP）",
         accept_multiple_files=False,
@@ -228,7 +228,8 @@ def _render_saved_prediction_open() -> None:
     )
     state=st.session_state
     save=None
-    if uploaded is not None:
+    load_clicked = st.button("選択したファイルを読み込む", key="dashboard_open_selected", disabled=uploaded is None, use_container_width=True)
+    if uploaded is not None and load_clicked:
         state["dashboard_resume_attempted"]=True
         if not (is_keiba_filename(uploaded.name) or uploaded.name.lower().endswith(".zip")):
             st.error(".keibaまたは研究データ付きZIPを選択してください。")
@@ -246,16 +247,14 @@ def _render_saved_prediction_open() -> None:
     elif not state.get("dashboard_loaded_signature"):
         state.pop("research_loaded",None)
         state.dashboard_event_snapshot=None
-    # The browser sends a restore packet only on a fresh session without an
-    # explicit upload. The same archive validation is used for both paths.
+    # File selection and browser initialization do not parse a prediction.
+    # The browser offers a separate explicit restore button.
     pending = state.get("dashboard_resume_pending")
     if pending and not state.get("dashboard_resume_disabled"):
         save = pending
     if state.get("dashboard_resume_note"):
         st.caption(state["dashboard_resume_note"])
-    message=browser_resume(save=save,restore=uploaded is None and
-                           not state.get("dashboard_loaded_signature") and
-                           not state.get("dashboard_resume_attempted"))
+    message=browser_resume(save=save, manual_restore=True)
     if state.get("dashboard_loaded_signature"):
         st.caption("読み込み中のファイル："+str(state.get("dashboard_loaded_filename") or "名前未確認"))
     if isinstance(message,dict) and message.get("id") and message["id"]!=state.get("dashboard_resume_message"):
@@ -281,7 +280,7 @@ def _render_saved_prediction_open() -> None:
             state["dashboard_resume_disabled"]=True
             state.pop("dashboard_resume_pending", None)
             state["dashboard_resume_sent"]=state.get("dashboard_loaded_signature")
-        elif kind=="restore" and uploaded is None and not state.get("dashboard_loaded_signature"):
+        elif kind=="restore" and message.get("manual") is True and not load_clicked:
             state["dashboard_resume_attempted"]=True
             restored=decode_archive(message)
             if restored:
