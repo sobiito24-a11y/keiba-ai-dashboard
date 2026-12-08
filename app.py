@@ -1738,7 +1738,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.08-194"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.08-195"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1993,18 +1993,14 @@ def render_game_prediction(result, *, show_header=False):
         result._practice_display = display_records(restore_display_indices(view), career=True)
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
-    # Save on explicit acquisition or the first display of a race without an observation.
-    # Mark that initial display once per loaded archive to avoid recursive save/rerun.
-    capture_key = ("display_capture_193", st.session_state.get("dashboard_loaded_signature"), rid)
-    first_capture = len(same_race)==1 and not (same_race[0].get("display_evidence_v1") or {}).get("observations") and not st.session_state.get(str(capture_key))
-    if update_all or newspaper_import or first_capture:
+    # Merely visiting a race must not create a new observation or trigger export.
+    if update_all or newspaper_import:
         try:
             from core.display_evidence_snapshot import observe, new_observations
             observations = observe(
                 view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
                 (result.debug_info or {}).get("independent_ai_v3"))
             result._display_evidence_observations = new_observations(observations, same_race[0] if len(same_race)==1 else {})
-            st.session_state[str(capture_key)] = True
             if update_all or newspaper_import:
                 measured=sum(sum(run.get("finish_time") is not None for run in row.get("past_runs",[])) for row in observations)
                 st.caption(f".keiba保存対象：実測走破タイム {measured}走・新規/更新観測 {len(result._display_evidence_observations)}頭。未取得は欠損のまま。")
