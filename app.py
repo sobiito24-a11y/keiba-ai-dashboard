@@ -625,6 +625,9 @@ def main() -> None:
     expected = DASHBOARD_DISPLAY_RELEASE
     if getattr(dashboard_application, "RESUME_RELEASE", None) != expected:
         importlib.invalidate_caches()
+        from core import dashboard_browser_resume, dashboard_history_batch
+        importlib.reload(dashboard_browser_resume)
+        importlib.reload(dashboard_history_batch)
         importlib.reload(dashboard_application)
     dashboard_application.render_dashboard(render_colab_style_result, prepare_history_view=prepare_batch_history_view)
 
