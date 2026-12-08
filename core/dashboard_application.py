@@ -183,6 +183,7 @@ def _queue_updated_resume(event):
     if entry["signature"] == state.get("dashboard_resume_sent"):
         return False
     state["dashboard_resume_pending"] = entry
+    state["dashboard_device_dirty"] = False
     state.pop("dashboard_resume_note", None)
     return True
 
@@ -224,7 +225,7 @@ def _render_saved_prediction_open() -> None:
     from .dashboard_browser_resume import browser_resume, encode_archive, decode_archive
     st.subheader("保存した予想を開く")
     st.caption(".keiba内のPrediction Snapshotを直接表示します。HTML再解析・予想再計算は行いません。")
-    st.caption("ファイルを選ぶだけでは読み込みません。選択したファイル、または端末保存の読み込みボタンを押してください。取得済み情報は端末保存（20MBまで）に保持します。")
+    st.caption("読み込みはボタンを押したときだけ。更新済み情報は画面内に保持し、必要なときに端末保存（20MBまで）できます。")
     uploaded = st.file_uploader(
         "予想データ（.keiba／研究データ付きZIP）",
         accept_multiple_files=False,
@@ -276,9 +277,9 @@ def _render_saved_prediction_open() -> None:
                 state["dashboard_resume_updated"] = True
                 if kind == "saved":
                     state["dashboard_resume_sent"] = signature
-                    state["dashboard_device_dirty"] = False
                     state.pop("dashboard_resume_note", None)
                 else:
+                    state["dashboard_device_dirty"] = True
                     state["dashboard_resume_note"] = "更新済み端末保存に失敗しました。.keibaを保存してください。"
             elif signature and signature == state.get("dashboard_loaded_signature"):
                 state["dashboard_resume_sent"] = signature
@@ -296,6 +297,8 @@ def _render_saved_prediction_open() -> None:
                 signature=_load_saved_payload(*restored,from_browser=True)
                 if signature:
                     state["dashboard_resume_sent"]=signature
+                    # Retire the component value carrying the large restore packet.
+                    state["dashboard_resume_generation"] = state.get("dashboard_resume_generation", 0) + 1
             else:
                 st.warning("端末保存の予想データを復元できませんでした。ファイルを選択してください。")
 
