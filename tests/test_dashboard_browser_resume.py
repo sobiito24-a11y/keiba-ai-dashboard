@@ -43,3 +43,58 @@ def test_updated_resume_does_not_overwrite_research_or_cleared_storage(monkeypat
     state.pop("dashboard_resume_disabled")
     assert app._queue_updated_resume({})
     assert state["dashboard_resume_pending"]["signature"]=="updated"
+
+
+def test_saved_open_requires_explicit_upload_or_device_click(monkeypatch):
+    from types import SimpleNamespace
+    from core import dashboard_application as app
+    from core import dashboard_browser_resume as resume
+    class State(dict):
+        __getattr__ = dict.__getitem__
+        __setattr__ = dict.__setitem__
+    state = State(dashboard_loaded_signature="", dashboard_event_snapshot=None)
+    file = SimpleNamespace(name="20261208_all.keiba",getvalue=lambda:b"PK uploaded")
+    ui = {"upload":file,"clicked":False,"message":None}
+    calls=[]
+    bridge=[]
+    monkeypatch.setattr(app.st,"session_state",state)
+    monkeypatch.setattr(app.st,"subheader",lambda *a,**k:None)
+    monkeypatch.setattr(app.st,"caption",lambda *a,**k:None)
+    monkeypatch.setattr(app.st,"warning",lambda *a,**k:None)
+    monkeypatch.setattr(app.st,"file_uploader",lambda *a,**k:ui["upload"])
+    monkeypatch.setattr(app.st,"button",lambda *a,**k:ui["clicked"])
+    def load(name,data,*,from_browser=False):
+        calls.append((name,data,from_browser))
+        return "loaded"
+    monkeypatch.setattr(app,"_load_saved_payload",load)
+    def browser(**kwargs):
+        bridge.append(kwargs)
+        return ui["message"]
+    monkeypatch.setattr(resume,"browser_resume",browser)
+    app._render_saved_prediction_open()
+    assert not calls and bridge[-1]=={"save":None,"manual_restore":True}
+    ui["clicked"]=True
+    app._render_saved_prediction_open()
+    assert calls==[(file.name,b"PK uploaded",False)]
+    ui["clicked"]=False
+    app._render_saved_prediction_open()
+    assert len(calls)==1
+    ui["upload"]=None
+    entry=resume.encode_archive("device.keiba",b"PK device","saved")
+    ui["message"]=dict(entry,kind="restore",id="legacy")
+    app._render_saved_prediction_open()
+    assert len(calls)==1
+    ui["message"]=dict(entry,kind="restore",id="explicit",manual=True)
+    app._render_saved_prediction_open()
+    assert calls[-1]==("device.keiba",b"PK device",True)
+    app._render_saved_prediction_open()
+    assert len(calls)==2
+
+
+def test_browser_component_restore_only_emits_from_click():
+    from pathlib import Path
+    html=(Path(__file__).resolve().parents[1]/"core/dashboard_resume_component/index.html").read_text()
+    assert html.count('emit("restore"')==1
+    assert 'openButton.onclick=()=>{if(busy||args.manual_restore!==true||!valid(entry))return;emit("restore"' in html
+    assert 'manual:true' in html
+    assert 'args.restore&&!restored' not in html
