@@ -26,18 +26,18 @@
    return true;
  };
  function settle(){
-   reportHeight(true);
-   requestAnimationFrame(()=>reportHeight(true));
-   setTimeout(()=>reportHeight(true),100);
-   setTimeout(()=>{reportHeight(true);acknowledge();},500);
-   setTimeout(()=>reportHeight(true),1200);
+   reportHeight();
+   requestAnimationFrame(()=>reportHeight());
+   setTimeout(()=>reportHeight(),100);
+   setTimeout(()=>{reportHeight();acknowledge();},500);
+   setTimeout(()=>reportHeight(),1200);
  }
  window.addEventListener('message',event=>{
    if(event.source!==window.parent || !event.data || event.data.type!=='streamlit:render')return;
    const html=event.data.args && event.data.args.html;
    if(typeof html!=='string')return;
    mountToken=typeof event.data.args.mount_token==='string'?event.data.args.mount_token:null;
-   if(window.lastDocument===html){settle();return;}
+   if(window.lastDocument===html){reportHeight();acknowledge();return;}
    if(observer)observer.disconnect();
    if(window.gameResizeObserver)window.gameResizeObserver.disconnect();
    if(window.keibaComparison && window.keibaComparison.dispose)window.keibaComparison.dispose();
@@ -48,7 +48,7 @@
    document.body.innerHTML=doc.body.innerHTML;
    window.lastDocument=html;
    // The server-rendered rows must be visible even if a client script fails.
-   settle();
+   reportHeight();
    if(typeof ResizeObserver==='function'){
      observer=new ResizeObserver(()=>reportHeight());
      observer.observe(document.querySelector('main')||document.body);
@@ -62,11 +62,11 @@
    }
    settle();
  });
- window.addEventListener('resize',()=>reportHeight(true));
+ window.addEventListener('resize',()=>reportHeight());
  document.addEventListener('toggle',()=>reportHeight(),true);
  function ready(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');}
  function recover(){if(document.visibilityState==='hidden')return;
-   if(typeof window.lastDocument==='string'){settle();requestAnimationFrame(()=>reportHeight(true));}else ready();
+   if(typeof window.lastDocument==='string'){reportHeight();acknowledge();}else ready();
  }
  window.addEventListener('pageshow',recover);
  window.addEventListener('focus',recover);
