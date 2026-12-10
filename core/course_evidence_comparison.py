@@ -184,7 +184,8 @@ def live_projection(view, schema, cells):
             s['table_hidden'] = False
     at = next((i+1 for i,s in enumerate(visible) if s['key']=='ability'),len(visible))
     visible[at:at] = [dict(key=k,label=l,type=t) for k,l,t in NEW_COLUMNS[:2]]
-    visible.extend(dict(key=k,label=l,type=t) for k,l,t in NEW_COLUMNS[2:])
+    at = next((i for i,s in enumerate(visible) if s['key']=='condition_attention'),len(visible))
+    visible[at:at] = [dict(key=k,label=l,type=t) for k,l,t in NEW_COLUMNS[2:]]
     rows = {str(k):dict(v) for k,v in cells.items()}
     for horse in view:
         row = rows[str(horse['no'])]
@@ -197,7 +198,7 @@ def evidence_cell(row,key):
         return '<span class="missing-cell">未取得</span>'
     if key == 'evidence_ai_points':
         rank = integer(row.get('independent_ai_rank'))
-        return f'<b class="independent-ai-points">{v:.1f}</b><small class="independent-ai-position">{rank}位</small>' if rank else f'<b class="independent-ai-points">{v:.1f}</b><small>参考値</small>'
+        return f'<b class="independent-ai-points">{v:.1f}</b><small class="independent-ai-position">({rank}位)</small>' if rank else f'<b class="independent-ai-points">{v:.1f}</b><small>参考値</small>'
     if key == 'evidence_formal_rank':
         return escape(str(v))+'位'
     if key == 'evidence_late_count':
@@ -230,6 +231,6 @@ def evidence_tabs(view, cells):
 
 
 def horse_evidence_html(row):
-    return ('<section class="detail-conditions"><h4>今回の好走根拠比較</h4>'
+    return ('<section class="detail-course-evidence"><h4>今回の好走根拠比較</h4>'
             + '<dl>' + ''.join('<dt>'+escape(label)+'</dt><dd>'+evidence_cell(row,key)+'</dd>' for key,label,_ in NEW_COLUMNS)
             + '</dl><p class="help">観測済みの情報のみ。加点・自動選出は行いません。</p></section>')
