@@ -31,7 +31,7 @@ COURSES = {
     '高知 ダ 1400': (34, 16, 18, 21, 22),
     '高知 ダ 1600': (32, 20, 18, 23, 23),
 }
-METHODS = ('純能力', '4角想定', '保存済みAI馬券内率', '基本複合（研究）')
+METHODS = ('純能力', '4角想定', '保存済みAI評価', '基本複合（研究）')
 CUTOFF = date(2026, 12, 10)
 
 def mapping(v):
@@ -130,9 +130,10 @@ def evidence(horse, row):
             late = float(run.get('past_late3f_seconds'))
         except (ValueError, TypeError):
             late = None
-        if rank and field and 1 < field <= 40 and rank <= field and late is not None and 20 <= late <= 70:
-            ranks.append(rank)
+        heads = integer(run.get('past_head_count'))
         t = seconds(run.get('finish_time'))
+        if rank and field and 1 < field <= 40 and rank <= field and (heads is None or heads == field) and late is not None and 20 <= late <= 70 and (t is None or late < t):
+            ranks.append(rank)
         if current and condition(run) == current and norm(run.get('past_going')) == '良' and t is not None:
             clocks.append(t)
     cls = row.get('condition_attention')
@@ -154,8 +155,8 @@ def evidence(horse, row):
                     if relation:
                         labels.append(relation+' '+str(finish)+'着')
                 cls = '／'.join(dict.fromkeys(labels)) or None
-    return dict(evidence_ai_points=(row['independent_ai_sabcd_score']*100
-                                   if row.get('independent_ai_sabcd_score') is not None else None),
+    ai = row.get('independent_ai_sabcd_score')
+    return dict(evidence_ai_points=(ai*100 if type(ai) in (float,int) and 0<=ai<=1 else None),
                 evidence_formal_rank=row.get('rank'),
                 evidence_class=cls,
                 evidence_late_count=sum(r<=3 for r in ranks) if ranks else None,
@@ -224,3 +225,9 @@ def evidence_tabs(view, cells):
         parts.append('</tbody></table></details>')
     parts.append('<p class="help">確認済みの近3走。時計は同場・同距離・同馬場種別・良馬場のみ。馬場差・斤量差未補正。欠損は未取得、加点なし。</p></section>')
     return ''.join(parts)
+
+
+def horse_evidence_html(row):
+    return ('<section class="detail-conditions"><h4>今回の好走根拠比較</h4>'
+            + '<dl>' + ''.join('<dt>'+escape(label)+'</dt><dd>'+evidence_cell(row,key)+'</dd>' for key,label,_ in NEW_COLUMNS)
+            + '</dl><p class="help">観測済みの情報のみ。加点・自動選出は行いません。</p></section>')
