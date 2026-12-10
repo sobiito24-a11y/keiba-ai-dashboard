@@ -8,7 +8,7 @@ from .race_explorer_common import comparison_index_html, number_badge, plain, va
 from .race_explorer_cards import detail_html, pickup_html, run_review_flags, four_ability_facts, _four_groups, _definition_list
 from .four_ability_trial import evaluate as evaluate_four_trial
 from .race_explorer_columns import columns, records
-from .course_evidence_comparison import course_html, live_projection, evidence_cell, evidence_tabs
+from .course_evidence_comparison import course_html, live_projection, evidence_cell, evidence_tabs, horse_evidence_html
 from .race_explorer_visuals import ability_html, development_html, ai_score_html
 from .unified_input_audit import unified_input_audit_html
 from .unified_no_class_trial import trial_html as unified_no_class_trial_html
@@ -651,7 +651,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
         sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
-                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[compact_horse_note(h, cells[str(h['no'])]) if compact else detail_html(h) for h in view],
+                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) if compact else detail_html(h)) + horse_evidence_html(cells[str(h['no'])]) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
