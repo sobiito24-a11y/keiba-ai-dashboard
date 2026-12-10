@@ -649,6 +649,8 @@ def detail_html(horse, four_trial=None):
     facts = _facts(horse)
     metrics = _metrics(horse, facts)
     cells = records([horse], detail=True)[str(horse.get("no", ""))]
+    from .course_evidence_comparison import evidence, horse_evidence_html
+    cells.update(evidence(horse, cells))
     basic = [
         ("性齢", horse.get("age")),
         ("今回騎手", facts.get("current_jockey")),
@@ -825,6 +827,7 @@ def detail_html(horse, four_trial=None):
         '<section class="detail-history"><h4>過去3走</h4>' +
         _runs_html(facts, horse.get("jra_past_short_notes"), cells) +
         '<p class="detail-note">参考中央値は同会場・距離・クラス表記・コース・馬場・ペースの過去3着内馬。年齢・組等未確認、母数3R未満は差を表示しません。評価に未使用。</p></section>' +
+        horse_evidence_html(cells) +
         '<section class="detail-conditions"><h4>コース・距離実績</h4>' +
         _conditions_html(facts) + '</section>' +
         '<section class="detail-basic-section"><h4>今回の状態・変更</h4>' +
