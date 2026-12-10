@@ -237,16 +237,16 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.07-60"
+COMPARISON_UI_RELEASE = "2026.12.10-evidence-1"
 _VIEW_COMMON = frozenset(("evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
     "fit": frozenset(("jockey", "jockey_change", "distance", "course",
-                      "record_venue", "record_distance", "record_venue_distance")),
+                      "record_venue", "record_distance", "record_venue_distance", "evidence_class", "evidence_clock")),
     "recent": frozenset(("run_old", "run_middle", "run_latest", "average", "maximum",
-                         "rest_days", "training", "weight", "weight_delta", "class_attention")),
-    "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta")),
+                         "rest_days", "training", "weight", "weight_delta", "class_attention", "evidence_late_count", "evidence_clock", "evidence_class")),
+    "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta", "evidence_late_count")),
 }
 
 
@@ -573,7 +573,7 @@ def lineup_html(view, *, projection=None):
         '<p class="help">新SABCDのみ表示。発走前の独立AIモデル値を全頭で整合し、中央・地方別の境界で分類します。'
         '未校正で実測確率ではありません。未取得は旧評価で代用しません。ランクを押すと評価根拠を確認できます。同ランク内は独立AI順位順（未取得は馬番順）。近走推移・条件実績・クラスは参考表示であり、追加補正は未採用。正式順位・純能力・印は不変。</p>'
     )
-    retro_note = ('<p class="help">※この開催の研究SABCDには後日算出が含まれます。当時の発走前予想ではありません。</p>'
+    retro_note = ('<p class="help">※保存済みの研究評価には後日算出が含まれます。当時の発走前予想ではありません。</p>'
                   if any(
                       ((h.get('unified_sabcd') or {}).get('retro') is True
                        if h.get('independent_ai_sabcd')
@@ -585,7 +585,7 @@ def lineup_html(view, *, projection=None):
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
-             +''+
+             +retro_note+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, 'no')+'</select></label>'
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
@@ -614,7 +614,7 @@ def lineup_html(view, *, projection=None):
             +nar_help+class_help+
             '<p class="help">初期表示は馬番順です。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
-            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。新統合AI点は完全な発走前入力で確認された試験値のみ表示します。</p>'
+            '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。独立AIの参考値は実測確率ではありません。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
 
 
