@@ -196,7 +196,8 @@ def evidence_cell(row,key):
     if v is None:
         return '<span class="missing-cell">未取得</span>'
     if key == 'evidence_ai_points':
-        return f'<b>{v:.1f}</b><small>参考値</small>'
+        rank = integer(row.get('independent_ai_rank'))
+        return f'<b class="independent-ai-points">{v:.1f}</b><small class="independent-ai-position">{rank}位</small>' if rank else f'<b class="independent-ai-points">{v:.1f}</b><small>参考値</small>'
     if key == 'evidence_formal_rank':
         return escape(str(v))+'位'
     if key == 'evidence_late_count':
@@ -215,14 +216,15 @@ def evidence_tabs(view, cells):
         for horse in view:
             row=cells[str(horse['no'])]
             entries.append((horse,row))
+        entries.sort(key=lambda x:integer(x[0].get('no')) or 999)
         if key == 'evidence_clock':
             entries.sort(key=lambda x:(x[1].get(key) is None,x[1].get(key) or 0))
         elif key == 'evidence_late_count':
             entries.sort(key=lambda x:(x[1].get(key) is None,-(x[1].get(key) or 0),-x[1].get('evidence_late_n',0)))
-        parts.append('<details><summary>'+escape(label)+'</summary><table style="width:100%"><tbody>')
+        parts.append('<details><summary>'+escape(label)+'</summary><ul style="list-style:none;padding:0">')
         for horse,row in entries:
-            parts.append('<tr><td>'+escape(str(horse.get('no'))+' '+str(horse.get('name') or ''))+'</td><td>'+evidence_cell(row,key)+'</td></tr>')
-        parts.append('</tbody></table></details>')
+            parts.append('<li style="display:flex;justify-content:space-between;gap:8px;padding:4px"><span>'+escape(str(horse.get('no'))+' '+str(horse.get('name') or ''))+'</span><span>'+evidence_cell(row,key)+'</span></li>')
+        parts.append('</ul></details>')
     parts.append('<p class="help">確認済みの近3走。時計は同場・同距離・同馬場種別・良馬場のみ。馬場差・斤量差未補正。欠損は未取得、加点なし。</p></section>')
     return ''.join(parts)
 
