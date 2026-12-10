@@ -238,7 +238,7 @@ def comparison_widths():
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
 COMPARISON_UI_RELEASE = "2026.12.07-60"
-_VIEW_COMMON = frozenset(("user", "frame", "no", "name", "odds", "popularity",
+_VIEW_COMMON = frozenset(("evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
@@ -651,7 +651,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
         sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
-                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) if compact else detail_html(h)) + horse_evidence_html(cells[str(h['no'])]) for h in view],
+                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])]) if compact else detail_html(h)) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
