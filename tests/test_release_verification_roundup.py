@@ -54,7 +54,9 @@ def test_workout_is_adjacent_to_saved_running_style_only_for_jra(mode):
         for horse, grade in zip(view, "ABCD"):
             horse["explorer_facts"]["training"] = grade
     before = deepcopy(view)
-    visible = [s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
+    from core.course_evidence_comparison import live_projection
+    schema, _ = live_projection(view, columns(view), records(view, career=True))
+    visible = [s["key"] for s in schema if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     headings = [x["data-column"] for x in doc.select("#lineup-workspace th[data-column]")]
     assert headings == visible

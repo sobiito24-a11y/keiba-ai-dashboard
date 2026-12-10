@@ -1,0 +1,72 @@
+from core.course_evidence_comparison import (
+    best_course, course_html, evidence, evidence_cell, evidence_tabs, live_projection,
+)
+
+def runner(venue="園田", distance=1400, mode="nar"):
+    return {
+        "no": 1, "name": "試験馬", "mode": mode,
+        "race_context": {"race_date": "2026-12-11"},
+        "explorer_facts": {
+            "current_condition": {"venue": venue, "surface": "ダ", "distance": distance},
+            "runs": [
+                {"label": "前走", "date": "2026-12-01", "finish": "2着",
+                 "venue": venue, "surface": "ダ", "distance": distance,
+                 "finish_time": "1:30.4", "past_going": "良",
+                 "past_late3f_rank": 2, "past_late3f_field": 10,
+                 "past_head_count": 10, "past_late3f_seconds": 37.2},
+                {"label": "2走前", "date": "2026-11-20", "finish": "4着",
+                 "venue": venue, "surface": "ダ", "distance": distance,
+                 "finish_time": "1:28.0", "past_going": "重",
+                 "past_late3f_rank": 4, "past_late3f_field": 10,
+                 "past_late3f_seconds": 38.2},
+                {"label": "3走前", "date": "2026-12-11", "finish": "1着",
+                 "venue": venue, "surface": "ダ", "distance": distance,
+                 "finish_time": "1:25.0", "past_going": "良",
+                 "past_late3f_rank": 1, "past_late3f_field": 10,
+                 "past_late3f_seconds": 36.0},
+            ],
+        },
+    }
+
+def test_course_only_single_observed_best():
+    h=runner()
+    b=best_course(h)
+    assert (b["method"],b["hits"],b["races"]) == ("4角想定",70,104)
+    html=course_html([h])
+    assert "67.3%" in html and "純能力" not in html and "基本複合" not in html
+    assert "配点・並び順・選択馬は変更しません" in html
+
+def test_course_tie_uses_simpler_and_insufficient_stays_unknown():
+    assert best_course(runner("船橋",1200))["method"] == "純能力"
+    assert best_course(runner("園田",820)) is None
+    assert best_course(runner("東京",1600,"jra")) is None
+    assert "研究データなし" in course_html([runner("園田",820)])
+    h=runner()
+    h["race_context"]["race_date"]="2026-12-10"
+    assert "当時の発走前情報ではありません" in course_html([h])
+
+def test_dated_clock_late_and_no_grade_mutation():
+    h=runner()
+    row={"rank": 2, "condition_attention": "同級好走", "research_sabcd": "A",
+         "independent_ai_sabcd_score": .523}
+    e=evidence(h,row)
+    assert e["evidence_clock"] == 90.4
+    assert (e["evidence_late_count"],e["evidence_late_n"]) == (1,2)
+    assert e["evidence_ai_points"] == 52.300000000000004 or round(e["evidence_ai_points"],1)==52.3
+    schema=[{"key":"research_sabcd","label":"SABCD","type":"grade"},
+            {"key":"ability","label":"純能力","type":"number","table_hidden":True}]
+    original={"1":row}
+    cols,cells=live_projection([h],schema,original)
+    assert "research_sabcd" not in [s["key"] for s in cols]
+    assert not next(s for s in cols if s["key"]=="ability")["table_hidden"]
+    assert original["1"] == row and "evidence_clock" not in row
+    assert "1:30.4" in evidence_cell(cells["1"],"evidence_clock")
+    assert "実績比較" in evidence_tabs([h],cells)
+
+def test_missing_and_invalid_observations_are_not_zero():
+    h=runner()
+    h["explorer_facts"]["runs"]=[]
+    e=evidence(h,{"condition_attention":"未確認","independent_ai_sabcd_score":1.5})
+    assert e["evidence_clock"] is None and e["evidence_late_count"] is None
+    assert e["evidence_ai_points"] is None
+    assert "未取得" in evidence_cell(e,"evidence_clock")

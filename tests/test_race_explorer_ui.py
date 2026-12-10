@@ -8,7 +8,11 @@ from core.final_candidate_selection import formal_score
 from core.game_race_ui import build_view, document, frame_number
 from core.prediction_table_ui import prediction_table_records
 from core.race_explorer_common import index_html, number_badge, value
-from core.race_explorer_columns import columns
+from core.race_explorer_columns import columns, records as comparison_records
+from core.course_evidence_comparison import live_projection
+
+def live_columns(view):
+    return live_projection(view, columns(view), comparison_records(view, career=True))[0]
 from core.race_explorer_ui import lineup_html
 
 
@@ -58,7 +62,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#clear-user-selection').text == '選択クリア'
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'current_form_rank', 'running_late_count', 'running_front_count', 'jockey_place_rate', 'research_sabcd']
+        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -71,29 +75,31 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert '同場同距離指数' not in headers
     assert 'オッズ単複' in headers and '脚質・位置' in headers
     assert headers[-2:] == ['クラス', '前走クラス']
-    assert '独立AI点（研究）' in headers and '新統合AI点（試験）' in headers
+    assert 'AI馬券内参考値（未校正）' in headers and '正式評価順位' in headers
+    assert not {'SABCD', '新統合AI点（試験）', '独立AI点（研究）'}.intersection(headers)
+    assert doc.select_one('#course-research-best')
     assert '4角想定' not in headers and '序盤傾向' not in headers
-    specs=columns(view)
+    specs=live_columns(view)
     keys=[spec['key'] for spec in specs]
     table_keys=[spec['key'] for spec in specs if not spec.get('table_hidden') and spec['key'] not in ('record_venue','record_distance')]
     assert [header['data-column'] for header in lineup.select('.explorer-table th')]==table_keys
     assert not lineup.select('th.col-popularity, td.col-popularity')
     assert lineup.select('th.col-odds, td.col-odds')
-    assert lineup.select_one('#lineup-sort option[value="running_late_count"]').text == '末脚（回数）'
+    assert lineup.select_one('#lineup-sort option[value="evidence_late_count"]').text == '末脚（上がり3位内）'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
     assert [option['value'] for option in lineup.select('#filter-column option')]==keys
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','current_form_rank','running_late_count','running_front_count','jockey_place_rate','research_sabcd'}
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
     assert '純能力' in headers
-    assert headers.index('SABCD') + 1 == headers.index('純能力')
+    assert headers.index('純能力') + 1 == headers.index('AI馬券内参考値（未校正）')
     assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'no'
     assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
-    assert not lineup.select_one('#lineup-grade-visible').has_attr('checked')
-    assert not lineup.select_one('#lineup-independent-visible').has_attr('checked')
-    assert not lineup.select_one('#lineup-trial-visible').has_attr('checked')
+    assert not lineup.select_one('#lineup-grade-visible')
+    assert not lineup.select_one('#lineup-independent-visible')
+    assert not lineup.select_one('#lineup-trial-visible')
     assert not lineup.select('.col-rank')
     assert 'rank' in keys
     assert 'age' not in table_keys and 'age' in keys
@@ -122,7 +128,7 @@ def test_normal_workspace_hides_final_scores_and_shows_ten_independent_analyses(
     assert payload['active_model'] == 'A'
     assert payload['experience'] == 'race-comparison'
     assert [horse['sort']['score'] for horse in payload['horses']] == [formal_score(horse) for horse in view]
-    assert payload['columns']==columns(view)
+    assert payload['columns']==live_columns(view)
     assert all(horse['values']['user'] is False for horse in payload['horses'])
     assert [horse['values']['score'] for horse in payload['horses']]==[formal_score(horse) for horse in view]
     table_rows = doc.select('#lineup-workspace tr[data-horse]')
@@ -253,8 +259,8 @@ def test_research_sabcd_does_not_change_real_view_formal_marks_and_scores(mode):
     html=BeautifulSoup(document(view, info["race_id"]), "html.parser")
     # The research letter is display-only and not part of the official
     # prediction table or stored records.
-    assert html.select_one("th.col-research_sabcd .column-label").text=="SABCD"
-    assert html.select("#lineup-workspace td.col-research_sabcd")
+    assert not html.select("#lineup-workspace .col-research_sabcd")
+    assert html.select("#lineup-workspace td.col-evidence_ai_points")
     assert not html.select("#lineup-workspace td.col-research_sabcd_weight_class")
     assert html.select_one(".detail-basic") or html.select_one("#detail-analysis")
     assert (rows,original)==snapshot
@@ -283,8 +289,9 @@ def test_research_grade_tints_only_its_cell_in_normal_and_postrace_tables(mode):
         review_html(view, {"race_id": info["race_id"], "runners": [],
                            "payouts": [], "source": "検証用"}), "html.parser"
     )
-    for document, parent in ((normal, "#lineup-workspace"),
-                             (review, "#postrace-review")):
+    assert not normal.select(".col-research_sabcd, .research-tier-S, .research-tier-A, .research-tier-B, .research-tier-C, .research-tier-D")
+    assert len(normal.select("td.col-evidence_ai_points")) == len(view)
+    for document, parent in ((review, "#postrace-review"),):
         trs = document.select(parent + " .explorer-table tbody tr")
         trs = [tr for tr in trs if tr.select_one("td.col-research_sabcd")]
         for index, tier in enumerate(tiers):
@@ -342,12 +349,11 @@ def test_retrospective_grade_label_is_explicit_and_explained(mode):
     html = BeautifulSoup(lineup_html(view), "html.parser")
     # Provenance belongs in a single lineup note and in the grade tooltip,
     # never as repeated bait-like text beneath every S/A/B/C/D badge.
-    assert html.select_one("#lineup-workspace td.col-research_sabcd .research-sabcd-retro") is None
-    cell = html.select_one("#lineup-workspace td.col-research_sabcd")
-    assert cell.select_one(".research-sabcd") is None
+    assert not html.select("#lineup-workspace .col-research_sabcd")
+    cell = html.select_one("#lineup-workspace td.col-evidence_ai_points")
     assert "未取得" in cell.text
-    assert "後付け" not in cell.text
     assert "後日算出が含まれます" in html.get_text()
+    assert "当時の発走前予想ではありません" in html.get_text()
 
 
 @pytest.mark.parametrize("mode", ["jra", "nar"])
@@ -369,7 +375,8 @@ def test_paper_running_style_four_boxes_and_saved_positions(mode):
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     heads = [cell.get("data-column") for cell in doc.select("#lineup-workspace th")]
     assert "ability" in heads
-    assert heads.index("research_sabcd") + 1 == heads.index("ability")
+    assert "research_sabcd" not in heads
+    assert heads.index("ability") + 1 == heads.index("evidence_ai_points")
     assert "star" not in heads and "away" not in heads
     assert "place_odds" not in heads and "corner" not in heads
     for no, idx, position in ((1, 0, "序盤2 / 4角4"),
@@ -631,13 +638,11 @@ def test_verified_new_grade_only_and_clickable():
             status="display_v1_uncalibrated", grade="B", classification_value=.35)
     before = deepcopy(view)
     doc = BeautifulSoup(lineup_html(view), "html.parser")
-    assert not doc.select(".independent-ai-points")
-    assert not doc.select(".independent-ai-position")
-    assert doc.select_one('#lineup-sort option[value="research_sabcd"]').text == "SABCD順"
-    assert len(doc.select("td.col-research_sabcd button.sabcd-center-button[data-horse-open]")) == 3
-    for cell in doc.select(".independent-ai-evaluation"):
-        assert cell.select_one(".independent-ai-grade-row").text == "B"
-        assert not cell.select_one(".independent-ai-score-row")
+    assert [x.text for x in doc.select(".independent-ai-points")] == ["48.6", "42.3", "31.2"]
+    assert [x.text for x in doc.select(".independent-ai-position")] == ["(1位)", "(2位)", "(3位)"]
+    assert not doc.select(".col-research_sabcd, .independent-ai-grade-row")
+    assert not doc.select_one('#lineup-sort option[value="research_sabcd"]')
+    assert len(doc.select("td.col-name button[data-horse-open]")) == 3
     assert view == before
 
 
@@ -661,15 +666,14 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.07-60" in lineup.select_one(".comparison-release").text
+    assert "2026.12.10-evidence-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
-    for key in ("no", "name", "odds", "ability", "research_sabcd",
-                "independent_ai_points", "unified_trial_points"):
+    for key in ("no", "name", "odds", "ability", "evidence_ai_points", "evidence_formal_rank"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
     for key, group in (("jockey","fit"), ("record_venue_distance","fit"),
-                       ("run_old","recent"), ("run_latest","recent"), ("style","position")):
+                       ("run_old","recent"), ("run_latest","recent"), ("style","position"), ("evidence_clock","fit"), ("evidence_late_count","recent"), ("evidence_class","fit")):
         header = lineup.select_one(f'th[data-column="{key}"]')
         assert group in header["data-view-group"].split()
         assert all(group in cell["data-view-group"].split()
@@ -689,14 +693,14 @@ def test_compact_lineup_preserves_all_columns_and_exact_widths():
     assert sum(phone[k] for k in ("user", "no", "name", "odds", "jra_body_weight", "research_sabcd")) == 342
     assert phone["jra_body_weight"] == phone["nar_body_weight"] == 78
     headers = lineup.select("thead th[data-column]")
-    assert [h["data-column"] for h in headers] == [s["key"] for s in columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
+    assert [h["data-column"] for h in headers] == [s["key"] for s in live_columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     for h in headers:
         key = h["data-column"]
         expected = f"--cell-width:{widths.get(key,88)}px;--cell-phone-width:{phone.get(key,72)}px"
         assert h["style"] == expected
         assert all(cell["style"] == expected for cell in lineup.select(f"tbody td.col-{key}"))
     assert lineup.select_one(".lineup-control-panel .lineup-view-tabs")
-    assert lineup.select_one(".lineup-control-panel .lineup-evaluation-switches")
+    assert not lineup.select_one(".lineup-control-panel .lineup-evaluation-switches")
     assert lineup.select_one(".lineup-reading-guide")
     assert lineup.select(".jockey-evidence .jockey-stat")
     assert lineup.select(".jockey-evidence .jockey-transition")
@@ -733,7 +737,8 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert lineup.select_one('#filter-column option[value="jockey_change"]')
     assert lineup.select(".jockey-evidence .jockey-transition")
     assert keys[keys.index("distance"):keys.index("distance")+2] == ["distance", "course"]
-    assert keys[keys.index("research_sabcd"):keys.index("research_sabcd")+3] == ["research_sabcd","ability","record_venue_distance"]
+    assert "research_sabcd" not in keys
+    assert keys[keys.index("ability"):keys.index("ability")+4] == ["ability","evidence_ai_points","evidence_formal_rank","record_venue_distance"]
     assert keys[-2:] == ["condition_attention","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
@@ -1115,7 +1120,8 @@ def test_full_lineup_restored_without_overview_and_keeps_evidence():
             assert lineup.select_one('tr[data-horse="14"] td.col-ability .missing-cell').text == "未取得"
         headers=[h["data-column"] for h in lineup.select("thead th[data-column]")]
         assert headers[headers.index("name")+1]=="odds"
-        assert headers[headers.index("research_sabcd")+1]=="ability"
+        assert "research_sabcd" not in headers
+        assert headers[headers.index("ability")+1]=="evidence_ai_points"
         assert view==before
 
 
