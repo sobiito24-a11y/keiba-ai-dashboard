@@ -91,7 +91,7 @@ def prior_runs(horse):
     cutoff = day(ctx.get("race_date") or ctx.get("date") or ctx.get("開催日"))
     if not cutoff:
         return []
-    all_runs = (horse.get("explorer_facts") or {}).get("runs") or ()
+    all_runs = horse.get("class_margin_runs") or (horse.get("explorer_facts") or {}).get("runs") or ()
     dated = {}
     duplicates = set()
     for run in all_runs:
@@ -120,6 +120,10 @@ def comparison_rows(view, cells):
         basic = dict(no=horse.get("no"), name=horse.get("name"), ability=row.get("ability_rank"),
                      corner=row.get("corner"), clock=row.get("evidence_clock"))
         runs = prior_runs(horse)
+        if horse.get("class_margin_runs"):
+            clocks=[seconds(run.get("finish_time")) for run in runs if current and condition(run)==current and text(run.get("past_going"))=="良"]
+            clocks=[t for t in clocks if t is not None]
+            basic["clock"]=min(clocks) if clocks else None
         if not runs:
             rows.append(dict(basic, cls=None, finish=None, margin=None, late=None, actual=None, label="過去走未取得"))
         for run in runs:
@@ -165,7 +169,7 @@ def panel_html(view, cells):
     for r in comparison_rows(view,cells):
         cls = r["cls"] or "unknown"
         m = r["margin"]
-        margin = "未取得" if m is None else format(m,"+.1f") if m else "0.0"
+        margin = "未取得" if m is None else format(m,"+f") if m else "0.0"
         color = 'color:#16834c;font-weight:bold' if highlight(r) else ''
         late_style = 'color:#16834c;font-weight:bold' if r["late"] and r["late"] <= 3 else ''
         past = fmt(r["label"]) + (("<br><small>"+fmt(r.get("date"))+" "+fmt(r.get("venue"))+" "+fmt(r.get("distance"))+"</small>") if r.get("date") else "")
