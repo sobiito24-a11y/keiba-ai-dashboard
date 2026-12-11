@@ -85,6 +85,9 @@ def _runs(profile, metrics, race_info):
             for key in ("date", "finish", "venue", "surface", "distance", "turn",
                         "class_raw", "class_grade_raw", "race_name", "race_id", "passing_order")
         })
+        for key in ('finish_margin','finish_time','past_going','past_late3f_seconds','past_late3f_rank','past_late3f_field','past_head_count','past_corner4','official_class_label','official_class_source'):
+            if key in run:
+                item[key] = run[key]
         index = number(run.get("time_index"))
         item.update(time_index=index, condition=_condition(run),
                     is_maximum=bool(metric.get("is_maximum")) and index is not None
