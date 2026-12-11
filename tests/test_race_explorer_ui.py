@@ -62,7 +62,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#clear-user-selection').text == '選択クリア'
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate']
+        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -75,7 +75,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert '同場同距離指数' not in headers
     assert 'オッズ単複' in headers and '脚質・位置' in headers
     assert headers[-2:] == ['クラス', '前走クラス']
-    assert 'AI馬券内参考値（未校正）' in headers and '正式評価順位' in headers
+    assert '独立AI馬券内参考値' in headers and '正式評価順位' in headers
     assert not {'SABCD', '新統合AI点（試験）', '独立AI点（研究）'}.intersection(headers)
     assert doc.select_one('#course-research-best')
     assert '4角想定' not in headers and '序盤傾向' not in headers
@@ -89,12 +89,12 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
     assert [option['value'] for option in lineup.select('#filter-column option')]==keys
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate'}
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
     assert '純能力' in headers
-    assert headers.index('純能力') + 1 == headers.index('AI馬券内参考値（未校正）')
+    assert headers.index('純能力') + 1 == headers.index('独立AI馬券内参考値')
     assert lineup.select_one('#lineup-sort option[selected]')['value'] == 'no'
     assert lineup.select_one('#lineup-direction option[selected]')['value'] == 'asc'
     assert not lineup.select_one('#lineup-grade-visible')
@@ -666,7 +666,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.10-evidence-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.11-course-sort-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -738,7 +738,7 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert lineup.select(".jockey-evidence .jockey-transition")
     assert keys[keys.index("distance"):keys.index("distance")+2] == ["distance", "course"]
     assert "research_sabcd" not in keys
-    assert keys[keys.index("ability"):keys.index("ability")+4] == ["ability","evidence_ai_points","evidence_formal_rank","record_venue_distance"]
+    assert keys[keys.index("ability"):keys.index("ability")+5] == ["ability","evidence_ai_points","evidence_formal_rank","evidence_base_mix","record_venue_distance"]
     assert keys[-2:] == ["condition_attention","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
