@@ -595,6 +595,7 @@
 
 /* Class-margin controls: local display only; no prediction or selection changes. */
 (() => {
+  if (typeof document === 'undefined') return;
   const panel = document.getElementById('class-margin-panel');
   if (!panel) return;
   const cls = panel.querySelector('#class-margin-class');
