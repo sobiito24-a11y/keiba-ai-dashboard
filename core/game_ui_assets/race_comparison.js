@@ -489,6 +489,16 @@
       refresh();
     });
   }
+  const evaluationToggle = byId('lineup-evaluation-visible');
+  if (evaluationToggle) {
+    state.evaluationVisible = saved.evaluationVisible === true;
+    evaluationToggle.checked = state.evaluationVisible;
+    evaluationToggle.addEventListener('change', () => {
+      state.evaluationVisible = evaluationToggle.checked;
+      persist();
+      resize();
+    });
+  }
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
   byId('lineup-filter').addEventListener('change', event => {state.selectedOnly = event.target.value === 'selected'; refresh();});

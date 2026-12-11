@@ -1185,3 +1185,9 @@
 @media(max-width:700px){.race-explorer #matchup-panel .same-condition-table :is(th,td){font-size:10px!important;padding:5px 3px!important}}
 .race-explorer .compact-stable-note{padding:10px;background:#fff;border:1px solid #d1dce4;border-radius:6px;font-size:12px;white-space:normal;overflow-wrap:anywhere;color:#263d50}
 .race-explorer .compact-stable-note p{margin:5px 0;line-height:1.6}
+
+/* Optional evaluation columns: presentation only; sort/filter data remain intact. */
+.race-explorer #lineup-workspace .lineup-evaluation-toggle{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.race-explorer #lineup-workspace:not(:has(#lineup-evaluation-visible:checked)) .explorer-table :is(.col-ability,.col-evidence_ai_points,.col-evidence_formal_rank,.col-evidence_base_mix){display:none!important}
+.race-explorer #lineup-workspace .explorer-table{--hidden-desktop:var(--evaluation-width,0px);--hidden-phone:var(--evaluation-mobile-width,0px)}
+.race-explorer #lineup-workspace:has(#lineup-evaluation-visible:checked) .explorer-table{--hidden-desktop:0px;--hidden-phone:0px}
