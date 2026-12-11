@@ -592,3 +592,34 @@
     });
   }, 0);
 })();
+
+/* Class-margin controls: local display only; no prediction or selection changes. */
+(() => {
+  const panel = document.getElementById('class-margin-panel');
+  if (!panel) return;
+  const cls = panel.querySelector('#class-margin-class');
+  const limit = panel.querySelector('#class-margin-limit');
+  const rows = Array.from(panel.querySelectorAll('[data-class-margin-row]'));
+  const empty = panel.querySelector('#class-margin-empty');
+  function refreshMargins() {
+    let count = 0;
+    for (const row of rows) {
+      const group = row.dataset.class;
+      row.hidden = cls.value !== 'all' && group !== cls.value;
+      if (!row.hidden) count++;
+      const value = row.querySelector('[data-class-margin-value]');
+      const margin = row.dataset.margin === '' ? null : Number(row.dataset.margin);
+      const known = margin !== null && Number.isFinite(margin);
+      const emphasis = known && (
+        ((group === '上位' || group === '同級') && margin <= Number(limit.value)) ||
+        (group === '下位' && row.dataset.finish === '1' && margin <= -0.3)
+      );
+      value.style.color = emphasis ? '#16834c' : '';
+      value.style.fontWeight = emphasis ? 'bold' : '';
+    }
+    empty.hidden = count !== 0;
+  }
+  cls.addEventListener('change', refreshMargins);
+  limit.addEventListener('change', refreshMargins);
+  refreshMargins();
+})();
