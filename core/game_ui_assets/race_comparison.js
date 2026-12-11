@@ -193,7 +193,7 @@
     for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
-  const layoutRevision = '2026.12.10-evidence-1';
+  const layoutRevision = '2026.12.11-course-sort-1';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
@@ -444,7 +444,7 @@
     persist();
     resize();
   }
-  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count'].includes(key) ? 'desc' : 'asc';
+  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count'].includes(key) ? 'desc' : 'asc';
   function sortBy(key, toggle = false) {
     if (!specs.has(key)) return;
     state.direction = toggle && state.sort === key ? state.direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);

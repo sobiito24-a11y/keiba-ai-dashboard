@@ -38,9 +38,11 @@ def test_course_only_single_observed_best():
 
 def test_course_tie_uses_simpler_and_insufficient_stays_unknown():
     assert best_course(runner("船橋",1200))["method"] == "純能力"
-    assert best_course(runner("園田",820)) is None
-    assert best_course(runner("東京",1600,"jra")) is None
-    assert "研究データなし" in course_html([runner("園田",820)])
+    assert best_course(runner("園田",820))["provisional"] is True
+    assert best_course(runner("東京",1600,"jra"))["provisional"] is True
+    assert "参考値・比較30R未満" in course_html([runner("園田",820)])
+    assert best_course(runner("札幌",1700,"jra")) is None
+    assert "共通比較 0R" in course_html([runner("札幌",1700,"jra")])
     h=runner()
     h["race_context"]["race_date"]="2026-12-10"
     assert "当時の発走前情報ではありません" in course_html([h])
@@ -70,3 +72,42 @@ def test_missing_and_invalid_observations_are_not_zero():
     assert e["evidence_clock"] is None and e["evidence_late_count"] is None
     assert e["evidence_ai_points"] is None
     assert "未取得" in evidence_cell(e,"evidence_clock")
+
+
+def test_all_courses_and_exact_sort_label():
+    from core.course_research_data import COURSES
+    from core.course_evidence_comparison import SORT_KEYS, METHODS
+    assert len(COURSES) == 150
+    assert sum(row[1] > 0 for row in COURSES.values()) == 113
+    assert sum(row[1] >= 30 for row in COURSES.values()) == 19
+    for (mode,venue,surface,distance), row in COURSES.items():
+        h=runner(venue,distance,mode)
+        h["explorer_facts"]["current_condition"]["surface"]=surface
+        best=best_course(h)
+        if not row[1]:
+            assert best is None
+        else:
+            assert best["method"] == METHODS[SORT_KEYS.index(best["sort_key"])]
+            assert best["hits"] == max(row[2:])
+    h=runner("名古屋",1500)
+    b=best_course(h)
+    assert (b["method"],b["sort_key"],b["hits"],b["races"]) == ("独立AI馬券内参考値","evidence_ai_points",60,109)
+    assert "55.0%" in course_html([h])
+
+def test_frozen_reference_sort_and_no_future_leak():
+    from copy import deepcopy
+    from core.course_basic_reference import reference_scores, percentile
+    assert percentile([1,2,2,None]) == [1/3,2.5/3,2.5/3,None]
+    assert percentile([1,2,2,None],False) == [1,1.5/3,1.5/3,None]
+    view=[dict(runner(),no=i) for i in range(1,5)]
+    rows={str(i):dict(ability=100-i,corner=i,distance=100-i) for i in range(1,5)}
+    old=deepcopy((view,rows))
+    scores=reference_scores(view,rows)
+    assert all(v is not None and 0<v<100 for v in scores.values())
+    assert list(scores.values()) == sorted(scores.values(),reverse=True)
+    assert (view,rows)==old
+    for h in view:h["race_context"]["race_date"]="2026-12-10"
+    assert all(v is None for v in reference_scores(view,rows).values())
+    for h in view:h["race_context"]["race_date"]="2026-12-11"
+    rows["1"]["corner"]=None
+    assert all(v is None for v in reference_scores(view,rows).values())
