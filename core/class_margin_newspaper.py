@@ -42,7 +42,7 @@ def capture(html, race_id, race_date, mode):
         seen = set()
         for i,cell in enumerate(block.select(".Past_Wrapper li.Past")[:3]):
             links = {pid for a in cell.select("a[href]") for pid in re.findall(r'(?:/race/|race_id=)(20\d{10})(?!\d)',str(a.get("href") or ""))}
-            mm = re.fullmatch(r'(\d{1,2})/(\d{1,2})\s*([^\d]+)',node_text(cell,".Data01"))
+            mm = re.fullmatch(r'(\d{1,2})/(\d{1,2})\s*([^\d]+?)\s*(?:(\d{1,2})R)?',node_text(cell,".Data01"))
             surface = re.fullmatch(r'(芝|ダ)(\d{3,4})(?:m)?',node_text(cell,".Data09"))
             finish = integer(node_text(cell,".Data04"))
             if len(links)!=1 or not mm or not surface or not finish:
@@ -52,24 +52,26 @@ def capture(html, race_id, race_date, mode):
                 when = date(int(pid[:4]),int(mm[1]),int(mm[2]))
             except ValueError:
                 continue
-            if when>=cutoff or (mode=="nar" and pid[6:10]!=when.strftime("%m%d")) or when in seen:
+            if (mm[4] and int(mm[4])!=int(pid[-2:])) or when>=cutoff or (mode=="nar" and pid[6:10]!=when.strftime("%m%d")) or when in seen:
                 continue
             seen.add(when)
             margin = signed_margin(node_text(cell,".Data23"),finish)
             clock = node_text(cell,".Data12")
             going = node_text(cell,".Data11")
+            going = {"稍":"稍重","不":"不良"}.get(going,going)
             heads_match = re.match(r'(\d+)頭',node_text(cell,".Data05"))
             heads = int(heads_match[1]) if heads_match else None
             late_node = cell.select_one(".Data21")
             rank_match = re.search(r'\bRankData_(\d+)\b'," ".join(late_node.get("class",[]))) if late_node else None
-            late_seconds = node_text(cell,".Data21")
+            late_match = re.fullmatch(r"(?:後\\s*)?(\\d{2}\\.\\d)",node_text(cell,".Data21"))
+            late_seconds = late_match[1] if late_match else None
             corners = [integer(c.get_text(strip=True)) for c in cell.select(".Corner")]
-            corners = [c for c in corners if c and heads and c<=heads]
+            corner = corners[-1] if corners and corners[-1] and heads and corners[-1]<=heads else None
             item = dict(label=("前走","2走前","3走前")[i],date=when.isoformat(),race_id=pid,
                         venue=mm[3].strip(),surface=surface[1],distance=int(surface[2]),finish=str(finish),
                         race_name=node_text(cell,".RaceName"),finish_margin=str(margin) if margin is not None else None,
                         finish_time=clock if seconds(clock) is not None else None,past_going=going if going in ("良","稍重","重","不良") else None,
-                        past_head_count=heads,past_corner4=corners[-1] if corners else None,
+                        past_head_count=heads,past_corner4=corner,
                         past_late3f_seconds=late_seconds,past_late3f_rank=int(rank_match[1]) if rank_match else None,
                         past_late3f_field=heads)
             if late_rank(item) is None:
