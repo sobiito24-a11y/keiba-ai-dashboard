@@ -156,7 +156,7 @@ def test_folded_review_mirrors_exact_visible_columns_then_appends_results(mode):
     # The historical review retains its original archived schema, while the live
     # projection intentionally omits SABCD and adds separate evidence.
     assert "SABCD" not in original_headers
-    assert "AI馬券内参考値（未校正）" in original_headers
+    assert "独立AI馬券内参考値" in original_headers
     assert "正式評価順位" in original_headers
     expected_headers = [s["label"] for s in columns(view, review=True) if not s.get("table_hidden")]
     assert "SABCD" in expected_headers
