@@ -9,29 +9,12 @@ from html import escape
 import re
 import unicodedata
 
-# Race count, wide BOX hits: ability, corner, saved AI, basic composite.
-COURSES = {
-    '佐賀 ダ 1300': (36, 22, 23, 25, 23),
-    '佐賀 ダ 1400': (86, 54, 53, 58, 59),
-    '名古屋 ダ 1500': (109, 56, 54, 60, 57),
-    '園田 ダ 1230': (32, 20, 16, 21, 22),
-    '園田 ダ 1400': (104, 55, 70, 62, 60),
-    '大井 ダ 1200': (36, 13, 22, 21, 16),
-    '大井 ダ 1600': (36, 19, 13, 21, 21),
-    '川崎 ダ 1400': (30, 12, 15, 16, 19),
-    '水沢 ダ 1400': (37, 19, 15, 17, 20),
-    '盛岡 ダ 1400': (45, 24, 20, 23, 26),
-    '笠松 ダ 1400': (57, 36, 33, 35, 34),
-    '船橋 ダ 1200': (31, 18, 12, 14, 18),
-    '金沢 ダ 1400': (56, 35, 39, 41, 40),
-    '金沢 ダ 1500': (61, 34, 32, 37, 40),
-    '門別 ダ 1000': (54, 36, 23, 34, 38),
-    '門別 ダ 1200': (33, 19, 18, 21, 21),
-    '高知 ダ 1300': (37, 23, 22, 27, 31),
-    '高知 ダ 1400': (34, 16, 18, 21, 22),
-    '高知 ダ 1600': (32, 20, 18, 23, 23),
-}
-METHODS = ('純能力', '4角想定', '保存済みAI評価', '基本複合（研究）')
+from .course_research_data import COURSES
+from .course_basic_reference import reference_scores
+
+METHODS = ('純能力', '4角想定', '独立AI馬券内参考値', '基本複合（研究）')
+SORT_KEYS = ('ability', 'corner', 'evidence_ai_points', 'evidence_base_mix')
+
 CUTOFF = date(2026, 12, 10)
 
 def mapping(v):
@@ -57,18 +40,18 @@ def condition(v):
 def current_condition(horse):
     return condition(mapping(horse.get('explorer_facts')).get('current_condition')) or condition(horse.get('race_context'))
 
-def best_course(horse):
+def course_record(horse):
     key = current_condition(horse)
-    if horse.get('mode') != 'nar' or not key:
+    return COURSES.get((horse.get('mode'), *key)) if key else None
+
+def best_course(horse):
+    data = course_record(horse)
+    if not data or not data[1]:
         return None
-    data = COURSES.get(' '.join(map(str, key)))
-    if not data or data[0] < 30:
-        return None
-    n, *hits = data
-    # Fixed tie rule: simpler single material first; no future winner guarantee.
+    total, n, *hits = data
     winner = max(range(len(hits)), key=hits.__getitem__)
-    return dict(method=METHODS[winner], hits=hits[winner], races=n,
-                rate=100*hits[winner]/n)
+    return dict(method=METHODS[winner], sort_key=SORT_KEYS[winner], hits=hits[winner],
+                races=n, total=total, rate=100*hits[winner]/n, provisional=n<30)
 
 def course_html(view):
     if not view:
@@ -81,12 +64,19 @@ def course_html(view):
     target = day(ctx.get('race_date') or ctx.get('date') or ctx.get('開催日'))
     prefix = '<section class="overview-accordion" id="course-research-best" style="padding:12px;margin:8px 0"><strong>コース研究｜'+escape(label)+'</strong>'
     if best is None:
-        return prefix+'<p class="help">比較30R以上の研究データなし。評価方式は固定しません。</p></section>'
+        record = course_record(h)
+        detail = f'結果照合 {record[0]}R・共通比較 0R。' if record else '該当コースの研究データなし。'
+        return prefix+'<p class="help">未検証：'+detail+'評価方式は固定しません。</p></section>'
     note = '開催後の研究情報（当時の発走前情報ではありません）。' if not target or target <= CUTOFF else ''
+    sample = '参考値・比較30R未満。' if best['provisional'] else ''
+    model_note = ('基本複合は同じ7材料を使用した12/10までの固定再学習参考値。'
+                  '過去開催・入力不足では未取得。過去の学習値と同一ではありません。'
+                  if best['sort_key'] == 'evidence_base_mix' else
+                  '独立AI馬券内参考値は未校正。' if best['sort_key']=='evidence_ai_points' else '')
     return (prefix+'<p style="margin:6px 0"><b>'+escape(best['method'])+'</b>　'
             +f'<strong>{best["rate"]:.1f}%</strong> <small>（{best["hits"]}/{best["races"]}R）</small></p>'
-            +'<p class="help">過去の3頭ワイドBOX的中率・4方式比較の最高観測値。2026/12/10までの研究。'
-            +'同率は単純な方式優先。回収率・今後の精度を保証しません。'+note
+            +'<p class="help">'+sample+'過去の3頭ワイドBOX的中率・4方式比較の最高観測値。2026/12/10までの研究。'
+            +'同率は単純な方式優先。回収率・今後の精度を保証しません。'+note+model_note
             +'配点・並び順・選択馬は変更しません。</p></section>')
 
 def integer(v):
@@ -165,7 +155,7 @@ def evidence(horse, row):
                 evidence_clock_n=len(clocks))
 
 NEW_COLUMNS = (
-    ('evidence_ai_points','AI馬券内参考値（未校正）','number'),
+    ('evidence_ai_points','独立AI馬券内参考値','number'),
     ('evidence_formal_rank','正式評価順位','rank'),
     ('evidence_class','クラス好走','text'),
     ('evidence_late_count','末脚（上がり3位内）','number'),
@@ -182,14 +172,18 @@ def live_projection(view, schema, cells):
     for s in visible:
         if s['key'] == 'ability':
             s['table_hidden'] = False
+            s['label'] = METHODS[0]
     at = next((i+1 for i,s in enumerate(visible) if s['key']=='ability'),len(visible))
     visible[at:at] = [dict(key=k,label=l,type=t) for k,l,t in NEW_COLUMNS[:2]]
+    visible.insert(at+2, dict(key=SORT_KEYS[3], label=METHODS[3], type='number'))
     at = next((i for i,s in enumerate(visible) if s['key']=='condition_attention'),len(visible))
     visible[at:at] = [dict(key=k,label=l,type=t) for k,l,t in NEW_COLUMNS[2:]]
     rows = {str(k):dict(v) for k,v in cells.items()}
     for horse in view:
         row = rows[str(horse['no'])]
         row.update(evidence(horse,row))
+    for no, score in reference_scores(view, rows).items():
+        rows[no][SORT_KEYS[3]] = score
     return visible,rows
 
 def evidence_cell(row,key):
@@ -199,6 +193,8 @@ def evidence_cell(row,key):
     if key == 'evidence_ai_points':
         rank = integer(row.get('independent_ai_rank'))
         return f'<b class="independent-ai-points">{v:.1f}</b><small class="independent-ai-position">({rank}位)</small>' if rank else f'<b class="independent-ai-points">{v:.1f}</b><small>参考値</small>'
+    if key == 'evidence_base_mix':
+        return f'<b>{v:.1f}</b><small>研究・未校正</small>'
     if key == 'evidence_formal_rank':
         return escape(str(v))+'位'
     if key == 'evidence_late_count':
@@ -233,4 +229,4 @@ def evidence_tabs(view, cells):
 def horse_evidence_html(row):
     return ('<section class="detail-course-evidence"><h4>今回の好走根拠比較</h4>'
             + '<dl>' + ''.join('<dt>'+escape(label)+'</dt><dd>'+evidence_cell(row,key)+'</dd>' for key,label,_ in NEW_COLUMNS)
-            + '</dl><p class="help">観測済みの情報のみ。加点・自動選出は行いません。</p></section>')
+            + '</dl><p class="help">観測済みの情報のみ。独立AIは未校正。加点・自動選出は行いません。</p></section>')
