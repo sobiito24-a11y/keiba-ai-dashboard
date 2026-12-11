@@ -19,7 +19,7 @@ def name_key(value):
 
 def capture(html, race_id, race_date, mode):
     cutoff = day(race_date)
-    if not html or not cutoff or not re.fullmatch(r"20\d{10}",str(race_id)) or mode not in ("jra","nar"):
+    if not isinstance(html,(str,bytes)) or not html or not cutoff or not re.fullmatch(r"20\d{10}",str(race_id)) or mode not in ("jra","nar"):
         return {}
     soup = BeautifulSoup(html,"lxml")
     ids = set()
@@ -40,6 +40,7 @@ def capture(html, race_id, race_date, mode):
             continue
         runs = []
         seen = set()
+        ambiguous = set()
         for i,cell in enumerate(block.select(".Past_Wrapper li.Past")[:3]):
             links = {pid for a in cell.select("a[href]") for pid in re.findall(r'(?:/race/|race_id=)(20\d{10})(?!\d)',str(a.get("href") or ""))}
             mm = re.fullmatch(r'(\d{1,2})/(\d{1,2})\s*([^\d]+?)\s*(?:(\d{1,2})R)?',node_text(cell,".Data01"))
@@ -52,7 +53,10 @@ def capture(html, race_id, race_date, mode):
                 when = date(int(pid[:4]),int(mm[1]),int(mm[2]))
             except ValueError:
                 continue
-            if (mm[4] and int(mm[4])!=int(pid[-2:])) or when>=cutoff or (mode=="nar" and pid[6:10]!=when.strftime("%m%d")) or when in seen:
+            if (mm[4] and int(mm[4])!=int(pid[-2:])) or when>=cutoff or (mode=="nar" and pid[6:10]!=when.strftime("%m%d")) :
+                continue
+            if when in seen:
+                ambiguous.add(when.isoformat())
                 continue
             seen.add(when)
             margin = signed_margin(node_text(cell,".Data23"),finish)
@@ -63,7 +67,7 @@ def capture(html, race_id, race_date, mode):
             heads = int(heads_match[1]) if heads_match else None
             late_node = cell.select_one(".Data21")
             rank_match = re.search(r'\bRankData_(\d+)\b'," ".join(late_node.get("class",[]))) if late_node else None
-            late_match = re.fullmatch(r"(?:後\\s*)?(\\d{2}\\.\\d)",node_text(cell,".Data21"))
+            late_match = re.fullmatch(r"(?:後\s*)?(\d{2}\.\d)",node_text(cell,".Data21"))
             late_seconds = late_match[1] if late_match else None
             corners = [integer(c.get_text(strip=True)) for c in cell.select(".Corner")]
             corner = corners[-1] if corners and corners[-1] and heads and corners[-1]<=heads else None
@@ -77,7 +81,7 @@ def capture(html, race_id, race_date, mode):
             if late_rank(item) is None:
                 item["past_late3f_rank"]=None
             runs.append(item)
-        horses[key] = {"name":name,"runs":runs}
+        horses[key] = {"name":name,"runs":[r for r in runs if r["date"] not in ambiguous]}
     for key in duplicate:
         horses.pop(key,None)
     return dict(version=VERSION,race_id=str(race_id),date=cutoff.isoformat(),mode=mode,horses=horses)
@@ -124,7 +128,8 @@ def overlay(view, result, rid):
             if not when or when>=cutoff:
                 continue
             exact=[r for r in originals if isinstance(r,Mapping) and day(r.get("date"))==when and
-                   condition(r)==condition(run) and integer(r.get("finish"))==integer(run.get("finish"))]
+                   condition(r)==condition(run) and integer(r.get("finish"))==integer(run.get("finish"))
+                   and (not r.get("race_id") or str(r["race_id"])==str(run.get("race_id")))]
             extra = dict(exact[0]) if len(exact)==1 else {}
             extra.update({k:v for k,v in run.items() if v is not None and v!=""})
             merged.append(extra)
