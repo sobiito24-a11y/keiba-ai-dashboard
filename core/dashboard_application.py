@@ -405,25 +405,26 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         '<div class="ka-snapshot-note">保存済み正式予想を表示中。正式予想は再計算しません。当日の好材料・不安材料が未保存の場合のみ、保存材料から参考判定を補います。</div>',
         unsafe_allow_html=True,
     )
-    render_mobile_result(result)
-
-    # Optional research-only display; frozen official predictions are untouched.
+    # A single default forecast presentation, derived only from frozen model inputs.
+    # Historical formal marks and purchase decisions remain unchanged in the archive.
     if not practice:
-        with st.expander("統一予想印（研究版・市場非使用）", expanded=False):
-            st.caption("正式印とは別の比較試験です。保存時の◎○を保持し、独立AIを併用します。購入判断は出しません。")
-            from .unified_marks_shadow import research_marks
-            shadow = research_marks(selected)
-            if shadow["status"] != "shadow":
-                st.info("研究印は未算出：モデル入力不足または不整合（" + shadow["reason"] + "）")
-            else:
-                if not shadow["axis_selected"]:
-                    st.caption("◎なし：軸信頼性の条件未達")
-                for row in shadow["rows"]:
-                    st.text(f"{row['mark']} {row['no']} {row['name']}｜" + "・".join(row["reasons"]))
-                import json
-                st.download_button("研究印ログ（JSON）", json.dumps(shadow, ensure_ascii=False, indent=2),
-                                   file_name=race_id+"_research_marks.json",
+        from .unified_marks_shadow import research_marks
+        shadow = research_marks(selected)
+        if shadow["status"] == "shadow":
+            st.subheader("統一予想 ◎○▲△☆")
+            st.caption("保存時の2モデルを再評価した表示です。旧◎○を候補に保持し、オッズは直接使用しません。保存済み正式予想・購入判断は変更しません。")
+            if not shadow["axis_selected"]:
+                st.caption("◎なし：軸信頼性の条件未達")
+            for row in shadow["rows"]:
+                st.text(f"{row['mark']} {row['no']} {row['name']}｜" + "・".join(row["reasons"]))
+            import json
+            with st.expander("統一予想の検証ログ", expanded=False):
+                st.download_button("統一印ログ（JSON）", json.dumps(shadow, ensure_ascii=False, indent=2),
+                                   file_name=race_id+"_unified_marks.json",
                                    mime="application/json", key="shadow_marks_"+race_id)
+        else:
+            st.markdown("統一予想：保存モデル入力不足・不整合のため未算出。従来の保存予想はそのまま閲覧できます。")
+    render_mobile_result(result)
 
     # Do not rebuild a loaded historical snapshot on ordinary display. Only
     # the explicit Mobile user-selection action is allowed to update it.
