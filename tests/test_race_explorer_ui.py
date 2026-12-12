@@ -674,10 +674,10 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.11-evaluation-toggle-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.12-basic-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
-    assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
+    assert [r["value"] for r in radios] == ["basic", "all", "fit", "recent", "position", "matchup"]
+    assert [r["value"] for r in radios if r.has_attr("checked")] == ["basic"]
     for key in ("no", "name", "odds", "ability", "evidence_ai_points", "evidence_formal_rank"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
     for key, group in (("jockey","fit"), ("record_venue_distance","fit"),
@@ -794,7 +794,7 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
     lineup=soup.select_one("#lineup-workspace")
     assert not lineup.select_one("#lineup-view-compact")
-    assert lineup.select_one("#lineup-view-all").has_attr("checked")
+    assert lineup.select_one("#lineup-view-basic").has_attr("checked")
     assert len(lineup.select("tr[data-horse]"))==9
     assert not lineup.select(".four-slot-cell,.four-original-cell,.four-slot-heading")
     assert len(lineup.select("input[data-user-check]"))==9
@@ -811,7 +811,7 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
     buttons=soup.select("#lineup-workspace [data-four-rank-open]")
     assert not buttons and "four_trials" not in payload
     assert not soup.select_one("#lineup-view-four")
-    assert soup.select_one("#lineup-view-all").has_attr("checked")
+    assert soup.select_one("#lineup-view-basic").has_attr("checked")
     from core.race_explorer_ui import horse_number_order
     by_no={str(h["no"]):h["values"] for h in payload["horses"]}
     assert [r["data-horse"] for r in soup.select("#lineup-workspace tr[data-horse]")] == sorted(
@@ -1118,7 +1118,7 @@ def test_full_lineup_restored_without_overview_and_keeps_evidence():
         before=deepcopy(view)
         doc=BeautifulSoup(document(view,info["race_id"]),"html.parser")
         lineup=doc.select_one("#lineup-workspace")
-        assert lineup.select_one("#lineup-view-all").has_attr("checked")
+        assert lineup.select_one("#lineup-view-basic").has_attr("checked")
         assert not lineup.select_one("#lineup-view-overview")
         assert len(lineup.select("tbody tr[data-horse]"))==14
         assert len(lineup.select(".stacked-condition-line"))==56
@@ -1526,3 +1526,23 @@ def test_archive_download_cache_only_serializes_on_change(monkeypatch):
     assert len(calls)==1
     dashboard.cached_archive_bytes(dict(event))
     assert len(calls)==2
+
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_basic_default_keeps_all_horses_and_detailed_data(mode):
+    _, _, info, view = field(mode, 12)
+    original = deepcopy(view)
+    doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
+    lineup = doc.select_one("#lineup-workspace")
+    assert lineup.select_one("#lineup-view-basic").has_attr("checked")
+    assert not lineup.select_one("#lineup-view-all").has_attr("checked")
+    assert "--basic-width:" in lineup.select_one(".explorer-table")["style"]
+    assert "--basic-mobile-width:" in lineup.select_one(".explorer-table")["style"]
+    assert len(lineup.select("tr[data-horse]")) == 12
+    assert len(lineup.select("td.col-ability")) == 12
+    assert len(lineup.select("td.col-evidence_ai_points")) == 12
+    assert lineup.select_one("th.col-run_latest")
+    assert lineup.select_one("th.col-record_venue_distance")
+    assert lineup.select_one("#lineup-sort option[value='evidence_base_mix']")
+    assert doc.select_one("#additional-evidence") and not doc.select_one("#additional-evidence").has_attr("open")
+    assert original == view
