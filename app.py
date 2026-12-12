@@ -1747,7 +1747,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.12-gauge-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.13-marks-1"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1999,6 +1999,10 @@ def render_game_prediction(result, *, show_header=False):
     from core.paper_betting_ui import current_decision
     from core.game_race_ui import decision_view
     buying_view = decision_view(view)
+    forecast = getattr(result, "_unified_marks_display", None)
+    if forecast is not None:
+        from core.unified_marks_shadow import annotate_lineup
+        view = annotate_lineup(view, forecast)
     result._practice_submission = render_component(view, rid, current_decision(result,buying_view),
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))

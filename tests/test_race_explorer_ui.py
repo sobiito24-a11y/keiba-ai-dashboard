@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.12-gauge-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.13-marks-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["basic", "all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["basic"]
@@ -1595,3 +1595,21 @@ def test_name_gauge_no_rank_keeps_manual_selection(mode):
     for gauge in lineup.select("td.col-name .horse-gauge"):
         assert "位" not in gauge.get_text() and "%" not in gauge.get_text()
     assert view == before
+
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_unified_marks_in_actual_lineup_document(mode):
+    from core.unified_marks_shadow import annotate_lineup
+    _, _, info, view = field(mode, 4)
+    first = view[0]
+    packet = dict(status="shadow", axis_selected=False, rows=[
+        dict(no=first["no"],name=first["name"],mark="○",reasons=["保存根拠"])])
+    annotated = annotate_lineup(view, packet)
+    doc = BeautifulSoup(document(annotated, info["race_id"]), "html.parser")
+    lineup = doc.select_one("#lineup-workspace")
+    mark = lineup.select_one(".unified-forecast-mark")
+    assert mark.text == "○"
+    assert mark.find_parent("tr")["data-horse"] == str(first["no"])
+    assert not lineup.select(".horse-gauge")
+    assert "◎なし" in lineup.select_one(".horse-gauge-legend").text
+    assert len(lineup.select("tbody tr[data-horse]")) == len(view)
