@@ -45,6 +45,8 @@ def test_missing_or_mismatched_models_fail_closed():
 def test_axis_gate_and_unique_marks():
     r = race("nar")
     r["mobile_snapshot"]["axis_confidence_v2"]["horses"][0]["axis_confidence"] = "A"
+    for h in r["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+        h["win"] = (7-h["horse_no"])/21
     out = research_marks(r)
     assert out["axis_selected"]
     assert sum(row["mark"]=="◎" for row in out["rows"]) == 1
@@ -52,4 +54,25 @@ def test_axis_gate_and_unique_marks():
     r["race_mode"] = "jra"
     for h in r["horses"]:
         h["jra_win_probability"] = h.pop("nar_win_probability")
+    r["mobile_snapshot"]["axis_confidence_v2"]["horses"][0]["axis_confidence"] = "C"
     assert not research_marks(r)["axis_selected"]
+
+
+def test_protected_horses_not_automatically_first():
+    r = race()
+    for h in r["horses"]:
+        h["jra_win_probability"] = h["horse_no"] != "6" and 0.05 or 0.75
+    out = research_marks(r)
+    assert out["status"] == "shadow"
+    assert out["rows"][0]["no"] == 6
+    assert {1, 2} <= {row["no"] for row in out["rows"]}
+    assert not out["axis_selected"]
+
+
+def test_duplicate_primary_marks_and_invalid_probability():
+    r = race()
+    r["horses"][1]["mark"] = "◎"
+    assert research_marks(r)["status"] == "unavailable"
+    r = race()
+    r["horses"][0]["jra_win_probability"] = 2.0
+    assert research_marks(r)["status"] == "unavailable"
