@@ -405,26 +405,18 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         '<div class="ka-snapshot-note">保存済み正式予想を表示中。正式予想は再計算しません。当日の好材料・不安材料が未保存の場合のみ、保存材料から参考判定を補います。</div>',
         unsafe_allow_html=True,
     )
-    # A single default forecast presentation, derived only from frozen model inputs.
-    # Historical formal marks and purchase decisions remain unchanged in the archive.
+    # Pass frozen forecast to the actual lineup, not a separate prediction panel.
     if not practice:
         from .unified_marks_shadow import research_marks
-        shadow = research_marks(selected)
-        if shadow["status"] == "shadow":
-            st.subheader("統一予想 ◎○▲△☆")
-            st.caption("保存時の2モデルを再評価した表示です。旧◎○を候補に保持し、オッズは直接使用しません。保存済み正式予想・購入判断は変更しません。")
-            if not shadow["axis_selected"]:
-                st.caption("◎なし：軸信頼性の条件未達")
-            for row in shadow["rows"]:
-                st.text(f"{row['mark']} {row['no']} {row['name']}｜" + "・".join(row["reasons"]))
-            import json
-            with st.expander("統一予想の検証ログ", expanded=False):
-                st.download_button("統一印ログ（JSON）", json.dumps(shadow, ensure_ascii=False, indent=2),
-                                   file_name=race_id+"_unified_marks.json",
-                                   mime="application/json", key="shadow_marks_"+race_id)
-        else:
-            st.markdown("統一予想：保存モデル入力不足・不整合のため未算出。従来の保存予想はそのまま閲覧できます。")
+        result._unified_marks_display = research_marks(selected)
     render_mobile_result(result)
+    if not practice and result._unified_marks_display["status"] == "shadow":
+        import json
+        with st.expander("統一予想の検証ログ", expanded=False):
+            st.download_button("統一印ログ（JSON）",
+                json.dumps(result._unified_marks_display, ensure_ascii=False, indent=2),
+                file_name=race_id+"_unified_marks.json", mime="application/json",
+                key="shadow_marks_"+race_id)
 
     # Do not rebuild a loaded historical snapshot on ordinary display. Only
     # the explicit Mobile user-selection action is allowed to update it.
