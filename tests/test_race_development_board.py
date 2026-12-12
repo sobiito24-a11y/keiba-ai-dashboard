@@ -80,7 +80,7 @@ def test_missing_start_fourth_and_invalid_ranks_never_fabricated():
 
 
 @pytest.mark.parametrize("mode",["jra","nar"])
-def test_real_table_has_board_immediately_underneath_and_before_details(mode):
+def test_real_table_has_board_in_collapsed_reference_panel_before_details(mode):
     _,_,info,horses=field(mode,18)
     # Provide explicit saved pre-race positions on the projection, not
     # result rows. Diagram must be completely separated from score inputs.
@@ -96,7 +96,10 @@ def test_real_table_has_board_immediately_underneath_and_before_details(mode):
     details=dom.select_one("#detail-analysis")
     assert lineup is not None and details is not None
     nodes=list(dom.select_one("main").children)
-    assert nodes.index(lineup)<nodes.index(board)<nodes.index(details)
+    panel=dom.select_one('#additional-evidence')
+    assert panel is not None and panel.name == 'details' and not panel.has_attr('open')
+    assert panel.select_one('#ka-pace-board') is board
+    assert nodes.index(lineup)<nodes.index(panel)<nodes.index(details)
     assert [h.get("data-pace-stage") for h in board.select('[role="tab"]')]==[
         "start","third","fourth"]
     assert [h.text for h in board.select('[role="tab"]')]==[
