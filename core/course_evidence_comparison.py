@@ -204,8 +204,11 @@ def evidence(horse, row):
         from .class_index_context import parse_class, compare_admin, past_class_index_rows
         ctx = mapping(horse.get('race_context'))
         if current:
-            now = next((x for k in ('raw_class_text','race_data2','race_name','レース名')
-                        if (x:=parse_class(current[0], ctx.get(k)))), None)
+            title = parse_class(current[0], ctx.get('race_name') or ctx.get('レース名'))
+            # Explicit age-limited title takes precedence over an inferred legacy class.
+            now = (title if horse.get('mode') == 'nar' and title and title['kind'] == 'age_limited'
+                   else next((x for k in ('raw_class_text','race_data2','race_name','レース名')
+                              if (x:=parse_class(current[0], ctx.get(k)))), None))
             good = {norm(run.get('label')): integer(run.get('finish')) for run in observed_runs(horse)}
             if now:
                 labels = []
