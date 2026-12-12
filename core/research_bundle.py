@@ -53,12 +53,12 @@ def validate_envelope(raw,source_hash,races):
         if len(rows)!=len(found) or found!=expected:raise ValueError('研究結果の馬番・馬名不一致')
     return p
 
-def load(raw):
+def load(raw, *, event_loader=event_bytes):
     """Return immutable original bytes, parsed event and per-race research."""
     try:
         with checked_zip(raw) as z:
             if set(z.namelist())=={'manifest.json','snapshot.json'}:
-                return raw,event_bytes(raw),{}
+                return raw,event_loader(raw),{}
             if 'bundle.json' not in z.namelist() or z.getinfo('bundle.json').file_size>MAX_JSON:raise ValueError('研究ZIPのmanifestがありません')
             m=json.loads(z.read('bundle.json'))
             if m.get('format')!=FORMAT:raise ValueError('未対応の研究ZIPです')
@@ -70,7 +70,10 @@ def load(raw):
                 if name!='prediction.keiba' and z.getinfo(name).file_size>MAX_JSON:raise ValueError('研究JSONが過大です')
             original=z.read('prediction.keiba')
             if sha(original)!=entries['prediction.keiba']:raise ValueError('元.keibaハッシュ不一致')
-            event=event_bytes(original);races={r['race_id']:r for r in event['races']};reports={}
+            # Keep the research ZIP's stricter inner archive size/path limits.
+            with checked_zip(original):
+                pass
+            event=event_loader(original);races={r['race_id']:r for r in event['races']};reports={}
             for name in entries:
                 if name=='prediction.keiba':continue
                 body=z.read(name)
@@ -129,18 +132,18 @@ def local_reports(original,event,db=None,json_dir=None):
                     except OSError:issues.append('研究JSONを読み取れません')
     return found,issues
 
-def attach_upload(raw,state,allow_local=True):
+def attach_upload(raw,state,allow_local=True, *, event_loader=event_bytes):
     signature=sha(raw)
     cached=state.get('research_loaded')
-    if cached and cached['upload_sha256']==signature:return cached['original'],cached['event']
+    if cached and cached['upload_sha256']==signature and cached.get('event_loader') is event_loader:return cached['original'],cached['event']
     # A rejected replacement must never reuse the preceding race's research.
     state.pop('research_loaded',None)
-    original,event,reports=load(raw);issues=[]
+    original,event,reports=load(raw,event_loader=event_loader);issues=[]
     if allow_local:
         try:
             local,issues=local_reports(original,event)
             reports={**local,**reports}
         except (OSError,sqlite3.Error) as exc:
             issues.append('ローカル研究データを読み取れません：'+str(exc))
-    state['research_loaded']={'upload_sha256':signature,'original':original,'event':event,'reports':reports,'issues':issues}
+    state['research_loaded']={'upload_sha256':signature,'original':original,'event':event,'reports':reports,'issues':issues,'event_loader':event_loader,'upload_raw':raw}
     return original,event

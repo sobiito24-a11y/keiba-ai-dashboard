@@ -251,19 +251,50 @@ def _head_to_head(h, graph, quality):
     return _clamp(value / (pairs + 4), -.55, .55) if pairs else 0.0, pairs
 
 
-def with_nar_hybrid_evaluation(view, snapshot, archive_races=()):
+def with_nar_hybrid_evaluation(view, snapshot, archive_races=(), *, cache=None):
     """Copy-only projection. If data cannot be independently validated, show nulls."""
     out = [dict(row) for row in view]
     if not out or not all(row.get("mode") == "nar" for row in out):
         return out
-    current = _extract(snapshot)
-    if not current:
-        return out
-    other = [x for x in (_extract(e) for e in archive_races)
-             if x and x["date"] <= current["date"]]
-    if not any(x["race_id"] == current["race_id"] for x in other):
-        other.append(current)
-    graph, quality = _graph_asof(other, current["date"])
+    refs = tuple(archive_races)
+    if cache is not None:
+        previous = cache.get("refs", ())
+        if len(previous) != len(refs) or any(a is not b for a, b in zip(previous, refs)):
+            cache.clear()
+        if "extracted" not in cache:
+            cache["refs"] = refs
+            extracted = [(e, _extract(e)) for e in refs]
+            cache["extracted"] = [x for _, x in extracted if x]
+            cache["by_identity"] = {id(e): x for e, x in extracted}
+            cache["graphs"] = {}
+        # Archive entries are immutable during browsing; replacements invalidate
+        # the session cache. A non-member uses its own exact snapshot.
+        in_archive = any(e is snapshot for e in refs)
+        current = cache['by_identity'].get(id(snapshot)) if in_archive else _extract(snapshot)
+        if not current:
+            return out
+        other = [x for x in cache["extracted"] if x["date"] <= current["date"]]
+        if in_archive:
+            day = current["date"]
+            graphs = cache["graphs"]
+            if day not in graphs:
+                graphs[day] = _graph_asof(other, day)
+                if len(graphs) > 4:
+                    graphs.pop(next(iter(graphs)))
+            graph, quality = graphs[day]
+        else:
+            if not any(x["race_id"] == current["race_id"] for x in other):
+                other.append(current)
+            graph, quality = _graph_asof(other, current["date"])
+    else:
+        current = _extract(snapshot)
+        if not current:
+            return out
+        other = [x for x in (_extract(e) for e in refs)
+                 if x and x["date"] <= current["date"]]
+        if not any(x["race_id"] == current["race_id"] for x in other):
+            other.append(current)
+        graph, quality = _graph_asof(other, current["date"])
     candidates = []
     for h in current["horses"]:
         c = _components(h)
