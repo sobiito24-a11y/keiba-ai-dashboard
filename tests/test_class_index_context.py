@@ -89,3 +89,23 @@ def test_class_display_evidence_keeps_both_signals_and_date_cutoff():
     assert h==before
     h["race_context"]["race_name"]="スポンサー賞"
     assert class_display_evidence(h)["label"]=="未確認"
+
+
+@pytest.mark.parametrize("venue,title,group,legacy",[
+    ("佐賀","2歳ー8組",8,"B2"), ("佐賀","2歳ー6組",6,"未勝利"),
+    ("高知","2歳ー3",3,"新馬"), ("高知","2歳ー2",2,"未勝利")])
+def test_dec12_age_group_title_does_not_inherit_legacy_adult_class(venue,title,group,legacy,monkeypatch):
+    from core.class_index_context import current_class_context, display_current_class, class_display_evidence
+    from core import nar_past_class_display
+    monkeypatch.setattr(nar_past_class_display,"official_class",lambda _: (None,None))
+    h=dict(mode="nar",race_context=dict(race_date="2026-12-12",racecourse=venue,
+        race_name=title,race_data2="サラ系２歳 2歳 10頭",class_label="B2",class_rank=50),
+        profile=dict(current_class=legacy),
+        explorer_facts=dict(current_condition=dict(venue=venue),runs=[]))
+    before=deepcopy(h)
+    for parser in (current_class_context,display_current_class):
+        parsed=parser(h)
+        assert parsed["kind"]=="age_limited" and parsed["age"]=="2歳限定"
+        assert parsed["groups"]==((group,""),)
+    assert class_display_evidence(h)["label"]=="未確認"
+    assert h==before
