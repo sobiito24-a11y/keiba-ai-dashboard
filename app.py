@@ -625,7 +625,11 @@ def main() -> None:
     expected = DASHBOARD_DISPLAY_RELEASE
     if getattr(dashboard_application, "RESUME_RELEASE", None) != expected:
         importlib.invalidate_caches()
-        from core import dashboard_browser_resume, dashboard_history_batch
+        from core import dashboard_browser_resume, dashboard_history_batch, research_bundle, nar_hybrid_evaluation
+        # Refresh changed API providers before their callers, even before
+        # the first race is displayed (saved-file opening happens earlier).
+        importlib.reload(research_bundle)
+        importlib.reload(nar_hybrid_evaluation)
         importlib.reload(dashboard_browser_resume)
         importlib.reload(dashboard_history_batch)
         importlib.reload(dashboard_application)
@@ -1743,7 +1747,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.12-fast-load"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.12-fast-load-fix1"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1816,8 +1820,13 @@ def render_game_prediction(result, *, show_header=False):
         matches = [race for race in event_races
                    if str(race.get("race_id") or "") == str(rid)]
         if len(matches) == 1:
-            view = with_nar_hybrid_evaluation(view, matches[0], event_races,
-                cache=st.session_state.setdefault('_nar_hybrid_graph_cache', {}))
+            # A stale worker may still expose the original three-argument API.
+            from inspect import signature
+            if "cache" in signature(with_nar_hybrid_evaluation).parameters:
+                view = with_nar_hybrid_evaluation(view, matches[0], event_races,
+                    cache=st.session_state.setdefault('_nar_hybrid_graph_cache', {}))
+            else:
+                view = with_nar_hybrid_evaluation(view, matches[0], event_races)
         # Keep old research metrics out of the visible table without
         # mutating any saved formal or pure-ability ranking.
     # Frozen current-evaluation evidence can lift an eligible unified D
