@@ -476,7 +476,9 @@ def load_keiba(data: bytes) -> dict[str, Any]:
     if not expected or not _constant_equal(expected, hashlib.sha256(snapshot_raw).hexdigest()):
         raise KeibaSnapshotError(".keibaの整合性確認に失敗しました。")
     validate_event_snapshot(snapshot)
-    return copy.deepcopy(dict(snapshot))
+    # JSON decoding already creates a fresh private object tree. A second
+    # deep copy doubles peak memory for large all-venue archives.
+    return dict(snapshot)
 
 
 def validate_event_snapshot(snapshot: Mapping[str, Any]) -> None:
