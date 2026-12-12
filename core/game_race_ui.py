@@ -402,6 +402,9 @@ def recovery_rows(view):
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
                      "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class"),
                      "4・5走前の同条件好走":" / ".join(f"{d.month}/{d.day} {klass} {finish}" for d,finish,klass in earlier_condition_rows(h)) or "—"})
+    if view and all("unified_mark_display" in h for h in view):
+        marks = {str(h["no"]): h["unified_mark_display"] for h in view}
+        rows = [{"印": marks[str(row["馬番"])].get("mark") or ("未算出" if marks[str(row["馬番"])].get("status") != "ready" else ""), **row} for row in rows]
     return rows
 
 
@@ -425,7 +428,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.12-gauge-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.13-marks-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
