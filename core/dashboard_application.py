@@ -192,7 +192,8 @@ def _queue_updated_resume(event):
 
 def _load_saved_payload(name, payload, *, from_browser=False):
     signature = f"{name}:{len(payload)}:{hashlib.sha256(payload).hexdigest()}"
-    if st.session_state.dashboard_loaded_signature == signature and st.session_state.get("research_loaded"):
+    if (st.session_state.dashboard_loaded_signature == signature and st.session_state.get("research_loaded")
+            and st.session_state.get("dashboard_event_snapshot") is not None):
         return signature
     try:
         from .research_bundle import attach_upload
@@ -245,7 +246,7 @@ def _render_saved_prediction_open() -> None:
             st.error(".keibaまたは研究データ付きZIPを選択してください。")
         else:
             payload=uploaded.getvalue()
-            signature=_load_saved_payload(uploaded.name,payload)
+            _load_saved_payload(uploaded.name,payload)
     elif not state.get("dashboard_loaded_signature"):
         state.pop("research_loaded",None)
         state.dashboard_event_snapshot=None
@@ -254,6 +255,7 @@ def _render_saved_prediction_open() -> None:
     if state.get("dashboard_loaded_signature"):
         st.caption("閲覧優先：端末へのファイル転送は保存ボタンを押したときだけ行います。")
         if st.button("現在の予想データを端末に保存", key="dashboard_save_device_explicit", use_container_width=True):
+            state.pop("dashboard_resume_disabled", None)
             loaded = state.get("research_loaded") or {}
             if loaded.get("original") and (not state.get("dashboard_device_dirty") or loaded.get("reports")):
                 # Preserve the uploaded research bundle as-is if present; do
@@ -262,6 +264,8 @@ def _render_saved_prediction_open() -> None:
                 save = encode_archive(state.get("dashboard_loaded_filename") or "prediction.keiba", raw, state["dashboard_loaded_signature"])
                 if save is None:
                     st.info("20MBを超えるため端末保存できません。.keibaをダウンロードしてください。")
+                elif state.get("dashboard_device_dirty") and loaded.get("reports"):
+                    st.info("研究ZIPは元のファイルを保存します。更新分は別途.keibaをダウンロードしてください。")
             else:
                 _queue_updated_resume(state.get("dashboard_event_snapshot"))
     pending = state.get("dashboard_resume_pending")
