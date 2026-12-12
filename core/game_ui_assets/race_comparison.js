@@ -193,21 +193,21 @@
     for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
-  const layoutRevision = '2026.12.11-course-sort-1';
+  const layoutRevision = '2026.12.12-basic-1';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
-    view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
+    view: saved.layoutRevision === layoutRevision && ['basic','all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'basic',
     sort: preserveSort ? saved.sort : 'no',
     direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
-    selectedOnly: saved.selectedOnly === true,
+    selectedOnly: saved.layoutRevision === layoutRevision && saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},
     openHorse: horses.has(String(saved.openHorse)) ? String(saved.openHorse) : null,
     scrollLeft: saved.layoutRevision === layoutRevision && Number.isFinite(saved.scrollLeft) && saved.scrollLeft >= 0 ? saved.scrollLeft : 0,
     scrollTop: saved.layoutRevision === layoutRevision && Number.isFinite(saved.scrollTop) && saved.scrollTop >= 0 ? saved.scrollTop : 0,
   };
-  if (saved.filters && typeof saved.filters === 'object') {
+  if (saved.layoutRevision === layoutRevision && saved.filters && typeof saved.filters === 'object') {
     for (const [key, filter] of Object.entries(saved.filters)) {
       if (!specs.has(key)) continue;
       if (key === 'research_sabcd' && saved.layoutRevision !== layoutRevision) continue;
@@ -491,7 +491,7 @@
   }
   const evaluationToggle = byId('lineup-evaluation-visible');
   if (evaluationToggle) {
-    state.evaluationVisible = saved.evaluationVisible === true;
+    state.evaluationVisible = saved.layoutRevision === layoutRevision && saved.evaluationVisible === true;
     evaluationToggle.checked = state.evaluationVisible;
     evaluationToggle.addEventListener('change', () => {
       state.evaluationVisible = evaluationToggle.checked;

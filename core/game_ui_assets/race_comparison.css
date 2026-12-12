@@ -1191,3 +1191,17 @@
 .race-explorer #lineup-workspace:not(:has(#lineup-evaluation-visible:checked)) .explorer-table :is(.col-ability,.col-evidence_ai_points,.col-evidence_formal_rank,.col-evidence_base_mix){display:none!important}
 .race-explorer #lineup-workspace .explorer-table{--hidden-desktop:var(--evaluation-width,0px);--hidden-phone:var(--evaluation-mobile-width,0px)}
 .race-explorer #lineup-workspace:has(#lineup-evaluation-visible:checked) .explorer-table{--hidden-desktop:0px;--hidden-phone:0px}
+
+/* Basic comparison: factual subset, no heuristic warning colours or extra ranks.
+   Full values, filters, selections and detailed tabs remain available. */
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table :is(th[data-column],tbody tr[data-horse]>td):not(:is(.col-user,.col-frame,.col-no,.col-name,.col-odds,.col-ability,.col-jockey,.col-style,.col-corner,.col-run_latest,.col-record_venue_distance)){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table .col-ability{display:table-cell!important}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table{width:var(--basic-width);min-width:var(--basic-width)}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .lineup-evaluation-toggle{display:none}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table tbody tr[data-horse]>td:is(.focus-caution,.focus-info,.focus-positive){background:inherit!important;box-shadow:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .run-review-flag{display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .display-focus-legend{display:none}
+.race-explorer .basic-detail-panel{margin:8px 0;padding:8px;border:1px solid #b7c9d7;border-radius:6px}
+.race-explorer .basic-detail-panel>summary{font-weight:600;cursor:pointer}
+@media(max-width:700px){.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table{width:var(--basic-mobile-width);min-width:var(--basic-mobile-width)}}
+
