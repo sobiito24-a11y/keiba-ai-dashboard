@@ -70,6 +70,9 @@ def load(raw, *, event_loader=event_bytes):
                 if name!='prediction.keiba' and z.getinfo(name).file_size>MAX_JSON:raise ValueError('研究JSONが過大です')
             original=z.read('prediction.keiba')
             if sha(original)!=entries['prediction.keiba']:raise ValueError('元.keibaハッシュ不一致')
+            # Keep the research ZIP's stricter inner archive size/path limits.
+            with checked_zip(original):
+                pass
             event=event_loader(original);races={r['race_id']:r for r in event['races']};reports={}
             for name in entries:
                 if name=='prediction.keiba':continue
