@@ -78,7 +78,11 @@ def _cell(horse, cells, key):
         from .running_evidence import name_lines
         summary, detail = name_lines(horse)
         observed = '<small style="display:block;white-space:normal;font-size:10px;color:inherit" title="'+plain(detail)+'">'+plain(summary)+'</small>' if summary else ''
-        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+cells.get('_ability_gauge_html','')+observed+'</button>'
+        forecast = horse.get("unified_mark_display") or {}
+        mark = forecast.get("mark")
+        mark_html = ('<span class="unified-forecast-mark" style="font-size:17px;font-weight:800;margin-right:4px;display:inline-block" title="'+plain(forecast.get("reason") or "")+'" aria-label="予想印 '+plain(mark)+'">'+plain(mark)+'</span>'
+                     if forecast.get("status") == "ready" and mark in ("◎","○","▲","△","☆") and not cells.get("withdrawn") else "")
+        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+mark_html+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+cells.get('_ability_gauge_html','')+observed+'</button>'
     if key in ('score', 'nar_hybrid_score', 'ability', 'distance', 'course', 'star', 'away'):
         rank_key = 'rank' if key == 'score' else key + '_rank'
         return comparison_index_html(item, cells.get(rank_key))
@@ -271,7 +275,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.12-gauge-1"
+COMPARISON_UI_RELEASE = "2026.12.13-marks-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -571,7 +575,18 @@ def lineup_html(view, *, projection=None):
         f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
     # Compact view is presentation only; keep all columns and their sort/filter data.
-    gauge_source, gauge_html = ability_gauges(cells)
+    has_forecast = bool(view) and all("unified_mark_display" in h for h in view)
+    if has_forecast:
+        gauge_html = {no: "" for no in cells}
+        forecast_ready = all(h["unified_mark_display"].get("status") == "ready" for h in view)
+        if forecast_ready:
+            axis = any(h["unified_mark_display"].get("axis_selected") for h in view)
+            gauge_legend = '<p class="horse-gauge-legend">統一予想印：◎ 本命 ／ ○ 対抗 ／ ▲ 単穴 ／ △ 連下 ／ ☆ 注目'+('' if axis else ' ｜ ◎なし（軸信頼性条件未達）')+'</p>'
+        else:
+            gauge_legend = '<p class="horse-gauge-legend">統一予想印：保存モデル入力不足・照合不一致のため未算出</p>'
+    else:
+        gauge_source, gauge_html = ability_gauges(cells)
+        gauge_legend = '<p class="horse-gauge-legend">馬名下のゲージ：<strong>'+plain(gauge_source)+'</strong>（全頭共通尺度・確率ではありません）</p>'
     basic_keys = frozenset(("user", "frame", "no", "name", "odds", "jockey", "style", "corner", "run_latest", "record_venue_distance"))
     basic_width = sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in basic_keys)
     basic_mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in basic_keys and spec['key'] != 'frame')
@@ -651,7 +666,7 @@ def lineup_html(view, *, projection=None):
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
-            '<p class="horse-gauge-legend">馬名下のゲージ：<strong>'+plain(gauge_source)+'</strong>（全頭共通尺度・確率ではありません）</p>'
+            +gauge_legend+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+
