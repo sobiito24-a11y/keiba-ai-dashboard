@@ -98,3 +98,28 @@ def research_marks(race):
                     rows=rows)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
         return dict(version=VERSION, status="unavailable", reason=str(exc), rows=[])
+
+
+def annotate_lineup(view, forecast):
+    """Attach one display-only mark per verified horse; never alter old marks."""
+    rows = list(view)
+    try:
+        marked = {str(row["no"]): row for row in forecast["rows"]}
+        names = {str(h["no"]): h["name"] for h in rows}
+        valid = (forecast["status"] == "shadow" and len(names) == len(rows)
+                 and len(marked) == len(forecast["rows"])
+                 and 0 < len(marked) <= 5
+                 and all(names.get(no) == row["name"] and row["mark"] in ("◎","○","▲","△","☆")
+                         for no,row in marked.items()))
+    except (KeyError, TypeError, AttributeError):
+        valid, marked = False, {}
+    out = []
+    for horse in rows:
+        row = marked.get(str(horse.get("no")), {}) if valid else {}
+        out.append(dict(horse, unified_mark_display={
+            "status": "ready" if valid else "unavailable",
+            "mark": row.get("mark", ""),
+            "reason": "・".join(row.get("reasons", [])),
+            "axis_selected": bool(forecast.get("axis_selected")) if valid else False,
+        }))
+    return out
