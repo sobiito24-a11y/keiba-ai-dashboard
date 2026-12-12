@@ -407,6 +407,24 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     )
     render_mobile_result(result)
 
+    # Optional research-only display; frozen official predictions are untouched.
+    if not practice:
+        with st.expander("統一予想印（研究版・市場非使用）", expanded=False):
+            st.caption("正式印とは別の比較試験です。保存時の◎○を保持し、独立AIを併用します。購入判断は出しません。")
+            from .unified_marks_shadow import research_marks
+            shadow = research_marks(selected)
+            if shadow["status"] != "shadow":
+                st.info("研究印は未算出：モデル入力不足または不整合（" + shadow["reason"] + "）")
+            else:
+                if not shadow["axis_selected"]:
+                    st.caption("◎なし：軸信頼性の条件未達")
+                for row in shadow["rows"]:
+                    st.text(f"{row['mark']} {row['no']} {row['name']}｜" + "・".join(row["reasons"]))
+                import json
+                st.download_button("研究印ログ（JSON）", json.dumps(shadow, ensure_ascii=False, indent=2),
+                                   file_name=race_id+"_research_marks.json",
+                                   mime="application/json", key="shadow_marks_"+race_id)
+
     # Do not rebuild a loaded historical snapshot on ordinary display. Only
     # the explicit Mobile user-selection action is allowed to update it.
     before_selection = (
