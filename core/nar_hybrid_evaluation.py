@@ -256,7 +256,6 @@ def with_nar_hybrid_evaluation(view, snapshot, archive_races=(), *, cache=None):
     out = [dict(row) for row in view]
     if not out or not all(row.get("mode") == "nar" for row in out):
         return out
-    current = None
     refs = tuple(archive_races)
     if cache is not None:
         previous = cache.get("refs", ())
@@ -268,13 +267,14 @@ def with_nar_hybrid_evaluation(view, snapshot, archive_races=(), *, cache=None):
             cache["extracted"] = [x for _, x in extracted if x]
             cache["by_identity"] = {id(e): x for e, x in extracted}
             cache["graphs"] = {}
-        if current is None:
-            # Snapshot is re-extracted only for this one race, not the archive.
-            current = cache['by_identity'].get(id(snapshot)) if any(e is snapshot for e in refs) else _extract(snapshot)
+        # Archive entries are immutable during browsing; replacements invalidate
+        # the session cache. A non-member uses its own exact snapshot.
+        in_archive = any(e is snapshot for e in refs)
+        current = cache['by_identity'].get(id(snapshot)) if in_archive else _extract(snapshot)
         if not current:
             return out
         other = [x for x in cache["extracted"] if x["date"] <= current["date"]]
-        if any(e is snapshot for e in refs) and any(x["race_id"] == current["race_id"] for x in other):
+        if in_archive:
             day = current["date"]
             graphs = cache["graphs"]
             if day not in graphs:
