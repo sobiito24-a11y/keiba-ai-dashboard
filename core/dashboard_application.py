@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.12-fast-load-fix1"
+RESUME_RELEASE = "2026.12.12-jra-sort-reference"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
