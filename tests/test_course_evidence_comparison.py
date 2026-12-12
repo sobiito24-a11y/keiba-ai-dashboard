@@ -111,3 +111,50 @@ def test_frozen_reference_sort_and_no_future_leak():
     for h in view:h["race_context"]["race_date"]="2026-12-11"
     rows["1"]["corner"]=None
     assert all(v is None for v in reference_scores(view,rows).values())
+
+
+def test_jra_sort_reference_uses_common_sample_surface_not_tiny_course():
+    from core.course_evidence_comparison import jra_sort_reference
+    h=runner("中京",1800,"jra")
+    ref=jra_sort_reference([h])
+    assert (ref["sort_key"],ref["direction"],ref["scope"],ref["hits"],ref["races"]) == (
+        "evidence_ai_points","降順","中央ダート",49,123)
+    html=course_html([h])
+    assert "最初に見る並び順：独立AI馬券内参考値（降順）" in html
+    assert "39.8%" in html and "49/123R" in html and "共通比較 0R" in html
+    h["explorer_facts"]["current_condition"]["surface"]="芝"
+    ref=jra_sort_reference([h])
+    assert (ref["sort_key"],ref["scope"],ref["hits"],ref["races"]) == ("evidence_base_mix","中央芝",56,128)
+    assert "43.8%" in course_html([h])
+    assert "現行固定再学習値そのものの実績ではありません" in course_html([h])
+    h["explorer_facts"]["current_condition"]={}
+    ref=jra_sort_reference([h])
+    assert (ref["scope"],ref["hits"],ref["races"]) == ("中央全体",103,251)
+
+
+def test_jra_sort_reference_fallback_only_complete_current_values():
+    from core.course_evidence_comparison import jra_sort_reference
+    from copy import deepcopy
+    view=[dict(runner("中京",1800,"jra"),no=i) for i in range(1,5)]
+    cells={str(i):dict(ability=100-i,corner=i,evidence_ai_points=None,evidence_base_mix=50-i) for i in range(1,5)}
+    before=deepcopy((view,cells))
+    ref=jra_sort_reference(view,cells)
+    assert (ref["sort_key"],ref["hits"],ref["races"],ref["fallback"]) == ("evidence_base_mix",47,123,True)
+    assert "利用可能な次点" in course_html(view,cells)
+    assert (view,cells)==before
+    for row in cells.values():row["evidence_base_mix"]=None
+    ref=jra_sort_reference(view,cells)
+    assert (ref["sort_key"],ref["direction"],ref["hits"]) == ("corner","昇順",41)
+    cells["1"]["corner"]=None
+    assert jra_sort_reference(view,cells)["sort_key"] == "ability"
+    cells["1"]["ability"]=None
+    assert jra_sort_reference(view,cells) is None
+    assert "判定保留" in course_html(view,cells)
+
+
+def test_jra_sort_reference_course_threshold_and_nar_unchanged(monkeypatch):
+    from core import course_evidence_comparison as c
+    monkeypatch.setitem(c.COURSES,("jra","中京","ダ",1800),(50,30,11,19,15,12))
+    ref=c.jra_sort_reference([runner("中京",1800,"jra")])
+    assert (ref["scope"],ref["sort_key"],ref["hits"]) == ("同コース","corner",19)
+    assert c.jra_sort_reference([runner()]) is None

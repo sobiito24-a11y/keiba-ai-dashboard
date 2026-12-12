@@ -663,7 +663,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +odds_status(view)+course_html(view)+lineup_html(view, projection=(schema,cells))+class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)
+            +odds_status(view)+course_html(view, cells)+lineup_html(view, projection=(schema,cells))+class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)
             +(review_html(view, postrace) if postrace else '')
             +'<details class="detail-analysis" id="detail-analysis" data-persist-panel><summary>詳細分析・研究機能 <span>独立指標10項目</span></summary>'+comparison_html(view, view[0].get('mode', 'jra') if view else 'jra')+'</details>'
             +'<details class="advanced-research" id="saved-research" data-persist-panel><summary>買い目・保存済み研究情報</summary>'+nar_watch_html(view, portable)+paper_html(view, race_key, paper_decision)+'</details>'

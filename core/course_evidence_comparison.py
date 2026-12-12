@@ -53,7 +53,76 @@ def best_course(horse):
     return dict(method=METHODS[winner], sort_key=SORT_KEYS[winner], hits=hits[winner],
                 races=n, total=total, rate=100*hits[winner]/n, provisional=n<30)
 
-def course_html(view):
+def jra_sort_reference(view, cells=None):
+    """Choose one *display sort*, not a horse, from the existing common sample."""
+    if not view or view[0].get('mode') != 'jra':
+        return None
+    h = view[0]
+    key = current_condition(h)
+    local = course_record(h)
+    if local and local[1] >= 30:
+        n, hits = local[1], local[2:]
+        scope = '同コース'
+    else:
+        surface = key[1] if key else None
+        source = [row for (mode, _, s, _), row in COURSES.items()
+                  if mode == 'jra' and row[1] and s == surface]
+        scope = '中央芝' if surface == '芝' else '中央ダート'
+        if sum(row[1] for row in source) < 30:
+            source = [row for (mode, _, _, _), row in COURSES.items()
+                      if mode == 'jra' and row[1]]
+            scope = '中央全体'
+        n = sum(row[1] for row in source)
+        hits = tuple(sum(row[i] for row in source) for i in range(2, 6))
+    if n < 30:
+        return None
+    # A historical rate is meaningful only as a comparison of the same
+    # four methods on the same races. Never substitute a different metric.
+    ordered = sorted(range(4), key=lambda i: (-hits[i], i))
+    available = set(range(4))
+    if cells is not None:
+        from .course_basic_reference import number
+        active = [cells.get(str(x['no']), {}) for x in view
+                  if not cells.get(str(x['no']), {}).get('withdrawn')]
+        available = {i for i, name in enumerate(SORT_KEYS)
+                     if len(active) >= 4 and all(number(r.get(name)) is not None
+                         and (name != 'corner' or number(r.get(name)) > 0)
+                         for r in active)}
+    winner = next((i for i in ordered if i in available), None)
+    if winner is None:
+        return None
+    return dict(method=METHODS[winner], sort_key=SORT_KEYS[winner],
+                direction='昇順' if winner == 1 else '降順',
+                scope=scope, hits=hits[winner], races=n, rate=100*hits[winner]/n,
+                fallback=winner != ordered[0])
+
+
+def jra_sort_html(view, cells, prefix, note):
+    ref = jra_sort_reference(view, cells)
+    h = view[0]
+    record = course_record(h)
+    local = (f'同コース：結果照合 {record[0]}R・共通比較 {record[1]}R。'
+             if record else '同コース：研究データなし。')
+    if ref is None:
+        return (prefix + '<p><b>並び順の目安：判定保留</b></p>'
+                + '<p class="help">' + local
+                + '比較可能な評価値が全頭分揃っていません。' + note + '</p></section>')
+    missing = '最高成績の方式が未取得のため、利用可能な次点を表示。' if ref['fallback'] else ''
+    model = ('基本複合の的中率は過去の時系列検証値（現行固定再学習値そのものの実績ではありません）。'
+             if ref['sort_key'] == 'evidence_base_mix' else
+             '独立AIは未校正の参考値。' if ref['sort_key'] == 'evidence_ai_points' else '')
+    return (prefix + '<p style="margin:6px 0"><b>最初に見る並び順：'
+            + escape(ref['method']) + '（' + ref['direction'] + '）</b></p>'
+            + '<p style="margin:4px 0">' + ref['scope'] + 'の比較実績　'
+            + f'<strong>{ref["rate"]:.1f}%</strong> <small>（{ref["hits"]}/{ref["races"]}R）</small></p>'
+            + '<p class="help">' + local
+            + ('30R未満のため同コースではなく集計の暫定目安。' if ref['scope'] != '同コース' else '')
+            + missing + '過去の3頭ワイドBOX的中率・4方式共通比較（2026/12/10まで）。'
+            + model + note + '並び順・方向は上記を手動選択。評価点・選択馬は変更しません。'
+            + '</p></section>')
+
+
+def course_html(view, cells=None):
     if not view:
         return ''
     h = view[0]
@@ -63,6 +132,9 @@ def course_html(view):
     ctx = mapping(h.get('race_context'))
     target = day(ctx.get('race_date') or ctx.get('date') or ctx.get('開催日'))
     prefix = '<section class="overview-accordion" id="course-research-best" style="padding:12px;margin:8px 0"><strong>コース研究｜'+escape(label)+'</strong>'
+    if h.get('mode') == 'jra':
+        note = '開催後の研究情報（当時の発走前情報ではありません）。' if not target or target <= CUTOFF else ''
+        return jra_sort_html(view, cells, prefix, note)
     if best is None:
         record = course_record(h)
         detail = f'結果照合 {record[0]}R・共通比較 0R。' if record else '該当コースの研究データなし。'
