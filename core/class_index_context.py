@@ -252,7 +252,13 @@ def current_class_context(horse):
     if not isinstance(profile,Mapping):
         profile={}
     labels=(ctx.get("raw_class_text"),ctx.get("race_data2"),ctx.get("race_grade"),
-            ctx.get("race_name"),profile.get("current_class"))
+            ctx.get("race_name"))
+    title=parse_class(venue,ctx.get("race_name"))
+    # A youth group title is direct race evidence; the legacy profile may
+    # have inferred B2 from a calendar/age token. Never compare that adult
+    # tier against a verified age-limited race.
+    if not (venue in NAR_CLASSES and title and title["kind"]=="age_limited"):
+        labels=labels+(profile.get("current_class"),)
     parsed=[p for label in labels if (p:=parse_class(venue,label))]
     if not parsed:
         return None
@@ -479,14 +485,18 @@ def display_current_class(horse):
             primary=primary+(ctx.get("class_label"),)
         return _jra_context(venue,primary) or (_jra_context(venue,(ctx.get("class_label"),)) if not any(_jra_display_class(venue,v) for v in primary) else None)
     if venue in NAR_CLASSES:
+        title=display_parse_class(venue,ctx.get("race_name"))
+        youth=title if title and title["kind"]=="age_limited" else None
         official=horse.get("official_current_class_display")
         if isinstance(official,Mapping) and official.get("venue")==venue and _day(official.get("date"))==_day(ctx.get("race_date") or ctx.get("date")):
             if parsed:=display_parse_class(venue,official.get("label")):
-                return parsed
+                if not youth or parsed["age"]==youth["age"]:
+                    return _choose_context([youth,parsed]) if youth else parsed
         from .nar_past_class_display import official_class
         saved,_=official_class(dict(race_id=ctx.get("race_id"),date=ctx.get("race_date") or ctx.get("date"),venue=venue))
         if saved and (parsed:=display_parse_class(venue,saved)):
-            return parsed
+            if not youth or parsed["age"]==youth["age"]:
+                return _choose_context([youth,parsed]) if youth else parsed
     # Do not promote the model's broad inferred profile class to an exact group.
     labels=(ctx.get("raw_class_text"),ctx.get("race_data2"),ctx.get("race_grade"),ctx.get("race_name"))
     parsed=[p for label in labels if (p:=display_parse_class(venue,label))]
