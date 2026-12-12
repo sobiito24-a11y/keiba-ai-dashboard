@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.12-basic-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.12-gauge-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["basic", "all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["basic"]
@@ -1546,3 +1546,52 @@ def test_basic_default_keeps_all_horses_and_detailed_data(mode):
     assert lineup.select_one("#lineup-sort option[value='evidence_base_mix']")
     assert doc.select_one("#additional-evidence") and not doc.select_one("#additional-evidence").has_attr("open")
     assert original == view
+
+
+def test_ability_gauge_uses_one_score_source_for_entire_race():
+    from core.race_explorer_ui import ability_gauges
+    cells = {str(i): {"ability": 50+i, "evidence_base_mix": 10*i}
+             for i in range(1,5)}
+    before = deepcopy(cells)
+    source, gauge = ability_gauges(cells)
+    assert source == "基本複合（参考）"
+    assert "width:25.00%" in gauge["1"] and "10.0" in gauge["1"]
+    assert "width:100.00%" in gauge["4"] and "40.0" in gauge["4"]
+    assert "位" not in gauge["1"] and "位" not in gauge["4"]
+    assert cells == before
+    cells["3"]["evidence_base_mix"] = None
+    source, gauge = ability_gauges(cells)
+    assert source == "純能力"
+    assert all(str(50+i)+".0" in gauge[str(i)] for i in range(1,5))
+    assert all("基本複合" not in h for h in gauge.values())
+
+
+def test_ability_gauge_missing_ties_negative_and_withdrawal():
+    from core.race_explorer_ui import ability_gauges
+    cells = {"1":{"ability":-10}, "2":{"ability":10}, "3":{"ability":None},
+             "4":{"ability":999,"withdrawn":True}, "5":{"ability":float("nan")}}
+    source, gauge = ability_gauges(cells)
+    assert source == "純能力"
+    assert "width:0.00%" in gauge["1"] and "-10.0" in gauge["1"]
+    assert "width:100.00%" in gauge["2"]
+    assert "未取得" in gauge["3"] and "未取得" in gauge["5"]
+    assert "取消・除外" in gauge["4"] and "999" not in gauge["4"]
+    _, tied = ability_gauges({"1":{"ability":5}, "2":{"ability":5}})
+    assert all("width:50.00%" in h for h in tied.values())
+    _, single = ability_gauges({"1":{"ability":5}, "2":{"ability":None}})
+    assert "5.0" in single["1"] and "horse-gauge-track" not in single["1"]
+
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_name_gauge_no_rank_keeps_manual_selection(mode):
+    _, _, info, view = field(mode, 12)
+    before = deepcopy(view)
+    doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
+    lineup = doc.select_one("#lineup-workspace")
+    assert lineup.select_one(".horse-gauge-legend")
+    assert len(lineup.select("td.col-name .horse-gauge")) == 12
+    assert len(lineup.select("td.col-name .horse-name-age + .horse-gauge")) == 12
+    assert len(lineup.select("input[data-user-check]")) == 12
+    for gauge in lineup.select("td.col-name .horse-gauge"):
+        assert "位" not in gauge.get_text() and "%" not in gauge.get_text()
+    assert view == before

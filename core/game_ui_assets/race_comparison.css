@@ -1194,8 +1194,7 @@
 
 /* Basic comparison: factual subset, no heuristic warning colours or extra ranks.
    Full values, filters, selections and detailed tabs remain available. */
-.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table :is(th[data-column],tbody tr[data-horse]>td):not(:is(.col-user,.col-frame,.col-no,.col-name,.col-odds,.col-ability,.col-jockey,.col-style,.col-corner,.col-run_latest,.col-record_venue_distance)){display:none!important}
-.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table .col-ability{display:table-cell!important}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table :is(th[data-column],tbody tr[data-horse]>td):not(:is(.col-user,.col-frame,.col-no,.col-name,.col-odds,.col-jockey,.col-style,.col-corner,.col-run_latest,.col-record_venue_distance)){display:none!important}
 .race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table{width:var(--basic-width);min-width:var(--basic-width)}
 .race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .lineup-evaluation-toggle{display:none}
 .race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table tbody tr[data-horse]>td:is(.focus-caution,.focus-info,.focus-positive){background:inherit!important;box-shadow:none!important}
@@ -1205,3 +1204,12 @@
 .race-explorer .basic-detail-panel>summary{font-weight:600;cursor:pointer}
 @media(max-width:700px){.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .explorer-table{width:var(--basic-mobile-width);min-width:var(--basic-mobile-width)}}
 
+
+/* One quiet relative gauge under age, independent of current table sort/filter. */
+.race-explorer #lineup-workspace .horse-gauge{display:flex;align-items:center;gap:4px;width:100%;max-width:100%;box-sizing:border-box;min-width:0;margin-top:4px;white-space:nowrap;font-size:11px;line-height:1.25;color:#324b60}
+.race-explorer #lineup-workspace .horse-gauge-track{display:block;flex:1 1 0;min-width:12px;height:6px;background:#dce3e9;border-radius:3px;overflow:hidden}
+.race-explorer #lineup-workspace .horse-gauge-fill{display:block;height:100%;background:#6489ae;border-radius:3px}
+.race-explorer #lineup-workspace .horse-gauge-value{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:600}
+.race-explorer #lineup-workspace .horse-gauge-missing{font-size:10px;color:#667686}
+.race-explorer #lineup-workspace .horse-gauge-legend{margin:4px 0;font-size:11px;color:#526879;line-height:1.45}
+.race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .position-two-line small{display:none}
