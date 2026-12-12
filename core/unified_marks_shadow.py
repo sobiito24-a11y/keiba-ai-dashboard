@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from math import isfinite
 from numbers import Real
 
-VERSION = "unified_marks_no_market_shadow_v1"
+VERSION = "unified_marks_no_market_v2"
 
 
 def _no(value):
@@ -28,7 +28,7 @@ def _index(rows):
 
 
 def _prob(value):
-    if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or not 0 <= value <= 1:
         raise ValueError("missing or invalid model probability")
     return float(value)
 
@@ -52,8 +52,10 @@ def research_marks(race):
         for no in h:
             name = h[no].get("horse_name")
             other = independent[no].get("name")
-            if not name or (other and name != other):
+            if not name or name != other:
                 raise ValueError("horse name mismatch")
+            if no in axis and axis[no].get("horse_name") not in (None, name):
+                raise ValueError("axis name mismatch")
         p = {no: _prob(row.get(mode + "_win_probability")) for no, row in h.items()}
         i = {no: _prob(independent[no].get("win")) for no in h}
         ps, ins = sum(p.values()), sum(i.values())
@@ -66,19 +68,19 @@ def research_marks(race):
             return value if isinstance(value, Real) and not isinstance(value, bool) and isfinite(value) else float("inf")
         old = sorted((no for no in h if h[no].get("mark") in ("◎", "○")),
                      key=lambda no: (("◎", "○").index(h[no]["mark"]), rank(no), no))
-        if len(old) > 2:
+        if len(old) > 2 or len({h[no]["mark"] for no in old}) != len(old):
             raise ValueError("ambiguous saved primary marks")
-        candidates = list(dict.fromkeys(old + io[:2] + mixed))[:5]
+        candidate_set = set(list(dict.fromkeys(old + io[:2] + mixed))[:5])
+        candidates = [no for no in mixed if no in candidate_set]
         first = candidates[0]
         axis_ok = axis.get(first, {}).get("axis_confidence") in ("A", "B")
         if mode == "jra":
-            record = axis.get(first, {})
             # A/B is necessary, not sufficient: independent disagreement prevents a lone axis.
             axis_ok = axis_ok and first in io[:3]
         rows = []
         for pos, no in enumerate(candidates):
             mark = (("◎", "○", "▲", "△", "△") if axis_ok else ("○", "▲", "△", "△", "△"))[pos]
-            if pos >= (3 if axis_ok else 2) and no in io[:2] and no not in old and no not in fo[:5]:
+            if mark == "△" and no in io[:2] and no not in old and no not in fo[:5]:
                 mark = "☆"
             reasons = []
             if no in old:
