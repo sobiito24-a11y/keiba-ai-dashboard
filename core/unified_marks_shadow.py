@@ -1,0 +1,100 @@
+"""Read-only research marks from frozen pre-race snapshot; no market or outcome input."""
+from collections.abc import Mapping
+from math import isfinite
+from numbers import Real
+
+VERSION = "unified_marks_no_market_v2"
+
+
+def _no(value):
+    if isinstance(value, bool):
+        raise ValueError("invalid horse number")
+    s = str(value)
+    if not s.isdecimal() or int(s) <= 0:
+        raise ValueError("invalid horse number")
+    return int(s)
+
+
+def _index(rows):
+    result = {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError("invalid horse row")
+        no = _no(row.get("horse_no"))
+        if no in result:
+            raise ValueError("duplicate horse number")
+        result[no] = row
+    return result
+
+
+def _prob(value):
+    if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or not 0 <= value <= 1:
+        raise ValueError("missing or invalid model probability")
+    return float(value)
+
+
+def _order(scores):
+    return sorted(scores, key=lambda no: (-scores[no], no))
+
+
+def research_marks(race):
+    """Return separate research data; never modify the input or consult odds/results."""
+    try:
+        mode = race.get("race_mode")
+        if mode not in ("jra", "nar"):
+            raise ValueError("unsupported race mode")
+        h = _index(race.get("horses") or [])
+        mobile = race.get("mobile_snapshot") or {}
+        independent = _index((mobile.get("independent_ai_v3") or {}).get("horses") or [])
+        axis = _index((mobile.get("axis_confidence_v2") or {}).get("horses") or [])
+        if len(h) < 3 or set(h) != set(independent):
+            raise ValueError("incomplete model roster")
+        for no in h:
+            name = h[no].get("horse_name")
+            other = independent[no].get("name")
+            if not name or name != other:
+                raise ValueError("horse name mismatch")
+            if no in axis and axis[no].get("horse_name") not in (None, name):
+                raise ValueError("axis name mismatch")
+        p = {no: _prob(row.get(mode + "_win_probability")) for no, row in h.items()}
+        i = {no: _prob(independent[no].get("win")) for no in h}
+        ps, ins = sum(p.values()), sum(i.values())
+        if ps <= 0 or ins <= 0 or not isfinite(ps) or not isfinite(ins):
+            raise ValueError("zero or invalid probability sum")
+        fo, io = _order(p), _order(i)
+        mixed = _order({no: p[no] / ps + i[no] / ins for no in h})
+        def rank(no):
+            value = h[no].get("current_evaluation_rank")
+            return value if isinstance(value, Real) and not isinstance(value, bool) and isfinite(value) else float("inf")
+        old = sorted((no for no in h if h[no].get("mark") in ("◎", "○")),
+                     key=lambda no: (("◎", "○").index(h[no]["mark"]), rank(no), no))
+        if len(old) > 2 or len({h[no]["mark"] for no in old}) != len(old):
+            raise ValueError("ambiguous saved primary marks")
+        candidate_set = set(list(dict.fromkeys(old + io[:2] + mixed))[:5])
+        candidates = [no for no in mixed if no in candidate_set]
+        first = candidates[0]
+        axis_ok = axis.get(first, {}).get("axis_confidence") in ("A", "B")
+        if mode == "jra":
+            # A/B is necessary, not sufficient: independent disagreement prevents a lone axis.
+            axis_ok = axis_ok and first in io[:3]
+        rows = []
+        for pos, no in enumerate(candidates):
+            mark = (("◎", "○", "▲", "△", "△") if axis_ok else ("○", "▲", "△", "△", "△"))[pos]
+            if mark == "△" and no in io[:2] and no not in old and no not in fo[:5]:
+                mark = "☆"
+            reasons = []
+            if no in old:
+                reasons.append("保存済み◎○の評価を保持")
+            if no in io[:2]:
+                reasons.append("独立AI上位")
+            if no in fo[:5]:
+                reasons.append("正式確率上位")
+            if not reasons:
+                reasons.append("両AIの比較候補")
+            rows.append(dict(no=no, name=h[no]["horse_name"], mark=mark,
+                             reasons=reasons, axis=axis.get(no, {}).get("axis_confidence") or "未確認"))
+        return dict(version=VERSION, status="shadow", mode=mode, race_id=str(race.get("race_id") or ""),
+                    prediction_created_at=race.get("prediction_created_at"), axis_selected=bool(axis_ok),
+                    rows=rows)
+    except (ValueError, TypeError, AttributeError, KeyError) as exc:
+        return dict(version=VERSION, status="unavailable", reason=str(exc), rows=[])
