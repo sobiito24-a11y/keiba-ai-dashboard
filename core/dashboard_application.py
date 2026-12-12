@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.12-fast-load"
+RESUME_RELEASE = "2026.12.12-fast-load-fix1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -190,19 +190,36 @@ def _queue_updated_resume(event):
     return True
 
 
+def _attach_validated_upload(payload, state):
+    """Support a worker retaining the pre-fast-load research module.
+
+    Select the API before calling it; never swallow TypeError raised inside
+    the new loader or bypass manifest/hash/schema validation.
+    """
+    from inspect import signature
+    from .research_bundle import attach_upload
+    if "event_loader" in signature(attach_upload).parameters:
+        return attach_upload(payload, state, event_loader=load_keiba)
+    original, _ = attach_upload(payload, state)
+    event = load_keiba(original)
+    context = state.get("research_loaded")
+    if isinstance(context, dict):
+        context.update(event=event, upload_raw=payload, event_loader=load_keiba)
+    return original, event
+
+
 def _load_saved_payload(name, payload, *, from_browser=False):
     signature = f"{name}:{len(payload)}:{hashlib.sha256(payload).hexdigest()}"
     if (st.session_state.dashboard_loaded_signature == signature and st.session_state.get("research_loaded")
             and st.session_state.get("dashboard_event_snapshot") is not None):
         return signature
     try:
-        from .research_bundle import attach_upload
         # Keep the full snapshot validation, including the manifest and race schema.
         with st.spinner("保存済み予想を読み込み中…"):
             # Strict manifest/hash/schema validation happens once inside the
             # research loader, including when the input is a research ZIP.
-            original, event = attach_upload(payload, st.session_state, event_loader=load_keiba)
-    except (KeibaSnapshotError, ValueError) as exc:
+            original, event = _attach_validated_upload(payload, st.session_state)
+    except (KeibaSnapshotError, ValueError, TypeError) as exc:
         st.session_state.pop("research_loaded",None)
         st.session_state.dashboard_event_snapshot=None
         st.session_state.dashboard_loaded_signature=""
