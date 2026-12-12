@@ -22,6 +22,39 @@ from .past_finish_margin import margin_html
 from .past_clock_evidence import compact_html as past_clock_html
 
 
+def ability_gauges(cells):
+    """Presentation only. One existing score source and scale per race."""
+    from .course_basic_reference import number as finite_number
+
+    active = {no: row for no, row in cells.items() if not row.get("withdrawn")}
+    composite = {no: finite_number(row.get("evidence_base_mix")) for no, row in active.items()}
+    use_composite = len(active) >= 4 and all(
+        v is not None and 0 <= v <= 100 for v in composite.values())
+    source = "基本複合（参考）" if use_composite else "純能力"
+    scores = composite if use_composite else {
+        no: finite_number(row.get("ability")) for no, row in active.items()}
+    known = [v for v in scores.values() if v is not None]
+    low, high = (min(0.0, min(known)), max(known)) if known else (0.0, 0.0)
+    same = bool(known) and min(known) == max(known)
+    result = {}
+    for no, row in cells.items():
+        v = scores.get(no)
+        if row.get("withdrawn"):
+            result[no] = '<span class="horse-gauge horse-gauge-missing">取消・除外</span>'
+        elif v is None:
+            result[no] = '<span class="horse-gauge horse-gauge-missing">未取得</span>'
+        else:
+            label = source + " " + f"{v:.1f}" + "（同一レース内の参考値・確率ではありません）"
+            bar = ''
+            if len(known) >= 2:
+                width = 50.0 if same else max(0.0, min(100.0, (v-low)/(high-low)*100))
+                bar = ('<span class="horse-gauge-track" aria-hidden="true">'
+                       + f'<span class="horse-gauge-fill" style="width:{width:.2f}%"></span></span>')
+            result[no] = ('<span class="horse-gauge" title="'+plain(label)+'">'
+                          + bar + '<span class="horse-gauge-value">'+f"{v:.1f}"+'</span></span>')
+    return source, result
+
+
 def _cell(horse, cells, key):
     if key.startswith('evidence_'):
         return evidence_cell(cells, key)
@@ -45,7 +78,7 @@ def _cell(horse, cells, key):
         from .running_evidence import name_lines
         summary, detail = name_lines(horse)
         observed = '<small style="display:block;white-space:normal;font-size:10px;color:inherit" title="'+plain(detail)+'">'+plain(summary)+'</small>' if summary else ''
-        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+observed+'</button>'
+        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+cells.get('_ability_gauge_html','')+observed+'</button>'
     if key in ('score', 'nar_hybrid_score', 'ability', 'distance', 'course', 'star', 'away'):
         rank_key = 'rank' if key == 'score' else key + '_rank'
         return comparison_index_html(item, cells.get(rank_key))
@@ -238,7 +271,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.12-basic-1"
+COMPARISON_UI_RELEASE = "2026.12.12-gauge-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -538,7 +571,8 @@ def lineup_html(view, *, projection=None):
         f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
     # Compact view is presentation only; keep all columns and their sort/filter data.
-    basic_keys = frozenset(("user", "frame", "no", "name", "odds", "ability", "jockey", "style", "corner", "run_latest", "record_venue_distance"))
+    gauge_source, gauge_html = ability_gauges(cells)
+    basic_keys = frozenset(("user", "frame", "no", "name", "odds", "jockey", "style", "corner", "run_latest", "record_venue_distance"))
     basic_width = sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in basic_keys)
     basic_mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in basic_keys and spec['key'] != 'frame')
     headers = []
@@ -553,7 +587,7 @@ def lineup_html(view, *, projection=None):
     rows = []
     for horse in sorted(view, key=lambda h: horse_number_order(cells[str(h.get('no', ''))])):
         no = str(horse.get('no', ''))
-        row = cells[no]
+        row = dict(cells[no], _ability_gauge_html=gauge_html[no])
         content = []
         for spec in shown_schema:
             key = spec['key']
@@ -617,6 +651,7 @@ def lineup_html(view, *, projection=None):
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
+            '<p class="horse-gauge-legend">馬名下のゲージ：<strong>'+plain(gauge_source)+'</strong>（全頭共通尺度・確率ではありません）</p>'
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+
