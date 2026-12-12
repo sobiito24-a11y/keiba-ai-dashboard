@@ -76,3 +76,26 @@ def test_duplicate_primary_marks_and_invalid_probability():
     r = race()
     r["horses"][0]["jra_win_probability"] = 2.0
     assert research_marks(r)["status"] == "unavailable"
+
+
+def test_lineup_display_marks_and_no_gauge():
+    from core.unified_marks_shadow import annotate_lineup
+    from core.race_explorer_ui import _cell
+    r = race()
+    forecast = research_marks(r)
+    view = [dict(no=h["horse_no"], name=h["horse_name"], mark=h["mark"]) for h in r["horses"]]
+    before = copy.deepcopy(view)
+    annotated = annotate_lineup(view, forecast)
+    assert view == before
+    actual = {str(row["no"]): row["mark"] for row in forecast["rows"]}
+    for horse in annotated:
+        html = _cell(horse, {"name": horse["name"], "age": "牡3"}, "name")
+        mark = actual.get(horse["no"])
+        if mark:
+            assert 'aria-label="予想印 '+mark+'"' in html
+        else:
+            assert 'unified-forecast-mark' not in html
+    assert len(actual) == 5
+    bad = copy.deepcopy(view)
+    bad[0]["name"] = "different"
+    assert all(h["unified_mark_display"]["status"] == "unavailable" for h in annotate_lineup(bad, forecast))
