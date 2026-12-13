@@ -193,7 +193,7 @@
     for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
-  const layoutRevision = '2026.12.13-marks-4';
+  const layoutRevision = '2026.12.13-marks-5';
   const defaultSort = specs.has('unified_mark_order') ? 'unified_mark_order' : 'no';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
