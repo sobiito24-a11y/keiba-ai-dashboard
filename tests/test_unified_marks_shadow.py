@@ -137,3 +137,18 @@ def test_unified_archive_freezes_all_races_and_preserves_old_marks():
     assert full["races"][0] is partial["races"][0]
     assert all(r[KEY]["status"] == "shadow" for r in full["races"])
     assert [r["horses"] for r in full["races"]] == [a["horses"], b["horses"]]
+
+
+def test_actual_keiba_archive_keeps_exact_unified_forecast():
+    from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
+    from core.unified_marks_archive import KEY, freeze_event, display_packet
+    r = race()
+    r.update(race_id="202609050611", date="2026-12-13", venue="阪神",
+             race_number="11", prediction_result={"race_mode":"jra"},
+             prediction_created_at="2026-12-12T18:00:00+09:00")
+    event = freeze_event(build_event_snapshot([r]), origin="new_prediction")
+    archived = load_keiba(keiba_bytes(event))["races"][0]
+    assert archived[KEY] == event["races"][0][KEY]
+    assert display_packet(archived) == archived[KEY]
+    assert archived["horses"] == r["horses"]
+    assert archived["prediction_result"] == r["prediction_result"]
