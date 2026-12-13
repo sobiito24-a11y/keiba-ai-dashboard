@@ -251,7 +251,7 @@ def _cell(horse, cells, key):
 def _options(schema, first=None):
     # The sort menu is deliberately compact; all other visible columns
     # remain sortable through their headers, and filters remain unchanged.
-    priority = (first, 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate') if first else ()
+    priority = tuple(dict.fromkeys((first, 'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate'))) if first else ()
     ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
     return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']==first else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
 
@@ -275,7 +275,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.13-marks-1"
+COMPARISON_UI_RELEASE = "2026.12.13-marks-2"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -575,12 +575,17 @@ def lineup_html(view, *, projection=None):
         f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
     # Compact view is presentation only; keep all columns and their sort/filter data.
-    has_forecast = bool(view) and all("unified_mark_display" in h for h in view)
+    from .unified_marks_shadow import lineup_mark_status
+    forecast_status = lineup_mark_status(view, cells)
+    has_forecast = forecast_status is not None
+    default_sort = "unified_mark_order" if any(s["key"] == "unified_mark_order" for s in schema) else "no"
+    axis_notice = ('<p class="unified-axis-notice" role="status" style="font-size:16px;font-weight:800;padding:8px 0">◎ 本命不在 — 軸信頼性の条件未達（取消を含む）</p>' if forecast_status == "no_axis" else
+                   '<p class="unified-axis-notice" role="status">統一印未算出 — 本命不在とは区別します。</p>' if forecast_status == "unavailable" else '')
     if has_forecast:
         gauge_html = {no: "" for no in cells}
-        forecast_ready = all(h["unified_mark_display"].get("status") == "ready" for h in view)
+        forecast_ready = forecast_status in ("axis", "no_axis")
         if forecast_ready:
-            axis = any(h["unified_mark_display"].get("axis_selected") for h in view)
+            axis = forecast_status == "axis"
             gauge_legend = '<p class="horse-gauge-legend">統一予想印：◎ 本命 ／ ○ 対抗 ／ ▲ 単穴 ／ △ 連下 ／ ☆ 注目'+('' if axis else ' ｜ ◎なし（軸信頼性条件未達）')+'</p>'
         else:
             gauge_legend = '<p class="horse-gauge-legend">統一予想印：保存モデル入力不足・照合不一致のため未算出</p>'
@@ -600,7 +605,10 @@ def lineup_html(view, *, projection=None):
         alternate = ""
         headers.append('<th scope="col" class="'+cls+'" data-column="'+key+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" aria-sort="none">'+alternate+'<button type="button" class="column-sort" data-column-sort="'+key+'" aria-label="'+plain(label)+'で並び替え"><span class="column-label">'+plain(label)+'</span></button><button type="button" class="column-filter" data-column-filter="'+key+'" aria-label="'+plain(label)+'で絞り込む" title="'+plain(label)+'で絞り込む"></button></th>')
     rows = []
-    for horse in sorted(view, key=lambda h: horse_number_order(cells[str(h.get('no', ''))])):
+    def initial_order(h):
+        row = cells[str(h.get("no", ""))]
+        return ((row.get("unified_mark_order") or 99), horse_number_order(row))
+    for horse in sorted(view, key=initial_order):
         no = str(horse.get('no', ''))
         row = dict(cells[no], _ability_gauge_html=gauge_html[no])
         content = []
@@ -643,9 +651,9 @@ def lineup_html(view, *, projection=None):
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
-             +retro_note+
+             +retro_note+axis_notice+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
-            '<label>並び順 <select id="lineup-sort">'+_options(schema, 'no')+'</select></label>'
+            '<label>並び順 <select id="lineup-sort">'+_options(schema, default_sort)+'</select></label>'
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">追加評価値を表示</label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
@@ -673,7 +681,7 @@ def lineup_html(view, *, projection=None):
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +nar_help+class_help+
-            '<p class="help">初期表示は馬番順・基本項目です。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
+            '<p class="help">初期表示は'+('予想印順（◎→○→▲→△→☆→無印、同印は馬番順）' if default_sort == "unified_mark_order" else '馬番順')+'・基本項目です。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。独立AI・基本複合の参考値は未校正です。基本複合は比較専用の固定再学習値（2026/12/10まで）。過去開催・入力不足は未取得。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
