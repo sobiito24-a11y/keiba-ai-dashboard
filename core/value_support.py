@@ -78,9 +78,21 @@ def attach_value_signals(
     """
 
     enriched = [dict(row) for row in rows]
+    from .prediction_quality import audit_prices
+    # Quality here concerns this batch, not a market forecast or the marks.
+    price_quality = audit_prices([
+        {"horse_no": str(idx+1), "odds_at_prediction": _pick(row, "単勝オッズ", "オッズ", "odds", "単勝")}
+        for idx, row in enumerate(enriched)
+    ])
+    market_complete = price_quality["ev_research_eligible"]
     candidates: list[tuple[int, float, int]] = []
     for idx, row in enumerate(enriched):
         support = build_value_support(row, race_type)
+        if not market_complete:
+            support.update(value_candidate=False, value_signal=False, value_reason="")
+            support["value_audit"] = {**support["value_audit"],
+                                      "market_quality": price_quality["status"],
+                                      "selection_note": "予想時単勝の品質不足・妙味判定対象外"}
         enriched[idx].update(support)
         if support["value_candidate"]:
             candidates.append((idx, float(support["value_score"] or 0), _odds_sort_value(support["value_odds_at_decision"])))
