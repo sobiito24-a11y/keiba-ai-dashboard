@@ -48,8 +48,9 @@ def freeze_race(race, origin="legacy_recomputed"):
     # Never change previously displayed/saved forecasts. Only an explicitly
     # newly generated JRA prediction may adopt the revised partner marks.
     jra = race.get("race_mode") == "jra"
+    from .prediction_quality import attach as attach_quality
     if KEY in race and TRIAL_KEY in race and (not jra or PARTNER_KEY in race):
-        return race
+        return attach_quality(race)
     additions = {}
     stamp = datetime.now(timezone.utc).isoformat()
     def stamp_packet(p, source):
@@ -75,7 +76,7 @@ def freeze_race(race, origin="legacy_recomputed"):
         if KEY not in race and origin == "new_prediction" and candidate.get("status") == "shadow":
             additions[BASELINE_KEY] = deepcopy(additions[KEY])
             additions[KEY] = deepcopy(candidate)
-    return dict(race, **additions)
+    return attach_quality(dict(race, **additions))
 
 
 def freeze_event(event, origin="legacy_recomputed", race_id=None):
