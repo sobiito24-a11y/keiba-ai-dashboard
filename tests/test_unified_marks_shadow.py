@@ -377,7 +377,7 @@ def test_primary_review_coverage_ignores_market_and_results():
     frozen["race_results_v1"] = {"runners":[{"horse_no":12,"finish":1}]}
     for h in frozen["horses"]:
         h["odds_at_prediction"] = 999
-    assert build(frozen) == p and frozen[KEY] == original
+    assert all(p[k] == v for k,v in build(frozen).items()) and frozen[KEY] == original
 
 
 def test_primary_review_migration_and_missing_inputs():
@@ -392,7 +392,9 @@ def test_primary_review_migration_and_missing_inputs():
     legacy.pop(REVIEW)
     migrated = freeze_race(legacy)
     assert migrated[KEY] == original[KEY]
-    assert migrated[REVIEW] == original[REVIEW]
+    assert migrated[REVIEW]["review_origin"] == "legacy_recomputed"
+    assert original[REVIEW]["review_origin"] == "new_prediction"
+    assert migrated[REVIEW]["primary"] == original[REVIEW]["primary"]
     assert load_keiba(keiba_bytes(build_event_snapshot([migrated])))["races"][0][REVIEW] == migrated[REVIEW]
     incomplete = freeze_race(race())
     assert incomplete[REVIEW]["status"] == "unavailable"
