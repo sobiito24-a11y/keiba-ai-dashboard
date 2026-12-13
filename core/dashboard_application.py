@@ -430,6 +430,8 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
             if review.get("status") != "ready":
                 st.caption("全頭のモデル照合または参考値が不足しています。")
             else:
+                st.caption("研究ログ：新規予想時に固定" if review.get("review_origin") == "new_prediction"
+                           else "研究ログ：旧保存入力から再計算・固定")
                 group = review.get("axis_group")
                 st.caption("軸信頼度：" + {"A":"A", "B":"B", "none":"◎不在"}.get(group,"未確認")
                            + "｜中央・地方は別集計。好走確率を保証するものではありません。")
