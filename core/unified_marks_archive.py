@@ -4,6 +4,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 KEY = "unified_marks_v1"
+TRIAL_KEY = "unified_marks_v3_research_v1"
 MARKS = ("◎", "○", "▲", "△", "☆")
 
 
@@ -42,13 +43,25 @@ def display_packet(race):
 
 
 def freeze_race(race, origin="legacy_recomputed"):
-    if KEY in race:
+    # Keep the official v2 forecast exactly as recorded. A separate, write-once
+    # v3 packet is for offline evaluation only, never for display or decisions.
+    if KEY in race and TRIAL_KEY in race:
         return race
-    p = display_packet(race)
-    p.update(mode=race.get("race_mode"), prediction_created_at=race.get("prediction_created_at"),
-             race_id=str(race.get("race_id") or ""), origin=origin,
-             recorded_at=datetime.now(timezone.utc).isoformat())
-    return dict(race, **{KEY:p})
+    additions = {}
+    stamp = datetime.now(timezone.utc).isoformat()
+    def stamp_packet(p, source):
+        p.update(mode=race.get("race_mode"), prediction_created_at=race.get("prediction_created_at"),
+                 race_id=str(race.get("race_id") or ""), origin=source, recorded_at=stamp)
+        return p
+    if KEY not in race:
+        additions[KEY] = stamp_packet(display_packet(race), origin)
+    if TRIAL_KEY not in race:
+        # An already-frozen official forecast is not evidence that v3 was
+        # recorded at prediction time. Preserve that distinction.
+        source = "legacy_recomputed" if KEY in race else origin
+        from .unified_marks_trial import research_marks as trial_marks
+        additions[TRIAL_KEY] = stamp_packet(trial_marks(race, trial=True), source)
+    return dict(race, **additions)
 
 
 def freeze_event(event, origin="legacy_recomputed", race_id=None):
