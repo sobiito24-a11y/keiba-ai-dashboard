@@ -386,7 +386,8 @@ def recovery_rows(view):
     from .running_evidence import summarize, display_counts
     cells=records(view,career=True)
     rows=[]
-    for h in sorted(view,key=lambda h:horse_number_order(cells[str(h["no"])])):
+    from .unified_marks_shadow import mark_order
+    for h in sorted(view,key=lambda h:(mark_order(h, withdrawn=bool(cells[str(h["no"])].get("withdrawn"))) or 99, horse_number_order(cells[str(h["no"])]))):
         row=cells[str(h["no"])]
         def show(key):
             v=row.get(key)
@@ -428,7 +429,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.13-marks-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.13-marks-2", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
@@ -453,6 +454,10 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     redraw=st.button("馬一覧を再表示（通信・再取得なし）", key="lineup_redraw_"+race_key, use_container_width=True)
     token=lineup_mount(st.session_state,race_key,refresh or archive_changed or redraw)
     if st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key):
+        from .unified_marks_shadow import lineup_mark_status
+        from .race_explorer_columns import records
+        if lineup_mark_status(view, records(view, career=True)) == "no_axis":
+            st.info("◎ 本命不在 — 軸信頼性の条件未達")
         st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
         return None
     component = components.declare_component("game_race_lineup", path=str(ASSETS))
