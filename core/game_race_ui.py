@@ -386,7 +386,7 @@ def recovery_rows(view):
     from .running_evidence import summarize, display_counts
     cells=records(view,career=True)
     rows=[]
-    from .unified_marks_shadow import mark_order
+    from .lineup_mark_display import mark_order
     for h in sorted(view,key=lambda h:(mark_order(h, withdrawn=bool(cells[str(h["no"])].get("withdrawn"))) or 99, horse_number_order(cells[str(h["no"])]))):
         row=cells[str(h["no"])]
         def show(key):
@@ -409,6 +409,38 @@ def recovery_rows(view):
     return rows
 
 
+def emergency_recovery_rows(view):
+    """Last-resort table: no imports from optional explorer/model modules."""
+    result = []
+    order = {"◎": 1, "○": 2, "▲": 3, "△": 4, "☆": 5}
+    for h in view:
+        p = h.get("unified_mark_display")
+        p = p if isinstance(p, dict) else {}
+        mark = p.get("mark") if p.get("status") == "ready" else ""
+        if not isinstance(mark, str) or mark not in order:
+            mark = ""
+        no = str(h.get("no") or "")
+        withdrawn = h.get("odds") == "取消・除外" or h.get("withdrawn") is True
+        if withdrawn:
+            mark = ""
+        result.append((order.get(mark, 99), int(no) if no.isdecimal() else 999,
+                       {"印": mark if p.get("status") == "ready" else "未算出",
+                        "馬番": no, "馬名": str(h.get("name") or "未取得"),
+                        "純能力": str(h.get("ability") or "未取得"),
+                        "騎手": str(h.get("jockey") or "未取得"),
+                        "単勝": str(h.get("odds") or "未取得")}))
+    return [r[2] for r in sorted(result, key=lambda r: r[:2])]
+
+
+def safe_recovery_rows(view):
+    try:
+        return recovery_rows(view)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Detailed recovery failed; showing minimal lineup")
+        return emergency_recovery_rows(view)
+
+
 def lineup_mount(session, race_key, refresh=False):
     """Remount once per deliberate refresh, not on component acknowledgement reruns."""
     key="lineup_mount_v57_"+race_key
@@ -429,7 +461,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.13-marks-2", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.13-marks-3", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
@@ -454,11 +486,14 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     redraw=st.button("馬一覧を再表示（通信・再取得なし）", key="lineup_redraw_"+race_key, use_container_width=True)
     token=lineup_mount(st.session_state,race_key,refresh or archive_changed or redraw)
     if st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key):
-        from .unified_marks_shadow import lineup_mark_status
-        from .race_explorer_columns import records
-        if lineup_mark_status(view, records(view, career=True)) == "no_axis":
-            st.info("◎ 本命不在 — 軸信頼性の条件未達")
-        st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
+        try:
+            from .lineup_mark_display import lineup_mark_status
+            from .race_explorer_columns import records
+            if lineup_mark_status(view, records(view, career=True)) == "no_axis":
+                st.info("◎ 本命不在 — 軸信頼性の条件未達")
+        except Exception:
+            pass
+        st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
         return None
     component = components.declare_component("game_race_lineup", path=str(ASSETS))
     portable=None
@@ -473,10 +508,12 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
         # No extra click is required even if the custom iframe never starts.
         if not lineup_acknowledged(shown,token):
             st.caption("通常一覧の表示確認前のため、簡易一覧を自動表示しています。")
-            st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
+            st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
     except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Lineup rendering failed")
         st.warning("通常の一覧を描画できませんでした。簡易一覧を表示します。")
-        st.dataframe(recovery_rows(view), hide_index=True, use_container_width=True)
+        st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
         return None
 
     return shown
