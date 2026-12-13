@@ -12,6 +12,14 @@ class _FinalPageComplete(Exception):
     pass
 
 
+def compact_observation(state, active_id):
+    selected = next((q for q in reversed(state["history"]) if q.get("observation_id") == active_id), None)
+    if selected is not None:
+        return "updated", selected
+    saved = next((q for q in reversed(state["saved"]) if q.get("prices")), None)
+    return ("saved", saved) if saved is not None else ("missing", None)
+
+
 def render(result, view, *, compact=False, live_requested=None):
     import streamlit as st
     def caption(value):
@@ -551,17 +559,16 @@ def render(result, view, *, compact=False, live_requested=None):
     # Compact control has only two fetch actions; keep model and saved state unchanged.
     if compact:
         active_id = runtime.get('active_observation')
-        selected = next((q for q in reversed(state['history'])
-                         if q.get('observation_id') == active_id), None)
-        if selected and selected.get('horse_count', 0):
+        kind, selected = compact_observation(state, active_id)
+        if kind == "updated" and selected.get('horse_count', 0):
             result._reference_odds_update = dict(state=state, active=selected['observation_id'])
-        if selected:
+        if kind == "updated":
             caption("保存・取得オッズ："+str(selected.get("source","不明"))+"｜取得 "+odds.format_time(selected.get("received_at"))+"｜提供元時刻 "+odds.format_time(selected.get("observed_at")))
             return odds.overlay(view, selected, "保存・取得オッズ（時刻確認）")
         # Display the saved batch only when no explicit updated batch is active.
         # No mixed-clock filling and no current-price / EV assertion.
-        saved = next((q for q in reversed(state["saved"]) if q.get("prices")), None)
-        if saved:
+        if kind == "saved":
+            saved = selected
             caption("予想時点の保存オッズ（提供元時刻："+odds.format_time(saved.get("observed_at"))+"）｜現在値ではありません。")
             return odds.overlay(view, saved, "予想時点の保存オッズ（現在値ではありません）")
         return odds.overlay(view, None, "オッズ未取得")
