@@ -245,7 +245,9 @@ def odds_status(view):
     place_count=sum(bool(re.fullmatch(r'\d+(?:\.\d+)?(?:〜\d+(?:\.\d+)?)?', str(h.get('place_odds') or ''))) for h in view)
     times={h.get('odds_time','時刻不明') for h in view}
     time=next(iter(times)) if len(times)==1 else '複数の取得時刻'
-    return ('<p class="odds-status">単勝 '+str(count)+'/'+str(len(view))
+    saved = bool(view) and all(h.get("odds_source") in ("saved_prediction", "saved_prediction_horses") for h in view)
+    prefix = "予想時点の保存オッズ（現在値ではありません）｜" if saved else ""
+    return ('<p class="odds-status">'+prefix+'単勝 '+str(count)+'/'+str(len(view))
             +'頭 · 複勝 '+str(place_count)+'/'+str(len(view))
             +'頭取得 · '+escape(time)+'（掲載値・確定配当ではありません）</p>')
 
@@ -461,7 +463,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.13-marks-3", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.13-marks-4", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
