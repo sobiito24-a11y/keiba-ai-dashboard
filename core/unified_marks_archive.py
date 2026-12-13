@@ -77,7 +77,7 @@ def freeze_race(race, origin="legacy_recomputed"):
         if KEY not in race and origin == "new_prediction" and candidate.get("status") == "shadow":
             additions[BASELINE_KEY] = deepcopy(additions[KEY])
             additions[KEY] = deepcopy(candidate)
-    return attach_review(attach_quality(dict(race, **additions)))
+    return attach_review(attach_quality(dict(race, **additions)), origin=source)
 
 
 def freeze_event(event, origin="legacy_recomputed", race_id=None):
