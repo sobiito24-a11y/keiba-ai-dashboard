@@ -128,6 +128,14 @@ def course_html(view, cells=None):
     h = view[0]
     key = current_condition(h)
     label = ' '.join(map(str, key))+'m' if key else 'コース未確認'
+    from .unified_marks_shadow import lineup_mark_status
+    status = lineup_mark_status(view, cells)
+    if status is not None:
+        # Old course statistics used a different objective (three-horse hit
+        # rate), excluded unified marks and cannot recommend a competing sort.
+        return ('<section class="overview-accordion" id="course-research-best" style="padding:12px;margin:8px 0">'
+                '<strong>統一予想｜'+escape(label)+'</strong>'
+                '<p class="help">予想印順を基本とします。旧コース別ソート比較は統一印との共通条件で未検証のため、推奨並び順には使用しません。個別指標は参考比較用です。</p></section>')
     best = best_course(h)
     ctx = mapping(h.get('race_context'))
     target = day(ctx.get('race_date') or ctx.get('date') or ctx.get('開催日'))
@@ -259,6 +267,12 @@ def live_projection(view, schema, cells):
         row.update(evidence(horse,row))
     for no, score in reference_scores(view, rows).items():
         rows[no][SORT_KEYS[3]] = score
+    from .unified_marks_shadow import lineup_mark_status, mark_order
+    if lineup_mark_status(view, rows) in ("axis", "no_axis"):
+        visible.insert(0, dict(key="unified_mark_order", label="予想印順", type="rank", table_hidden=True))
+        for h in view:
+            no = str(h["no"])
+            rows[no]["unified_mark_order"] = mark_order(h, withdrawn=bool(rows[no].get("withdrawn")))
     return visible,rows
 
 def evidence_cell(row,key):
