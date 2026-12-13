@@ -86,3 +86,15 @@ class ValueSupportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_incomplete_price_batch_does_not_generate_new_value_signals():
+    rows = [{"馬番":1,"オッズ":0,"表示印":"◎"},
+            {"馬番":2,"オッズ":1,"表示印":"○"},
+            {"馬番":3,"オッズ":35.1,"能力帯":"B","能力順位":3,
+             "AI順位":4,"表示印":"△","近3走傾向":"上昇","距離指数":65,"調教評価":"A"}]
+    out = attach_value_signals(rows,"jra")
+    assert all(not r["value_signal"] and not r["value_candidate"] for r in out)
+    assert all(r["value_audit"]["market_quality"] == "suspect" for r in out)
+    assert [r["表示印"] for r in out] == ["◎","○","△"]
+    assert "value_signal" not in rows[2]
