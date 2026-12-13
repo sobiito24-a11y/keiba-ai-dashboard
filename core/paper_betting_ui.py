@@ -12,6 +12,12 @@ def current_decision(result,view):
  quotes=state['saved']+state['history'];quote=None
  index=st.session_state.get(key+'_observation_'+str(len(quotes)),len(quotes)-1)
  if quotes and isinstance(index,int) and 0<=index<len(quotes):quote=quotes[index]
+ # Saved prediction prices are display references, not current decision inputs.
+ if view and all(h.get("odds_source") in ("saved_prediction","saved_prediction_horses") for h in view):
+  quote=None
+  view=[dict(h,odds="—",place_odds="—",popularity=None) for h in view]
+ elif quote and quote.get("price_status")=="saved_time_unknown":
+  quote=None
  decision=p.build(view,result.race_mode,identity,quote)
  return decision
 
