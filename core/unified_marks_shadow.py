@@ -4,6 +4,7 @@ from math import isfinite
 from numbers import Real
 
 VERSION = "unified_marks_no_market_v2"
+TRIAL_VERSION = "unified_marks_v3_research"
 
 
 def _no(value):
@@ -37,8 +38,9 @@ def _order(scores):
     return sorted(scores, key=lambda no: (-scores[no], no))
 
 
-def research_marks(race):
+def research_marks(race, *, trial=False):
     """Return separate research data; never modify the input or consult odds/results."""
+    version = TRIAL_VERSION if trial else VERSION
     try:
         mode = race.get("race_mode")
         if mode not in ("jra", "nar"):
@@ -72,6 +74,17 @@ def research_marks(race):
             raise ValueError("ambiguous saved primary marks")
         candidate_set = set(list(dict.fromkeys(old + io[:2] + mixed))[:5])
         candidates = [no for no in mixed if no in candidate_set]
+        if trial:
+            place = {no: _prob(independent[no].get("place")) for no in h}
+            total = sum(place.values())
+            if total <= 0 or not isfinite(total):
+                raise ValueError("invalid independent place sum")
+            if mode == "jra":
+                ip = _order({no: i[no] / ins + place[no] / total for no in h})
+                candidates = list(dict.fromkeys(ip[:3] + old + ip))[:5]
+            else:
+                all3 = _order({no: p[no] / ps + i[no] / ins + place[no] / total for no in h})
+                candidates = [no for no in all3 if no in candidate_set]
         first = candidates[0]
         axis_ok = axis.get(first, {}).get("axis_confidence") in ("A", "B")
         if mode == "jra":
@@ -80,7 +93,7 @@ def research_marks(race):
         rows = []
         for pos, no in enumerate(candidates):
             mark = (("◎", "○", "▲", "△", "△") if axis_ok else ("○", "▲", "△", "△", "△"))[pos]
-            if mark == "△" and no in io[:2] and no not in old and no not in fo[:5]:
+            if mark == "△" and no in io[:2] and no not in old and no not in fo[:5] and (not trial or pos == len(candidates)-1):
                 mark = "☆"
             reasons = []
             if no in old:
@@ -89,15 +102,20 @@ def research_marks(race):
                 reasons.append("独立AI上位")
             if no in fo[:5]:
                 reasons.append("正式確率上位")
+            if trial:
+                reasons.append("独立AI勝率・馬券内参考値を併用" if mode == "jra" else "現行5頭を3系統で再比較")
             if not reasons:
                 reasons.append("両AIの比較候補")
             rows.append(dict(no=no, name=h[no]["horse_name"], mark=mark,
                              reasons=reasons, axis=axis.get(no, {}).get("axis_confidence") or "未確認"))
-        return dict(version=VERSION, status="shadow", mode=mode, race_id=str(race.get("race_id") or ""),
+        if trial:
+            for priority, row in enumerate(rows, 1):
+                row["priority"] = priority
+        return dict(version=version, status="shadow", mode=mode, race_id=str(race.get("race_id") or ""),
                     prediction_created_at=race.get("prediction_created_at"), axis_selected=bool(axis_ok),
                     rows=rows)
     except (ValueError, TypeError, AttributeError, KeyError) as exc:
-        return dict(version=VERSION, status="unavailable", reason=str(exc), rows=[])
+        return dict(version=version, status="unavailable", reason=str(exc), rows=[])
 
 
 def annotate_lineup(view, forecast):

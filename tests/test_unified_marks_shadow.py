@@ -99,3 +99,39 @@ def test_lineup_display_marks_and_no_gauge():
     bad = copy.deepcopy(view)
     bad[0]["name"] = "different"
     assert all(h["unified_mark_display"]["status"] == "unavailable" for h in annotate_lineup(bad, forecast))
+
+
+def test_v3_trial_preserves_protected_marks_and_default_output():
+    from core.unified_marks_shadow import VERSION, TRIAL_VERSION
+    r = race()
+    before = research_marks(r)
+    for h in r["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+        h["place"] = h["horse_no"] / 10
+    assert research_marks(r) == before
+    out = research_marks(r, trial=True)
+    assert before["version"] == VERSION and out["version"] == TRIAL_VERSION
+    assert out["status"] == "shadow"
+    assert [h["no"] for h in out["rows"]] == [6,5,4,1,2]
+    assert [h["priority"] for h in out["rows"]] == [1,2,3,4,5]
+    assert not out["axis_selected"]
+    assert len({h["no"] for h in out["rows"]}) == 5
+    r["race_results_v1"] = {"runners": [{"horse_no": 6, "finish": 1}]}
+    for h in r["horses"]:
+        h["odds_at_prediction"] = 999
+    assert research_marks(r, trial=True) == out
+
+
+def test_v3_missing_place_does_not_change_current_model():
+    r = race()
+    assert research_marks(r, trial=True)["status"] == "unavailable"
+    assert research_marks(r)["status"] == "shadow"
+
+
+def test_v3_nar_reorders_but_does_not_replace_candidates():
+    r = race("nar")
+    for h in r["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+        h["place"] = h["horse_no"] / 10
+    a = research_marks(r)
+    b = research_marks(r, trial=True)
+    assert b["status"] == "shadow"
+    assert {h["no"] for h in a["rows"]} == {h["no"] for h in b["rows"]}
