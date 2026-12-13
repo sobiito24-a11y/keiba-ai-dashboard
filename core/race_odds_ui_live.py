@@ -557,7 +557,14 @@ def render(result, view, *, compact=False, live_requested=None):
             result._reference_odds_update = dict(state=state, active=selected['observation_id'])
         if selected:
             caption("保存・取得オッズ："+str(selected.get("source","不明"))+"｜取得 "+odds.format_time(selected.get("received_at"))+"｜提供元時刻 "+odds.format_time(selected.get("observed_at")))
-        return odds.overlay(view, selected, '保存・取得オッズ（時刻確認）' if selected else 'オッズ未取得')
+            return odds.overlay(view, selected, "保存・取得オッズ（時刻確認）")
+        # Display the saved batch only when no explicit updated batch is active.
+        # No mixed-clock filling and no current-price / EV assertion.
+        saved = next((q for q in reversed(state["saved"]) if q.get("prices")), None)
+        if saved:
+            caption("予想時点の保存オッズ（提供元時刻："+odds.format_time(saved.get("observed_at"))+"）｜現在値ではありません。")
+            return odds.overlay(view, saved, "予想時点の保存オッズ（現在値ではありません）")
+        return odds.overlay(view, None, "オッズ未取得")
     choices = [('未取得', None)]
     choices += [('保存時オッズ', q) for q in state['saved']] + [('更新オッズ', q) for q in state['history']]
     # A saved prediction's price is not the current pre-race observation.
