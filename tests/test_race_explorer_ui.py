@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.13-marks-2" in lineup.select_one(".comparison-release").text
+    assert "2026.12.13-marks-3" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["basic", "all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["basic"]
@@ -1642,3 +1642,17 @@ def test_mark_order_and_axis_notice_are_consistent(mode):
     doc = BeautifulSoup(document(missing,info["race_id"]),"html.parser")
     assert "未算出" in doc.select_one(".unified-axis-notice").text
     assert doc.select_one("#lineup-sort option[selected]")["value"] == "no"
+
+
+def test_emergency_lineup_survives_import_error(monkeypatch):
+    from core import game_race_ui
+    def broken(_):
+        raise ImportError("simulated stale module")
+    monkeypatch.setattr(game_race_ui, "recovery_rows", broken)
+    view = [
+        dict(no="1", name="無印馬", ability=10, unified_mark_display={"status":"ready","mark":""}),
+        dict(no="8", name="本命馬", ability=20, unified_mark_display={"status":"ready","mark":"◎"}),
+        dict(no="2", name="対抗馬", ability=15, unified_mark_display={"status":"ready","mark":"○"})]
+    rows = game_race_ui.safe_recovery_rows(view)
+    assert [r["馬番"] for r in rows] == ["8","2","1"]
+    assert [r["印"] for r in rows] == ["◎","○",""]
