@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 
 KEY = "unified_marks_v1"
 TRIAL_KEY = "unified_marks_v3_research_v1"
+PARTNER_KEY = "unified_marks_partner_v1"
+BASELINE_KEY = "unified_marks_v2_baseline_v1"
 MARKS = ("◎", "○", "▲", "△", "☆")
 
 
@@ -43,24 +45,36 @@ def display_packet(race):
 
 
 def freeze_race(race, origin="legacy_recomputed"):
-    # Keep the official v2 forecast exactly as recorded. A separate, write-once
-    # v3 packet is for offline evaluation only, never for display or decisions.
-    if KEY in race and TRIAL_KEY in race:
+    # Never change previously displayed/saved forecasts. Only an explicitly
+    # newly generated JRA prediction may adopt the revised partner marks.
+    jra = race.get("race_mode") == "jra"
+    if KEY in race and TRIAL_KEY in race and (not jra or PARTNER_KEY in race):
         return race
     additions = {}
     stamp = datetime.now(timezone.utc).isoformat()
     def stamp_packet(p, source):
+        p = deepcopy(p)
         p.update(mode=race.get("race_mode"), prediction_created_at=race.get("prediction_created_at"),
                  race_id=str(race.get("race_id") or ""), origin=source, recorded_at=stamp)
         return p
+    source = "legacy_recomputed" if KEY in race else origin
     if KEY not in race:
         additions[KEY] = stamp_packet(display_packet(race), origin)
     if TRIAL_KEY not in race:
-        # An already-frozen official forecast is not evidence that v3 was
-        # recorded at prediction time. Preserve that distinction.
-        source = "legacy_recomputed" if KEY in race else origin
         from .unified_marks_trial import research_marks as trial_marks
         additions[TRIAL_KEY] = stamp_packet(trial_marks(race, trial=True), source)
+    if jra and PARTNER_KEY not in race:
+        from .unified_marks_partner import research_partner_marks
+        from .unified_marks_shadow import research_marks
+        baseline = race.get(BASELINE_KEY)
+        if not isinstance(baseline, Mapping) or baseline.get("version") != "unified_marks_no_market_v2":
+            saved = race.get(KEY)
+            baseline = saved if isinstance(saved, Mapping) and saved.get("version") == "unified_marks_no_market_v2" else research_marks(race)
+        candidate = stamp_packet(research_partner_marks(race, baseline), source)
+        additions[PARTNER_KEY] = candidate
+        if KEY not in race and origin == "new_prediction" and candidate.get("status") == "shadow":
+            additions[BASELINE_KEY] = deepcopy(additions[KEY])
+            additions[KEY] = deepcopy(candidate)
     return dict(race, **additions)
 
 
