@@ -213,3 +213,71 @@ def test_final_release_trial_ignores_market_and_outcome():
         for h in r["horses"]:
             h["odds_at_prediction"] = 999
         assert trial_marks(r) == a
+
+
+def partner_fixture(axis=True):
+    r = race()
+    r.update(date="2026-12-13", venue="阪神", distance=1600, surface="芝",
+             prediction_created_at="2026-12-12T18:00:00+09:00")
+    mobile = r["mobile_snapshot"]
+    mobile["axis_confidence_v2"]["horses"][0]["axis_confidence"] = "A" if axis else "C"
+    for h in mobile["independent_ai_v3"]["horses"]:
+        n = h["horse_no"]
+        h["win"], h["place"] = (7-n)/21, (7-n)/10
+    mobile["horses"] = [dict(horse_no=h["horse_no"],horse_name=h["horse_name"],
+                              recent_races=[]) for h in r["horses"]]
+    mobile["horses"][-1]["recent_races"] = [
+        dict(date="2026-12-01",venue="阪神",distance="1600m",surface="芝",finish="2着")]
+    return r
+
+
+def test_partner_roles_preserve_primary_and_use_verified_history():
+    from core.unified_marks_partner import research_partner_marks
+    for axis in (True, False):
+        r = partner_fixture(axis)
+        original = copy.deepcopy(r)
+        base = research_marks(r)
+        p = research_partner_marks(r)
+        assert p["status"] == "shadow"
+        assert p["axis_selected"] == axis
+        fixed = [row for row in base["rows"] if row["mark"] in ("◎","○")]
+        assert [row for row in p["rows"] if row["mark"] in ("◎","○")] == fixed
+        assert [row["no"] for row in p["rows"]] == [1,2,3,4,6]
+        assert p["rows"][-1]["mark"] == "☆"
+        assert r == original
+        r["race_results_v1"] = {"runners":[{"horse_no":6,"finish":1}]}
+        r["race_odds_v1"] = {"saved":[{"prices":[{"low":999}]}]}
+        assert research_partner_marks(r) == p
+        r["mobile_snapshot"]["horses"][-1]["recent_races"][0]["date"] = "2026-12-13"
+        out = research_partner_marks(r)
+        assert [row["no"] for row in out["rows"]] == [1,2,3,4,5]
+        assert all(row["mark"] != "☆" for row in out["rows"])
+
+
+def test_partner_model_archive_adoption_is_new_jra_only():
+    from core.unified_marks_archive import KEY, PARTNER_KEY, BASELINE_KEY, freeze_race, display_packet
+    from core.unified_marks_partner import VERSION
+    r = partner_fixture()
+    old = freeze_race(r)
+    new = freeze_race(r, origin="new_prediction")
+    assert old[KEY]["version"] == "unified_marks_no_market_v2"
+    assert old[PARTNER_KEY]["origin"] == "legacy_recomputed"
+    assert new[KEY]["version"] == VERSION
+    assert new[KEY] == new[PARTNER_KEY]
+    assert new[BASELINE_KEY]["version"] == "unified_marks_no_market_v2"
+    assert display_packet(new) == new[KEY]
+    assert freeze_race(old, origin="new_prediction") is old
+    assert freeze_race(new) is new
+    legacy = dict(old)
+    legacy.pop(PARTNER_KEY)
+    migrated = freeze_race(legacy, origin="new_prediction")
+    assert migrated[KEY] == old[KEY]
+    assert migrated[PARTNER_KEY]["origin"] == "legacy_recomputed"
+    nar = freeze_race(race("nar"), origin="new_prediction")
+    assert nar[KEY]["version"] == "unified_marks_no_market_v2"
+    assert PARTNER_KEY not in nar
+    broken = partner_fixture()
+    broken["mobile_snapshot"]["horses"][0]["horse_name"] = "別馬"
+    fallback = freeze_race(broken, origin="new_prediction")
+    assert fallback[PARTNER_KEY]["status"] == "unavailable"
+    assert fallback[KEY]["version"] == "unified_marks_no_market_v2"
