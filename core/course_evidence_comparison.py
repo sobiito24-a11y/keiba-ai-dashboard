@@ -128,7 +128,7 @@ def course_html(view, cells=None):
     h = view[0]
     key = current_condition(h)
     label = ' '.join(map(str, key))+'m' if key else 'コース未確認'
-    from .unified_marks_shadow import lineup_mark_status
+    from .lineup_mark_display import lineup_mark_status
     status = lineup_mark_status(view, cells)
     if status is not None:
         # Old course statistics used a different objective (three-horse hit
@@ -267,7 +267,7 @@ def live_projection(view, schema, cells):
         row.update(evidence(horse,row))
     for no, score in reference_scores(view, rows).items():
         rows[no][SORT_KEYS[3]] = score
-    from .unified_marks_shadow import lineup_mark_status, mark_order
+    from .lineup_mark_display import lineup_mark_status, mark_order
     if lineup_mark_status(view, rows) in ("axis", "no_axis"):
         visible.insert(0, dict(key="unified_mark_order", label="予想印順", type="rank", table_hidden=True))
         for h in view:
