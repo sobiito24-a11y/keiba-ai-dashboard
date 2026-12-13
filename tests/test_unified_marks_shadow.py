@@ -152,3 +152,64 @@ def test_actual_keiba_archive_keeps_exact_unified_forecast():
     assert display_packet(archived) == archived[KEY]
     assert archived["horses"] == r["horses"]
     assert archived["prediction_result"] == r["prediction_result"]
+
+
+def test_final_release_v3_is_research_only_and_fixed_on_export(monkeypatch):
+    from core.unified_marks_archive import KEY, TRIAL_KEY, freeze_event, display_packet
+    from core import unified_marks_trial as trial
+    from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
+    r = race()
+    r.update(race_id="202609050611", date="2026-12-13", venue="阪神",
+             race_number="11", prediction_result={"race_mode":"jra"},
+             prediction_created_at="2026-12-12T18:00:00+09:00")
+    for h in r["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+        h["place"] = h["horse_no"] / 10
+    official = research_marks(r)
+    before = copy.deepcopy(r)
+    event = freeze_event(build_event_snapshot([r]), origin="new_prediction")
+    frozen = event["races"][0]
+    assert r == before
+    assert all(frozen[KEY][k] == v for k,v in official.items())
+    assert frozen[TRIAL_KEY]["version"] == trial.TRIAL_VERSION
+    assert frozen[TRIAL_KEY]["origin"] == "new_prediction"
+    assert [h["no"] for h in frozen[TRIAL_KEY]["rows"]] == [6,5,4,1,2]
+    assert [h["priority"] for h in frozen[TRIAL_KEY]["rows"]] == [1,2,3,4,5]
+    assert display_packet(frozen) == frozen[KEY]
+    def forbidden(*args, **kwargs):
+        raise AssertionError("do not recalculate saved trial")
+    monkeypatch.setattr(trial, "research_marks", forbidden)
+    archived = load_keiba(keiba_bytes(event))
+    assert archived["races"][0][TRIAL_KEY] == frozen[TRIAL_KEY]
+    assert display_packet(archived["races"][0]) == frozen[KEY]
+    assert freeze_event(archived) is archived
+
+
+def test_final_release_legacy_and_missing_inputs_are_not_prospective():
+    from core.unified_marks_archive import KEY, TRIAL_KEY, freeze_race, display_packet
+    r = race("nar")
+    old = freeze_race(r)
+    p = old.pop(TRIAL_KEY)
+    assert p["status"] == "unavailable"
+    prior = copy.deepcopy(old[KEY])
+    for h in old["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+        h["place"] = h["horse_no"] / 10
+    upgraded = freeze_race(old, origin="new_prediction")
+    assert upgraded[TRIAL_KEY]["origin"] == "legacy_recomputed"
+    assert upgraded[TRIAL_KEY]["status"] == "shadow"
+    assert display_packet(upgraded) == prior
+    assert {h["no"] for h in upgraded[TRIAL_KEY]["rows"]} == {h["no"] for h in prior["rows"]}
+    assert TRIAL_KEY not in old
+
+
+def test_final_release_trial_ignores_market_and_outcome():
+    from core.unified_marks_trial import research_marks as trial_marks
+    for mode in ("jra","nar"):
+        r = race(mode)
+        for h in r["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+            h["place"] = h["horse_no"] / 10
+        a = trial_marks(r)
+        assert a["status"] == "shadow"
+        r["race_results_v1"] = {"runners":[{"horse_no":6,"finish":1}]}
+        for h in r["horses"]:
+            h["odds_at_prediction"] = 999
+        assert trial_marks(r) == a
