@@ -1786,7 +1786,7 @@ def render_game_prediction(result, *, show_header=False):
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "race_explorer_columns", "race_explorer_cards", "course_evidence_comparison",
-                     "class_margin_comparison", "class_margin_newspaper", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
+                     "class_margin_comparison", "class_margin_newspaper", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui", "paper_betting_ui"):
             importlib.reload(importlib.import_module("core." + name))
         comparison_ui._dashboard_release_refreshed = release
     from core.game_race_ui import build_view, render_component, frame_number
