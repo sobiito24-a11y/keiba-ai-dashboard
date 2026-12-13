@@ -1,4 +1,5 @@
 """Frozen primary-mark review and optional coverage research; no odds or results."""
+from datetime import datetime, timezone
 from .unified_marks_shadow import _index, _prob, _order
 
 KEY = "primary_mark_review_v1"
@@ -54,10 +55,11 @@ def build(race):
         return dict(base, status="unavailable", reason=str(exc))
 
 
-def attach(race):
+def attach(race, origin="legacy_recomputed"):
     if KEY in race:
         return race
-    return dict(race, **{KEY: build(race)})
+    return dict(race, **{KEY: dict(build(race), review_origin=origin,
+                                  review_recorded_at=datetime.now(timezone.utc).isoformat())})
 
 
 def display_review(race):
@@ -72,7 +74,9 @@ def display_review(race):
         "forecast_recorded_at": packet.get("recorded_at"),
     }.items()):
         return {"status": "unavailable"}
-    if review.get("status") != "ready" or packet.get("status") != "shadow":
+    if (review.get("status") != "ready" or packet.get("status") != "shadow"
+            or review.get("review_origin") not in ("new_prediction", "legacy_recomputed")
+            or not review.get("review_recorded_at")):
         return {"status": "unavailable"}
     try:
         rows = packet["rows"]
