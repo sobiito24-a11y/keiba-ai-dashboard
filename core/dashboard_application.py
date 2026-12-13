@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.13-marks-6"
+RESUME_RELEASE = "2026.12.13-marks-7"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -618,6 +618,24 @@ def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) 
     # Freeze even unvisited races when the user explicitly prepares a download.
     event = freeze_event(event)
     st.session_state.dashboard_event_snapshot = event
+    from .prediction_quality import KEY as quality_key
+    issues = []
+    for race in event.get("races", []):
+        quality = race.get(quality_key) or {}
+        prices = quality.get("odds") or {}
+        model = quality.get("model_b") or {}
+        notes = []
+        if prices.get("status") != "complete":
+            notes.append("予想時単勝 "+str(prices.get("valid_count", 0))+"/"+str(prices.get("expected", 0))+"頭："+str(prices.get("reason", "品質未確認"))+"（市場・EV集計対象外）")
+        if model.get("status") != "ready":
+            notes.append("Model B："+str(model.get("reason", "未確認")))
+        if notes:
+            issues.append(str(race.get("venue", ""))+" "+str(race.get("race_number", ""))+"R： "+"／".join(notes))
+    if issues:
+        st.warning("保存データ品質："+str(len(issues))+"Rに欠損・要確認事項があります。予想は変更せず、検証用に記録します。")
+        with st.expander("欠損・要確認レース", expanded=False):
+            for issue in issues:
+                st.caption(issue)
     venue_payload, venue_name = cached_archive_bytes(event,(date,mode,venue))
     all_payload, all_name = cached_archive_bytes(event)
     venue_col, all_col = st.columns(2)
