@@ -333,3 +333,66 @@ def test_quality_records_axis_none_and_model_b_reason():
     out = freeze_race(r)
     assert out[QUALITY]["axis_group"] == "none"
     assert out[QUALITY]["model_b"] == {"status":"incomplete","reason":"補助材料未取得"}
+
+
+def test_primary_review_keeps_official_and_distinguishes_no_axis():
+    from core.primary_mark_review import KEY as REVIEW, display_review
+    from core.unified_marks_archive import KEY, freeze_race
+    for axis in (True, False):
+        r = partner_fixture(axis)
+        before = copy.deepcopy(r)
+        frozen = freeze_race(r, origin="new_prediction")
+        assert r == before
+        p = frozen[REVIEW]
+        assert p["status"] == "ready"
+        assert p["axis_group"] == ("A" if axis else "none")
+        assert len(p["primary"]) == (3 if axis else 2)
+        assert len(p["top_three"]) == 3
+        assert p["coverage_base"] == [x["no"] for x in frozen[KEY]["rows"]]
+        assert p["coverage_extra"] == []
+        assert display_review(frozen) == p
+        assert freeze_race(frozen) is frozen
+        restored = copy.deepcopy(frozen)
+        restored[REVIEW]["primary"][0]["name"] = "別馬"
+        assert display_review(restored)["status"] == "unavailable"
+
+
+def test_primary_review_coverage_ignores_market_and_results():
+    from core.primary_mark_review import KEY as REVIEW, build
+    from core.unified_marks_archive import KEY, freeze_race
+    r = partner_fixture()
+    for n in range(7, 13):
+        r["horses"].append(dict(horse_no=str(n), horse_name=f"H{n}", mark="",
+                                jra_win_probability=0.01))
+        r["mobile_snapshot"]["independent_ai_v3"]["horses"].append(
+            dict(horse_no=n,name=f"H{n}",win=0.01,place=0.01))
+        r["mobile_snapshot"]["horses"].append(
+            dict(horse_no=str(n),horse_name=f"H{n}",recent_races=[]))
+    frozen = freeze_race(r, origin="new_prediction")
+    p = frozen[REVIEW]
+    assert p["status"] == "ready" and p["coverage_target"] == 9
+    assert len(p["coverage_extra"]) == 4
+    assert not set(p["coverage_base"]) & {x["no"] for x in p["coverage_extra"]}
+    original = copy.deepcopy(frozen[KEY])
+    frozen["race_results_v1"] = {"runners":[{"horse_no":12,"finish":1}]}
+    for h in frozen["horses"]:
+        h["odds_at_prediction"] = 999
+    assert build(frozen) == p and frozen[KEY] == original
+
+
+def test_primary_review_migration_and_missing_inputs():
+    from core.primary_mark_review import KEY as REVIEW
+    from core.unified_marks_archive import KEY, freeze_race
+    from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
+    r = partner_fixture()
+    r.update(race_id="202609050611", race_number="11",
+             prediction_result={"race_mode":"jra"})
+    original = freeze_race(r, origin="new_prediction")
+    legacy = dict(original)
+    legacy.pop(REVIEW)
+    migrated = freeze_race(legacy)
+    assert migrated[KEY] == original[KEY]
+    assert migrated[REVIEW] == original[REVIEW]
+    assert load_keiba(keiba_bytes(build_event_snapshot([migrated])))["races"][0][REVIEW] == migrated[REVIEW]
+    incomplete = freeze_race(race())
+    assert incomplete[REVIEW]["status"] == "unavailable"
