@@ -174,3 +174,15 @@ def test_saved_horse_prices_restore_only_when_no_saved_batch(monkeypatch, mode):
     race["horses"][0]["horse_name"] = "不一致"
     assert not restore_prediction_prices(r,race)
     assert not r._race_odds["saved"]
+
+
+def test_compact_observation_prefers_explicit_update_without_mixing():
+    from core.race_odds_ui_live import compact_observation
+    saved = {"observation_id":"saved","prices":[{"kind":"win"}]}
+    partial = {"observation_id":"partial","prices":[{"kind":"place"}]}
+    empty = {"observation_id":"empty","prices":[]}
+    state = {"saved":[saved],"history":[partial,empty]}
+    assert compact_observation(state,None) == ("saved",saved)
+    assert compact_observation(state,"partial") == ("updated",partial)
+    assert compact_observation(state,"empty") == ("updated",empty)
+    assert compact_observation({"saved":[],"history":[]},None) == ("missing",None)
