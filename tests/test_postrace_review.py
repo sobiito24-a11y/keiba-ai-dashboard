@@ -251,6 +251,7 @@ def test_dashboard_open_saved_results_invokes_imported_validator(monkeypatch):
             container=lambda: nullcontext(),
             expander=lambda *a, **k: nullcontext(),
             markdown=lambda *args, **kwargs: None,
+            caption=lambda *args, **kwargs: None,
             warning=lambda message: warnings.append(message),
         )
     )
