@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.13-marks-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.13-marks-2" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["basic", "all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["basic"]
@@ -1613,3 +1613,32 @@ def test_unified_marks_in_actual_lineup_document(mode):
     assert not lineup.select(".horse-gauge")
     assert "◎なし" in lineup.select_one(".horse-gauge-legend").text
     assert len(lineup.select("tbody tr[data-horse]")) == len(view)
+
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_mark_order_and_axis_notice_are_consistent(mode):
+    from core.unified_marks_shadow import annotate_lineup
+    from core.game_race_ui import recovery_rows
+    _, _, info, view = field(mode, 8)
+    packet = dict(status="shadow", axis_selected=False, rows=[
+        dict(no=view[i]["no"],name=view[i]["name"],mark=mark,reasons=[])
+        for i,mark in [(6,"○"),(3,"▲"),(5,"△"),(1,"△"),(4,"☆")]])
+    annotated = annotate_lineup(view, packet)
+    doc = BeautifulSoup(document(annotated, info["race_id"]), "html.parser")
+    lineup = doc.select_one("#lineup-workspace")
+    order = [str(view[i]["no"]) for i in [6,3,1,5,4,0,2,7]]
+    assert [r["data-horse"] for r in lineup.select("tbody tr[data-horse]")] == order
+    assert [str(r["馬番"]) for r in recovery_rows(annotated)] == order
+    assert lineup.select_one("#lineup-sort option[selected]")["value"] == "unified_mark_order"
+    assert "本命不在" in lineup.select_one(".unified-axis-notice").text
+    assert "最初に見る並び順" not in doc.select_one("#course-research-best").text
+    data = json.loads(doc.select_one("#race-data").string)
+    assert any(s["key"] == "unified_mark_order" for s in data["columns"])
+    assert "unified_mark_order" in data["horses"][0]["values"]
+    packet["rows"][0]["mark"] = "◎"
+    packet["axis_selected"] = True
+    assert not BeautifulSoup(document(annotate_lineup(view,packet),info["race_id"]),"html.parser").select_one(".unified-axis-notice")
+    missing = annotate_lineup(view,dict(status="unavailable",rows=[]))
+    doc = BeautifulSoup(document(missing,info["race_id"]),"html.parser")
+    assert "未算出" in doc.select_one(".unified-axis-notice").text
+    assert doc.select_one("#lineup-sort option[selected]")["value"] == "no"

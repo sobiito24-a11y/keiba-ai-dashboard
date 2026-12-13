@@ -123,3 +123,23 @@ def annotate_lineup(view, forecast):
             "axis_selected": bool(forecast.get("axis_selected")) if valid else False,
         }))
     return out
+
+
+MARK_ORDER = {"◎": 1, "○": 2, "▲": 3, "△": 4, "☆": 5}
+
+
+def mark_order(horse, *, withdrawn=False):
+    packet = horse.get("unified_mark_display") or {}
+    if withdrawn or packet.get("status") != "ready":
+        return None
+    return MARK_ORDER.get(packet.get("mark"))
+
+
+def lineup_mark_status(view, cells=None):
+    """Distinguish no main pick from missing model input and withdrawn runners."""
+    if not view or not all("unified_mark_display" in h for h in view):
+        return None
+    if not all(h["unified_mark_display"].get("status") == "ready" for h in view):
+        return "unavailable"
+    return "axis" if any(mark_order(h, withdrawn=bool((cells or {}).get(str(h.get("no")), {}).get("withdrawn"))) == 1
+                         for h in view) else "no_axis"

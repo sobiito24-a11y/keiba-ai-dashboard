@@ -193,12 +193,13 @@
     for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
-  const layoutRevision = '2026.12.12-gauge-1';
+  const layoutRevision = '2026.12.13-marks-2';
+  const defaultSort = specs.has('unified_mark_order') ? 'unified_mark_order' : 'no';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
     view: saved.layoutRevision === layoutRevision && ['basic','all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'basic',
-    sort: preserveSort ? saved.sort : 'no',
+    sort: preserveSort ? saved.sort : defaultSort,
     direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
     selectedOnly: saved.layoutRevision === layoutRevision && saved.selectedOnly === true,
     filters: {},
