@@ -275,7 +275,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.13-marks-2"
+COMPARISON_UI_RELEASE = "2026.12.13-marks-3"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -575,7 +575,7 @@ def lineup_html(view, *, projection=None):
         f";--comparison-{group}-mobile-width:{sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] != 'frame' and (spec['key'] in fields or spec['key'] in _VIEW_COMMON))}px"
         for group, fields in _VIEW_FIELDS.items())
     # Compact view is presentation only; keep all columns and their sort/filter data.
-    from .unified_marks_shadow import lineup_mark_status
+    from .lineup_mark_display import lineup_mark_status
     forecast_status = lineup_mark_status(view, cells)
     has_forecast = forecast_status is not None
     default_sort = "unified_mark_order" if any(s["key"] == "unified_mark_order" for s in schema) else "no"
