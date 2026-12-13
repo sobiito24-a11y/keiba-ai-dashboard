@@ -632,7 +632,7 @@ def main() -> None:
         importlib.reload(nar_hybrid_evaluation)
         importlib.reload(dashboard_browser_resume)
         importlib.reload(dashboard_history_batch)
-        for name in ("unified_marks_archive", "saved_prediction_prices"):
+        for name in ("unified_marks_archive", "saved_prediction_prices", "primary_mark_review"):
             importlib.reload(importlib.import_module("core." + name))
         importlib.reload(dashboard_application)
     dashboard_application.render_dashboard(render_colab_style_result, prepare_history_view=prepare_batch_history_view)
@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.13-marks-7"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.13-marks-8"
 
 
 def prepare_batch_history_view(result, archive):

@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.13-marks-7"
+RESUME_RELEASE = "2026.12.13-marks-8"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -424,6 +424,30 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     render_mobile_result(result)
     if not practice and result._unified_marks_display["status"] == "shadow":
         import json
+        from .primary_mark_review import display_review
+        review = display_review(selected)
+        with st.expander("主要印の確認・補完候補（研究）", expanded=False):
+            if review.get("status") != "ready":
+                st.caption("全頭のモデル照合または参考値が不足しています。")
+            else:
+                st.caption("研究ログ：新規予想時に固定" if review.get("review_origin") == "new_prediction"
+                           else "研究ログ：旧保存入力から再計算・固定")
+                group = review.get("axis_group")
+                st.caption("軸信頼度：" + {"A":"A", "B":"B", "none":"◎不在"}.get(group,"未確認")
+                           + "｜中央・地方は別集計。好走確率を保証するものではありません。")
+                st.caption("主要印の参考順位（独立勝率 / 独立馬券内 / 正式勝率）")
+                for row in review["primary"]:
+                    st.text(f'{row["mark"]} {row["no"]} {row["name"]}  '
+                            f'{row.get("independent_win_rank","—")} / {row.get("independent_place_rank","—")} / {row.get("formal_win_rank","—")}')
+                extra = review["coverage_extra"]
+                st.caption(f'全頭捕捉の研究：正式印{len(review["coverage_base"])}頭＋補完{len(extra)}頭 / 出走{review.get("field","—")}頭')
+                st.caption("補完は独立AI馬券内順。表示印・購入候補には反映しません。")
+                for row in extra:
+                    st.text(f'{row["no"]} {row["name"]}（独立馬券内 {row.get("independent_place_rank","—")}位）')
+                st.download_button("主要印研究ログ（JSON）",
+                    json.dumps(review, ensure_ascii=False, indent=2),
+                    file_name=race_id+"_primary_mark_review.json", mime="application/json",
+                    key="primary_mark_review_"+race_id)
         with st.expander("統一予想の検証ログ", expanded=False):
             st.download_button("統一印ログ（JSON）",
                 json.dumps(result._unified_marks_display, ensure_ascii=False, indent=2),
