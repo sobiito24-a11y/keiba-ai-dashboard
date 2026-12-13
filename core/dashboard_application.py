@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.13-marks-3"
+RESUME_RELEASE = "2026.12.13-marks-4"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -136,7 +136,8 @@ def _render_new_prediction() -> None:
     st.session_state.pop('dashboard_history_batch_report', None)
     st.session_state.pop('_nar_hybrid_graph_cache', None)
     st.session_state.pop('_compact_lineup_document_195', None)
-    st.session_state.dashboard_event_snapshot = report.event_snapshot
+    from .unified_marks_archive import freeze_event
+    st.session_state.dashboard_event_snapshot = freeze_event(report.event_snapshot, origin="new_prediction")
     st.session_state.dashboard_batch_report = report
     st.session_state.dashboard_selected_race_id = ""
     st.session_state.dashboard_rendered_race_id = ""
@@ -346,6 +347,8 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         _clear_mobile_selection_widgets()
         st.session_state.dashboard_rendered_race_id = race_id
     result = restore_prediction_result(selected)
+    from .saved_prediction_prices import restore_prediction_prices
+    restore_prediction_prices(result, selected)
     # Frozen after-race evidence is strictly separate from prediction_result.
     from .race_result_review import KEY as postrace_key, validate as validate_postrace
     from .prediction_practice import KEY as practice_key, confirm, attach, attach_review
@@ -405,10 +408,18 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         '<div class="ka-snapshot-note">保存済み正式予想を表示中。正式予想は再計算しません。当日の好材料・不安材料が未保存の場合のみ、保存材料から参考判定を補います。</div>',
         unsafe_allow_html=True,
     )
-    # Pass frozen forecast to the actual lineup, not a separate prediction panel.
+    # Freeze the exact displayed packet once; never overwrite historical marks.
     if not practice:
-        from .unified_marks_shadow import research_marks
-        result._unified_marks_display = research_marks(selected)
+        from .unified_marks_archive import freeze_event, display_packet, KEY as unified_key
+        event = freeze_event(event, race_id=race_id)
+        selected = next(r for r in event["races"] if str(r["race_id"]) == race_id)
+        result._unified_marks_display = display_packet(selected)
+        packet = result._unified_marks_display
+        if packet.get("status") == "shadow":
+            st.caption("統一印（Dashboardの表示・検証基準）｜"+str(packet["version"])+"｜"+
+                       ("新規予想時に保存" if packet.get("origin") == "new_prediction" else "旧保存入力から再計算・固定（当初の正式印とは別）"))
+        else:
+            st.caption("統一印は未算出。旧正式印は元データに保持しています。")
     render_mobile_result(result)
     if not practice and result._unified_marks_display["status"] == "shadow":
         import json
@@ -587,6 +598,8 @@ def cached_archive_bytes(event, scope=None):
     key=scope or ("all",)
     if key not in entry["payloads"]:
         target=subset_event_snapshot(event,race_date=scope[0],race_mode=scope[1],venue=scope[2]) if scope else event
+        from .unified_marks_archive import freeze_event
+        target = freeze_event(target)
         entry["payloads"][key]=(keiba_bytes(target),keiba_file_name(target))
         if len(entry["payloads"])>5:
             entry["payloads"].pop(next(iter(entry["payloads"])))
@@ -600,6 +613,10 @@ def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) 
     if not st.checkbox("保存ファイルを準備", key="dashboard_prepare_download"):
         st.caption("保存するときだけファイルを生成します。閲覧中の圧縮処理は行いません。")
         return
+    from .unified_marks_archive import freeze_event
+    # Freeze even unvisited races when the user explicitly prepares a download.
+    event = freeze_event(event)
+    st.session_state.dashboard_event_snapshot = event
     venue_payload, venue_name = cached_archive_bytes(event,(date,mode,venue))
     all_payload, all_name = cached_archive_bytes(event)
     venue_col, all_col = st.columns(2)
