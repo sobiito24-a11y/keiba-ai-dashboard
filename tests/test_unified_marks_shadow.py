@@ -99,3 +99,56 @@ def test_lineup_display_marks_and_no_gauge():
     bad = copy.deepcopy(view)
     bad[0]["name"] = "different"
     assert all(h["unified_mark_display"]["status"] == "unavailable" for h in annotate_lineup(bad, forecast))
+
+
+def test_unified_archive_write_once_and_roundtrip(monkeypatch):
+    import json
+    from core import unified_marks_shadow as model
+    from core.unified_marks_archive import KEY, freeze_event, display_packet
+    r = race()
+    original = copy.deepcopy(r)
+    event = {"races":[r]}
+    frozen = freeze_event(event)
+    assert r == original and KEY not in r
+    saved = frozen["races"][0]
+    assert saved["horses"] == original["horses"]
+    assert saved[KEY]["origin"] == "legacy_recomputed"
+    assert saved[KEY]["recorded_at"]
+    assert freeze_event(frozen) is frozen
+    packet = copy.deepcopy(saved[KEY])
+    def forbidden(*args, **kwargs):
+        raise AssertionError("saved packet must not be recalculated")
+    monkeypatch.setattr(model, "research_marks", forbidden)
+    restored = json.loads(json.dumps(saved, ensure_ascii=False))
+    assert display_packet(restored) == packet
+    restored[KEY]["rows"][0]["name"] = "別馬"
+    assert display_packet(restored)["status"] == "unavailable"
+
+
+def test_unified_archive_freezes_all_races_and_preserves_old_marks():
+    from core.unified_marks_archive import KEY, freeze_event
+    a, b = race(), race("nar")
+    a["race_id"], b["race_id"] = "a", "b"
+    a["prediction_created_at"] = b["prediction_created_at"] = "2026-12-12T10:00:00+09:00"
+    event = dict(races=[a,b])
+    partial = freeze_event(event, race_id="a")
+    assert KEY in partial["races"][0] and KEY not in partial["races"][1]
+    full = freeze_event(partial)
+    assert full["races"][0] is partial["races"][0]
+    assert all(r[KEY]["status"] == "shadow" for r in full["races"])
+    assert [r["horses"] for r in full["races"]] == [a["horses"], b["horses"]]
+
+
+def test_actual_keiba_archive_keeps_exact_unified_forecast():
+    from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
+    from core.unified_marks_archive import KEY, freeze_event, display_packet
+    r = race()
+    r.update(race_id="202609050611", date="2026-12-13", venue="阪神",
+             race_number="11", prediction_result={"race_mode":"jra"},
+             prediction_created_at="2026-12-12T18:00:00+09:00")
+    event = freeze_event(build_event_snapshot([r]), origin="new_prediction")
+    archived = load_keiba(keiba_bytes(event))["races"][0]
+    assert archived[KEY] == event["races"][0][KEY]
+    assert display_packet(archived) == archived[KEY]
+    assert archived["horses"] == r["horses"]
+    assert archived["prediction_result"] == r["prediction_result"]

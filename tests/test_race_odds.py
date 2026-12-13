@@ -145,3 +145,44 @@ def test_bad_optional_odds_cannot_break_prediction_restore():
     r=restore_race(race)
     assert r._race_odds_error and not o.state_for(r)['saved']
     assert r.overall_table.iloc[0]['馬名']=='馬1'
+
+
+@pytest.mark.parametrize("mode", ["jra","nar"])
+def test_saved_horse_prices_restore_only_when_no_saved_batch(monkeypatch, mode):
+    from types import SimpleNamespace
+    from core.saved_prediction_prices import restore_prediction_prices
+    ident = identity(mode,3)
+    monkeypatch.setattr(o, "identity_from_result", lambda result: ident)
+    r = SimpleNamespace(_race_odds={"schema_version":1,"saved":[],"history":[]})
+    race = {"race_id":ident["race_id"],"race_mode":mode,"horses":[
+        {"horse_no":str(h["horse_no"]),"horse_name":h["name"],"odds_at_prediction":f'{h["horse_no"]+1}.5倍'}
+        for h in ident["horses"]]}
+    before = deepcopy(race)
+    assert restore_prediction_prices(r,race)
+    assert race == before
+    q = r._race_odds["saved"][0]
+    assert q["observed_at"] is None and q["received_at"] is None
+    assert q["coverage"]["win"]["count"] == 3
+    assert q["coverage"]["place"]["count"] == 0
+    assert q["price_status"] == "saved_time_unknown"
+    view = [dict(no=str(h["horse_no"]),name=h["name"],mark="○") for h in ident["horses"]]
+    out = o.overlay(view,q,"保存時")
+    assert [h["odds"] for h in out] == ["2.5","3.5","4.5"]
+    assert all(h["place_odds"] == "—" and h["mark"] == "○" for h in out)
+    assert not restore_prediction_prices(r,race)
+    r._race_odds["saved"] = []
+    race["horses"][0]["horse_name"] = "不一致"
+    assert not restore_prediction_prices(r,race)
+    assert not r._race_odds["saved"]
+
+
+def test_compact_observation_prefers_explicit_update_without_mixing():
+    from core.race_odds_ui_live import compact_observation
+    saved = {"observation_id":"saved","prices":[{"kind":"win"}]}
+    partial = {"observation_id":"partial","prices":[{"kind":"place"}]}
+    empty = {"observation_id":"empty","prices":[]}
+    state = {"saved":[saved],"history":[partial,empty]}
+    assert compact_observation(state,None) == ("saved",saved)
+    assert compact_observation(state,"partial") == ("updated",partial)
+    assert compact_observation(state,"empty") == ("updated",empty)
+    assert compact_observation({"saved":[],"history":[]},None) == ("missing",None)
