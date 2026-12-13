@@ -281,3 +281,55 @@ def test_partner_model_archive_adoption_is_new_jra_only():
     fallback = freeze_race(broken, origin="new_prediction")
     assert fallback[PARTNER_KEY]["status"] == "unavailable"
     assert fallback[KEY]["version"] == "unified_marks_no_market_v2"
+
+
+def test_quality_detects_saga_placeholder_pattern_and_accepts_normal_one():
+    from core.prediction_quality import audit_prices
+    rows = [dict(horse_no=str(n), odds_at_prediction=v)
+            for n,v in enumerate(["0倍"]*10+["1.0倍","8.2倍"],1)]
+    quality = audit_prices(rows)
+    assert quality["status"] == "suspect"
+    assert quality["expected"] == 12 and quality["valid_count"] == 2
+    assert len(quality["missing_horse_numbers"]) == 10
+    assert quality["one_odds_horse_numbers"] == ["11"]
+    assert not quality["market_rank_eligible"] and not quality["ev_research_eligible"]
+    normal = audit_prices([dict(horse_no="1", odds_at_prediction="1.0倍"),
+                           dict(horse_no="2", odds_at_prediction=12.5)])
+    assert normal["status"] == "complete" and normal["market_rank_eligible"]
+    partial = audit_prices([dict(horse_no="1", odds_at_prediction=0),
+                            dict(horse_no="2", odds_at_prediction=12.5)])
+    assert partial["status"] == "partial" and not partial["ev_research_eligible"]
+
+
+def test_quality_metadata_roundtrip_does_not_modify_marks_or_original_odds():
+    from core.prediction_quality import KEY as QUALITY
+    from core.unified_marks_archive import KEY, freeze_race, display_packet
+    r = partner_fixture()
+    for h in r["horses"]:
+        h["odds_at_prediction"] = 0
+    before = copy.deepcopy(r)
+    frozen = freeze_race(r, origin="new_prediction")
+    assert r == before
+    assert frozen["horses"] == before["horses"]
+    q = frozen[QUALITY]
+    assert q["odds"]["status"] == "unavailable"
+    assert q["axis_group"] == "A"
+    assert q["model_b"]["status"] == "missing"
+    assert q["forecast_version"] == frozen[KEY]["version"]
+    assert display_packet(frozen) == frozen[KEY]
+    assert freeze_race(frozen) is frozen
+    legacy = dict(frozen)
+    legacy.pop(QUALITY)
+    enriched = freeze_race(legacy)
+    assert enriched[KEY] == frozen[KEY]
+    assert enriched[QUALITY] == q
+
+
+def test_quality_records_axis_none_and_model_b_reason():
+    from core.prediction_quality import KEY as QUALITY
+    from core.unified_marks_archive import freeze_race
+    r = partner_fixture(axis=False)
+    r["model_b_prediction"] = {"status":"incomplete","fallback_reason":"補助材料未取得"}
+    out = freeze_race(r)
+    assert out[QUALITY]["axis_group"] == "none"
+    assert out[QUALITY]["model_b"] == {"status":"incomplete","reason":"補助材料未取得"}
