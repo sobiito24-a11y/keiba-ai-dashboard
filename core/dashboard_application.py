@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.13-marks-5"
+RESUME_RELEASE = "2026.12.13-marks-6"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -416,7 +416,8 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         result._unified_marks_display = display_packet(selected)
         packet = result._unified_marks_display
         if packet.get("status") == "shadow":
-            st.caption("統一印（Dashboardの表示・検証基準）｜"+str(packet["version"])+"｜"+
+            label = "統一印（中央・相手印改訂の試験採用）｜" if packet["version"] == "unified_marks_jra_partners_v1" else "統一印（Dashboardの表示・検証基準）｜"
+            st.caption(label+str(packet["version"])+"｜"+
                        ("新規予想時に保存" if packet.get("origin") == "new_prediction" else "旧保存入力から再計算・固定（当初の正式印とは別）"))
         else:
             st.caption("統一印は未算出。旧正式印は元データに保持しています。")
