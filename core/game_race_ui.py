@@ -342,7 +342,8 @@ def _legacy_document(view, race_key='', paper_decision=None, portable=None):
 def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
     # B remains available only through the explicit research route. Ordinary
     # predictions reach this function with their unchanged A projection.
-    if view and view[0].get('active_model')=='B':
+    from .unified_ai_score import active
+    if not active(view) and view and view[0].get('active_model')=='B':
         return _legacy_document(view,race_key,paper_decision,portable)
     from .race_explorer_ui import document as comparison_document
     return comparison_document(view,race_key,paper_decision,portable,postrace=postrace,practice=practice,compact=compact)
@@ -527,7 +528,7 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     component = components.declare_component("game_race_lineup", path=str(ASSETS))
     portable=None
     # Legacy research upload is available only through the explicit B route.
-    if view and view[0].get("active_model") == "B":
+    if view and "unified_ai_score_display" not in view[0] and view[0].get("active_model") == "B":
         try:
             from .research_portable import upload
             portable=upload(race_key)
