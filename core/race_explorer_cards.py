@@ -648,6 +648,8 @@ def detail_html(horse, four_trial=None):
     from .nar_body_weight_ui import horse_detail_html as nar_body_weight_detail_html
     facts = _facts(horse)
     metrics = _metrics(horse, facts)
+    from .unified_ai_score import VIEW_KEY, displayed_score, gauge
+    score_mode = VIEW_KEY in horse
     cells = records([horse], detail=True)[str(horse.get("no", ""))]
     from .course_evidence_comparison import evidence, horse_evidence_html
     cells.update(evidence(horse, cells))
@@ -807,7 +809,7 @@ def detail_html(horse, four_trial=None):
             + '</section>'
         )
     from .research_six_dimensions import detail_html as six_factor_detail_html
-    factor_html = six_factor_detail_html(horse)
+    factor_html = '' if score_mode else six_factor_detail_html(horse)
     essential = {"騎手継続・変更","前走比","前走間隔","想定脚質","騎手複勝率・走数","当日馬体重","連対時馬体重","調教評価"}
     basic_main = [(k,v) for k,v in basic if k in essential and v not in (None,"","未取得")]
     basic_extra = [(k,v) for k,v in basic if k not in essential]
@@ -817,17 +819,17 @@ def detail_html(horse, four_trial=None):
         '<section class="explorer-detail"><header class="detail-header">' + number_badge(horse) +
         '<div class="detail-identity"><h3>' + value(horse.get("name")) + '</h3><p>' +
         ' ・ '.join(value(x) for x in (horse.get("age"), facts.get("weight_label"), cells.get("jockey"))) +
-        '</p></div><div class="detail-grade-neutral"><small>SABCD</small><strong>'+plain(grade_text)+'</strong></div></header>' +
+        '</p></div>' + (gauge(displayed_score(horse), bool(cells.get("withdrawn"))) if score_mode else '<div class="detail-grade-neutral"><small>SABCD</small><strong>'+plain(grade_text)+'</strong></div>') + '</header>' +
         '<section class="detail-evaluation"><h4>評価・指数</h4><div class="detail-stats">' +
         ''.join(stats) + '</div>' +
-        '<p class="detail-note">指数の順位は各指標ごとに独立して表示しています。総合点や最終印による順位付けは行いません。</p>' +
+        ('<p class="detail-note">AI点は統一参考指数。個別指数・実績は判断材料です。</p>' if score_mode else '<p class="detail-note">指数の順位は各指標ごとに独立して表示しています。総合点や最終印による順位付けは行いません。</p>') +
         ('<p class="detail-missing-metrics">未取得：' + '・'.join(plain(label) for label in missing) + '</p>' if missing else '') +
         ('<p class="detail-note">3走平均は確認できた過去3走のタイム指数から算出した表示値です。</p>'
          if metrics.get("average_calculated") else '') + '</section>' +
         '<section class="detail-history"><h4>過去3走</h4>' +
         _runs_html(facts, horse.get("jra_past_short_notes"), cells) +
         '<p class="detail-note">参考中央値は同会場・距離・クラス表記・コース・馬場・ペースの過去3着内馬。年齢・組等未確認、母数3R未満は差を表示しません。評価に未使用。</p></section>' +
-        horse_evidence_html(cells) +
+        horse_evidence_html(cells, score_only=score_mode) +
         '<section class="detail-conditions"><h4>コース・距離実績</h4>' +
         _conditions_html(facts) + '</section>' +
         '<section class="detail-basic-section"><h4>今回の状態・変更</h4>' +
@@ -844,6 +846,7 @@ def detail_html(horse, four_trial=None):
         '<section class="detail-source-comment"><h4>厩舎コメント原文</h4>' +
         ('<p class="detail-comment-source">出典：' + value(source) + '</p>' if source else '') +
         '<p class="detail-comment-original">' + original + '</p></section></details>' +
+        ('' if score_mode else (
         '<details class="detail-model-drawer"><summary>AIの算出根拠・研究情報（任意）</summary>' +
         independent_reason_html(horse, cells) + second_look_html(horse) + _four_ability_detail_html(horse,cells,facts) +
         ('<details class="detail-quick-evidence" aria-label="従来のプラス・注意材料"><summary>従来の判断材料（比較用）</summary>' +
@@ -871,4 +874,4 @@ def detail_html(horse, four_trial=None):
         '<section class="detail-caution"><h4>注意材料</h4>' +
         _material_html(facts.get("caution", metrics.get("caution"))) + '</section></div></details>' +
         '<p class="detail-note">材料は比較のための情報で、購入判断を自動確定するものではありません。</p>'
-        '</details></section>')
+        '</details>')) + '</section>')
