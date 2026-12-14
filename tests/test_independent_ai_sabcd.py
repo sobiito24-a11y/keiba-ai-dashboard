@@ -200,17 +200,18 @@ def test_new_display_grade_only_and_clears_stale_candidate(monkeypatch):
     assert all(r["research_sabcd"] is None for r in records(view).values())
 
 
-def test_batch_class_refresh_before_new_rank_and_no_index_substitution():
+def test_batch_class_refresh_before_frozen_marks_without_retired_rank():
     from pathlib import Path
     text=(Path(__file__).resolve().parents[1]/"app.py").read_text(encoding="utf-8")
     start=text.index("def render_game_prediction(")
     end=text.index("\ndef ",start+1)
     body=text[start:end]
-    assert body.index("view = render_prices(") < body.index("view = annotate_independent_sabcd(")
-    assert body.index("update_requested=update_all") < body.index("view = annotate_independent_sabcd(")
-    assert body.index("view = race_class_history_ui.render(") < body.index("view = annotate_independent_sabcd(")
-    assert body.index("view = annotate_independent_sabcd(") < body.index("render_component(view,")
-    assert "現行モデルの入力指数は更新対象外" in body
+    # Keep the evidence updates, but do not recalculate any alternate forecast.
+    for source in ("view = render_prices(", "update_requested=update_all", "view = race_class_history_ui.render("):
+        assert body.index(source) < body.index("view = annotate_lineup(")
+    assert body.index("view = annotate_lineup(") < body.index("render_single_decision(st, record, view)") < body.index("render_component(view,")
+    for retired in ("annotate_independent_sabcd(", "with_nar_hybrid_evaluation(", "annotate_current_eval_c(", "with_frozen_reviews(", "current_decision(result,"):
+        assert retired not in body
 
 
 def test_class_pair_comparison_updates_reference_only():
