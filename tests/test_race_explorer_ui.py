@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.13-marks-8" in lineup.select_one(".comparison-release").text
+    assert "2026.12.14-marks-9" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["basic", "all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["basic"]
@@ -1656,3 +1656,16 @@ def test_emergency_lineup_survives_import_error(monkeypatch):
     rows = game_race_ui.safe_recovery_rows(view)
     assert [r["馬番"] for r in rows] == ["8","2","1"]
     assert [r["印"] for r in rows] == ["◎","○",""]
+
+
+def test_regular_lineup_does_not_render_legacy_betting_decision(monkeypatch):
+    from core import game_race_ui as ui
+    from bs4 import BeautifulSoup
+    _,_,info,view=field("nar",14)
+    def forbidden(*a,**k):
+        raise AssertionError("Legacy betting decision must not be rendered in normal lineup")
+    monkeypatch.setattr(ui,"paper_html",forbidden)
+    monkeypatch.setattr(ui,"nar_watch_html",forbidden)
+    doc=BeautifulSoup(document(view,info["race_id"]),"html.parser")
+    assert doc.select_one("#saved-research") is None
+    assert doc.select_one("#lineup-workspace") is not None
