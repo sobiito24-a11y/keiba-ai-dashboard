@@ -27,9 +27,9 @@ def _digest(value):
                              separators=(",", ":"), allow_nan=False).encode()).hexdigest()
 
 
-def _cap(n):
-    # Total marked horses, including the axis; not the number of partners.
-    return min(n, 3 if n <= 8 else 4 if n <= 11 else 5 if n <= 14 else 6)
+def _cap(n, has_axis):
+    # Partner cap, plus the sole axis when available.
+    return min(n, (3 if n <= 8 else 4 if n <= 11 else 5 if n <= 14 else 6) + int(has_axis))
 
 
 def _inputs(race):
@@ -52,7 +52,7 @@ def _choose(rows, p, allowed):
     used = {x["no"] for x in primary}
     if len(used) != len(primary) or not used <= set(p):
         raise ValueError("主要印の照合不一致")
-    cap = max(len(primary), _cap(len(p)))
+    cap = max(len(primary), _cap(len(p), any(x['mark'] == '◎' for x in primary)))
     total = sum(p.values())
     share = sum(p[n] for n in used) / total
     reference = min(p[n] for n in used)
@@ -99,7 +99,7 @@ def build(race, origin="legacy_recomputed"):
                   origin=origin, recorded_at=_stamp(), classification="見送り",
                   status="unavailable", axis=None, axis_group="unknown", partners=[],
                   tickets=[], points=0, reasons=[], warnings=[], scope="paper_research",
-                  rule=dict(coverage=COVERAGE, gap_ratio=GAP_RATIO, cap_is_total=True))
+                  rule=dict(coverage=COVERAGE, gap_ratio=GAP_RATIO, cap_is_total=False))
     try:
         if packet.get("status") != "shadow":
             raise ValueError("統一印未算出")
