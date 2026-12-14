@@ -108,7 +108,7 @@ def annotate_lineup(view, forecast):
         names = {str(h["no"]): h["name"] for h in rows}
         valid = (forecast["status"] == "shadow" and len(names) == len(rows)
                  and len(marked) == len(forecast["rows"])
-                 and 0 < len(marked) <= (6 if forecast.get("version") == "unified_marks_single_v1" else 5)
+                 and 0 < len(marked) <= (7 if forecast.get("version") == "unified_marks_single_v1" else 5)
                  and all(names.get(no) == row["name"] and row["mark"] in ("◎","○","▲","△","☆")
                          for no,row in marked.items()))
     except (KeyError, TypeError, AttributeError):
