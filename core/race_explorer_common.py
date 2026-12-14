@@ -33,7 +33,7 @@ def index_html(cell):
     return '<b class="metric-number">'+value(n)+'</b>'+('<small class="metric-rank">'+value(rank)+'位</small>' if n is not None and rank is not None and rank>0 and rank.is_integer() else '')
 
 
-def comparison_index_html(index, rank=None, *, ranked=True):
+def comparison_index_html(index, rank=None, *, ranked=True, glyphs=True):
     """Pair an existing index and its own saved rank; never calculate a rank.
 
     These glyphs describe this index's rank, not the predictor's formal marks.
@@ -43,7 +43,7 @@ def comparison_index_html(index, rank=None, *, ranked=True):
     order = None if isinstance(rank, bool) else number(rank)
     order = int(order) if (n is not None and order is not None and
                            order > 0 and order.is_integer()) else None
-    rank_text = ({1: '◎', 2: '○', 3: '▲'}.get(order, '') + str(order) + '位'
+    rank_text = ((({1: '◎', 2: '○', 3: '▲'}.get(order, '') if glyphs else '') + str(order) + '位')
                  if order is not None else '―')
     return ('<span class="comparison-metric" data-value="' + plain(n) +
             '" data-rank="' + plain(order if ranked else None) + '">'
