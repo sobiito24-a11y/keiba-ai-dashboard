@@ -433,7 +433,7 @@ def test_single_decision_preserves_primary_and_limits_partners():
             p=out[MARK_KEY]
             d=display_decision(out)
             assert r==original and p["version"]==MARK_VERSION
-            assert d["status"]=="ready" and d["classification"]=="勝負"
+            assert d["status"]=="ready" and d["classification"]=="候補あり"
             assert d["axis"]["no"]==1 and d["origin"]=="new_prediction"
             assert len(d["partners"])<=cap and d["points"]==len(d["tickets"])<=8
             assert [x for x in p["rows"] if x["mark"] in ("◎","○","▲")]==[x for x in expected["rows"] if x["mark"] in ("◎","○","▲")]
@@ -465,7 +465,7 @@ def test_legacy_marks_are_never_rewritten_and_record_is_immutable():
 
 
 def test_axis_none_and_missing_probabilities_do_not_generate_tickets():
-    for grade,verdict in (("C","見送り"),("B","通常")):
+    for grade,verdict in (("C","見送り"),("B","候補あり")):
         out=freeze_race(single_decision_fixture(10,grade=grade),origin="new_prediction")
         d=display_decision(out)
         assert d["classification"]==verdict
