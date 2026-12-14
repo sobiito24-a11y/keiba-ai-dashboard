@@ -29,7 +29,7 @@ def display_packet(race):
             return deepcopy(p)
         names = {int(h["horse_no"]): h["horse_name"] for h in race["horses"]}
         rows = p["rows"]
-        if p["status"] != "shadow" or not isinstance(rows, list) or not 1 <= len(rows) <= 5:
+        if p["status"] != "shadow" or not isinstance(rows, list) or not 1 <= len(rows) <= (7 if p["version"] == "unified_marks_single_v1" else 5):
             return _unavailable(race)
         if len(names) != len(race["horses"]) or len({r["no"] for r in rows}) != len(rows):
             return _unavailable(race)
