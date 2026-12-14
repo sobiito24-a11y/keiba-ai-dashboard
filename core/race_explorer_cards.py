@@ -761,7 +761,7 @@ def detail_html(horse, four_trial=None):
             missing.append(short)
         else:
             stats.append(_stat(label, comparison_index_html(cells[key], cells.get(rank_key),
-                                                            ranked=rank_key is not None), key))
+                                                            ranked=rank_key is not None, glyphs=not score_mode), key))
     research_tags = signals(horse, cells)
     # Present short, color-coded material immediately after the clicked name;
     # the original detailed sources remain lower in the same expanded panel.
