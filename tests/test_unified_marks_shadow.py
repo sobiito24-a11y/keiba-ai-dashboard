@@ -513,3 +513,18 @@ def test_keiba_roundtrip_keeps_decision():
     frozen=freeze_race(r,origin="new_prediction")
     loaded=load_keiba(keiba_bytes(build_event_snapshot([frozen])))["races"][0]
     assert display_decision(loaded)==frozen[KEY]
+
+
+def test_legacy_victory_normal_labels_are_not_shown():
+    from core.unified_race_decision import render, display_decision, freeze_race
+    class UI:
+        def __init__(self): self.lines=[]
+        def __getattr__(self,key): return lambda x:self.lines.append(str(x))
+    d=display_decision(freeze_race(single_decision_fixture(),origin="new_prediction"))
+    for label in ("勝負","通常","候補あり"):
+        record=dict(d, classification=label)
+        ui=UI()
+        render(ui,record,[])
+        assert ui.lines[0]=="買い目検証：候補あり"
+        assert record["classification"]==label
+    assert d["axis_group"]=="A" and d["tickets"]
