@@ -275,7 +275,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.13-marks-8"
+COMPARISON_UI_RELEASE = "2026.12.14-marks-9"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -708,9 +708,8 @@ def compact_horse_note(horse, cells):
 
 def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
     from .postrace_review_ui import review_html
-    from .game_race_ui import ASSETS, comparison_data, comparison_html, nar_watch_html, paper_html, odds_status
+    from .game_race_ui import ASSETS, comparison_data, comparison_html, odds_status
     from .race_condition_index_display import restore_display_indices
-    from .race_explorer_trial_audit import race_html as trial_race_html
     view = restore_display_indices(view)
     context = view[0].get('race_context', {}) if view else {}
     schema, cells = live_projection(view, columns(view), records(view, career=True))
@@ -731,6 +730,5 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
             +class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)+'</details>'
             +(review_html(view, postrace) if postrace else '')
             +'<details class="detail-analysis" id="detail-analysis" data-persist-panel><summary>詳細分析・研究機能 <span>独立指標10項目</span></summary>'+comparison_html(view, view[0].get('mode', 'jra') if view else 'jra')+'</details>'
-            +'<details class="advanced-research" id="saved-research" data-persist-panel><summary>買い目・保存済み研究情報</summary>'+nar_watch_html(view, portable)+paper_html(view, race_key, paper_decision)+'</details>'
             +'<section id="selected-section" hidden><div id="selected-card"></div></section><p id="selection-status" class="sr-only" role="status" aria-live="polite"></p>'
             +'<noscript>比較する馬の選択や詳細表示にはJavaScriptを有効にしてください。</noscript></main><script type="application/json" id="race-data">'+data+'</script><script>'+script+'</script></body></html>')
