@@ -660,11 +660,11 @@ def lineup_html(view, *, projection=None):
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
-             +retro_note+axis_notice+
+             +('' if score_mode else retro_note)+axis_notice+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, default_sort)+'</select></label>'
             '<label>方向 <select id="lineup-direction"><option value="asc"'+('' if score_mode else ' selected')+'>昇順</option><option value="desc"'+(' selected' if score_mode else '')+'>降順</option></select></label>'
-            '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">追加評価値を表示</label>'
+            '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">純能力などの参考指数を表示</label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
@@ -688,7 +688,7 @@ def lineup_html(view, *, projection=None):
             +matrix_html(view)+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
-            +nar_help+class_help+
+            +('' if score_mode else nar_help)+class_help+
             '<p class="help">初期表示は'+('AI点の降順（同点は馬番順）' if score_mode else '予想印順（◎→○→▲→△→☆→無印、同印は馬番順）' if default_sort == "unified_mark_order" else '馬番順')+'・全項目です。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。独立AI・基本複合の参考値は未校正です。基本複合は比較専用の固定再学習値（2026/12/10まで）。過去開催・入力不足は未取得。</p>'
