@@ -433,7 +433,7 @@ def test_single_decision_preserves_primary_and_limits_partners():
             p=out[MARK_KEY]
             d=display_decision(out)
             assert r==original and p["version"]==MARK_VERSION
-            assert d["status"]=="ready" and d["classification"]=="勝負"
+            assert d["status"]=="ready" and d["classification"]=="候補あり"
             assert d["axis"]["no"]==1 and d["origin"]=="new_prediction"
             assert len(d["partners"])<=cap and d["points"]==len(d["tickets"])<=8
             assert [x for x in p["rows"] if x["mark"] in ("◎","○","▲")]==[x for x in expected["rows"] if x["mark"] in ("◎","○","▲")]
@@ -465,7 +465,7 @@ def test_legacy_marks_are_never_rewritten_and_record_is_immutable():
 
 
 def test_axis_none_and_missing_probabilities_do_not_generate_tickets():
-    for grade,verdict in (("C","見送り"),("B","通常")):
+    for grade,verdict in (("C","見送り"),("B","候補あり")):
         out=freeze_race(single_decision_fixture(10,grade=grade),origin="new_prediction")
         d=display_decision(out)
         assert d["classification"]==verdict
@@ -513,3 +513,18 @@ def test_keiba_roundtrip_keeps_decision():
     frozen=freeze_race(r,origin="new_prediction")
     loaded=load_keiba(keiba_bytes(build_event_snapshot([frozen])))["races"][0]
     assert display_decision(loaded)==frozen[KEY]
+
+
+def test_legacy_victory_normal_labels_are_not_shown():
+    from core.unified_race_decision import render, display_decision, freeze_race
+    class UI:
+        def __init__(self): self.lines=[]
+        def __getattr__(self,key): return lambda x:self.lines.append(str(x))
+    d=display_decision(freeze_race(single_decision_fixture(),origin="new_prediction"))
+    for label in ("勝負","通常","候補あり"):
+        record=dict(d, classification=label)
+        ui=UI()
+        render(ui,record,[])
+        assert ui.lines[0]=="買い目検証：候補あり"
+        assert record["classification"]==label
+    assert d["axis_group"]=="A" and d["tickets"]
