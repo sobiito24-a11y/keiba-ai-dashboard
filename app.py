@@ -1963,7 +1963,9 @@ def render_game_prediction(result, *, show_header=False):
         from core.unified_ai_score import annotate_view
         view = annotate_view(view, score_packet)
         with decision_area:
-            st.caption("AI点は3着以内を目標とした0〜100の未校正参考指数です。印・購入推奨は表示しません。")
+            from core.ai_score_race_overview import render_overview
+            render_overview(st, view)
+            st.caption("AI点は3着以内を目標とした未校正参考指数です。点数と点差は確率・信頼度ではありません。")
             if score_packet.get("status") != "ready":
                 st.caption("AI点未算出：保存された全頭のモデル入力を照合できませんでした。")
             elif score_packet.get("origin") == "legacy_recomputed":
