@@ -193,14 +193,14 @@
     for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
-  const layoutRevision = '2026.12.14-marks-10';
-  const defaultSort = specs.has('unified_mark_order') ? 'unified_mark_order' : 'no';
+  const layoutRevision = '2026.12.14-ai-score-1';
+  const defaultSort = specs.has('unified_ai_score') ? 'unified_ai_score' : specs.has('unified_mark_order') ? 'unified_mark_order' : 'no';
   const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
     view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
     sort: preserveSort ? saved.sort : defaultSort,
-    direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : 'asc',
+    direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : (defaultSort === 'unified_ai_score' ? 'desc' : 'asc'),
     selectedOnly: saved.layoutRevision === layoutRevision && saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},
@@ -445,7 +445,7 @@
     persist();
     resize();
   }
-  const defaultDirection = key => ['score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count'].includes(key) ? 'desc' : 'asc';
+  const defaultDirection = key => ['unified_ai_score', 'score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count'].includes(key) ? 'desc' : 'asc';
   function sortBy(key, toggle = false) {
     if (!specs.has(key)) return;
     state.direction = toggle && state.sort === key ? state.direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);
