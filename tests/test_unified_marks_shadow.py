@@ -528,3 +528,58 @@ def test_legacy_victory_normal_labels_are_not_shown():
         assert ui.lines[0]=="買い目検証：候補あり"
         assert record["classification"]==label
     assert d["axis_group"]=="A" and d["tickets"]
+
+
+def test_unified_ai_score_freezes_all_runners_without_generating_old_marks():
+    import json
+    from core import unified_ai_score as m
+    from core import unified_race_decision as old
+    from core.unified_marks_archive import KEY as marks_key
+    for mode in ("jra","nar"):
+        r=single_decision_fixture(9,mode)
+        for n,h in enumerate(r["horses"],1):
+            h["current_evaluation_rank"]=n
+        before=copy.deepcopy(r)
+        out=m.freeze_race(r,origin="new_prediction")
+        p=m.display_packet(out)
+        assert r==before and p["status"]=="ready" and len(p["rows"])==9
+        assert p["prospective_candidate"] and p["trained_through"]=="2026-12-13"
+        assert marks_key not in out and old.KEY not in out
+        assert all(0<=h["score"]<=100 for h in p["rows"])
+        assert p["rows"]==sorted(p["rows"],key=lambda h:(-h["score"],h["no"]))
+        assert m.freeze_race(out) is out
+        assert m.display_packet(json.loads(json.dumps(out)))==p
+        # Results and odds never alter the score.
+        r["race_results_v1"]={"runners":[{"horse_no":9,"finish":1}]}
+        for h in r["horses"]:
+            h["odds_at_prediction"]=999
+        assert m.build(r)["rows"]==p["rows"]
+        # Full .keiba roundtrip, including score provenance.
+        from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
+        out["race_number"]="1";out["prediction_result"]={"race_mode":mode}
+        archived=load_keiba(keiba_bytes(build_event_snapshot([out])))["races"][0]
+        assert m.display_packet(archived)==p
+
+
+def test_unified_ai_score_preserves_legacy_and_fails_closed():
+    from core import unified_ai_score as m
+    from core.unified_marks_archive import KEY as marks_key
+    r=single_decision_fixture()
+    for n,h in enumerate(r["horses"],1):
+        h["current_evaluation_rank"]=n
+    r[marks_key]={"legacy":"unchanged"}
+    r["unified_race_decision_v1"]={"old":"unchanged"}
+    out=m.freeze_race(r)
+    assert all(out[k]==v for k,v in r.items())
+    assert not out[m.KEY]["prospective_candidate"]
+    view=[dict(no=h["horse_no"],name=h["horse_name"],unified_mark_display={"mark":"◎"}) for h in r["horses"]]
+    display=m.annotate_view(view,m.display_packet(out))
+    assert all("unified_mark_display" not in h for h in display)
+    assert all(m.displayed_score(h) is not None for h in display)
+    bad=copy.deepcopy(out)
+    bad[m.KEY]["rows"][0]["score"]=100
+    assert m.display_packet(bad)["status"]=="unavailable"
+    r["mobile_snapshot"]["independent_ai_v3"]["horses"][0].pop("place")
+    incomplete=m.freeze_race(r)
+    assert m.display_packet(incomplete)["status"]=="unavailable"
+    assert all(m.displayed_score(h) is None for h in m.annotate_view(view,m.display_packet(incomplete)))

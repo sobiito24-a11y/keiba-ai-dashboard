@@ -632,7 +632,7 @@ def main() -> None:
         importlib.reload(nar_hybrid_evaluation)
         importlib.reload(dashboard_browser_resume)
         importlib.reload(dashboard_history_batch)
-        for name in ("unified_marks_shadow", "unified_marks_archive", "saved_prediction_prices", "unified_race_decision"):
+        for name in ("unified_marks_shadow", "unified_marks_archive", "saved_prediction_prices", "unified_race_decision", "unified_ai_score"):
             importlib.reload(importlib.import_module("core." + name))
         importlib.reload(dashboard_application)
     dashboard_application.render_dashboard(render_colab_style_result, prepare_history_view=prepare_batch_history_view)
@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.14-marks-10"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.14-ai-score-1"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1958,15 +1958,18 @@ def render_game_prediction(result, *, show_header=False):
         st.caption(f"末脚順位確認 {sum(r['late_n'] for r in running)}走／先行粘り確認 {sum(r['pos_n'] for r in running)}走。分母は確認走数、未取得は凡走扱いしません。")
         if not any(r['late_n'] or r['pos_n'] for r in running):
             st.caption("保存済み走行情報なし。上の一括更新ボタンで公開結果を照合してください。")
-    forecast = getattr(result, "_unified_marks_display", None)
-    if forecast is not None:
-        from core.unified_marks_shadow import annotate_lineup
-        view = annotate_lineup(view, forecast)
-    record = getattr(result, "_unified_decision", None)
-    if record is not None:
-        from core.unified_race_decision import render as render_single_decision
+    score_packet = getattr(result, "_unified_score_display", None)
+    if score_packet is not None:
+        from core.unified_ai_score import annotate_view
+        view = annotate_view(view, score_packet)
         with decision_area:
-            render_single_decision(st, record, view)
+            st.caption("AI点は3着以内を目標とした0〜100の未校正参考指数です。印・購入推奨は表示しません。")
+            if score_packet.get("status") != "ready":
+                st.caption("AI点未算出：保存された全頭のモデル入力を照合できませんでした。")
+            elif score_packet.get("origin") == "legacy_recomputed":
+                st.caption("旧保存入力から再計算したAI点。当初予想とは区別して記録します。")
+            elif not score_packet.get("prospective_candidate"):
+                st.caption("学習期間内の参考計算。事前検証の成績には含めません。")
     result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))

@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.14-marks-10" in lineup.select_one(".comparison-release").text
+    assert "2026.12.14-ai-score-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1656,3 +1656,47 @@ def test_emergency_lineup_survives_import_error(monkeypatch):
     rows = game_race_ui.safe_recovery_rows(view)
     assert [r["馬番"] for r in rows] == ["8","2","1"]
     assert [r["印"] for r in rows] == ["◎","○",""]
+
+
+@pytest.mark.parametrize("mode",["jra","nar"])
+def test_single_score_display_uses_exact_visible_score_order_and_no_legacy_grade(mode):
+    from core.unified_ai_score import annotate_view
+    from core.game_race_ui import safe_recovery_rows, emergency_recovery_rows
+    _, _, info, view = field(mode, 7)
+    scores=[31.1,55.2,55.2,9.0,80.0,12.5,100.0]
+    p={"status":"ready","rows":[{"no":int(h["no"]),"name":h["name"],"score":scores[int(h["no"])-1]} for h in view]}
+    shown=annotate_view(view,p)
+    shown[-1]["odds"]="取消・除外"
+    # Even a saved B projection must not take the old purchase view.
+    for h in shown:
+        h["active_model"]="B"
+    before=deepcopy(shown)
+    doc=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
+    lineup=doc.select_one("#lineup-workspace")
+    assert lineup.select_one('#lineup-sort option[selected]')["value"]=="unified_ai_score"
+    assert lineup.select_one('#lineup-direction option[selected]')["value"]=="desc"
+    order=["5","2","3","1","6","4","7"]
+    assert [row["data-horse"] for row in lineup.select("tbody tr[data-horse]")]==order
+    assert not lineup.select(".unified-forecast-mark")
+    assert not doc.select_one("#course-research-best")
+    assert not {"rank","evidence_formal_rank","evidence_ai_points","evidence_base_mix"} & {x["value"] for x in lineup.select("#lineup-sort option")}
+    assert "AI点 80.0" in lineup.select_one('tr[data-horse="5"] .horse-gauge-value').text
+    assert "取消・除外" in lineup.select_one('tr[data-horse="7"] .horse-gauge').text
+    payload=json.loads(doc.select_one("#race-data").string)
+    assert len(payload["horses"])==7
+    assert all("SABCD</small>" not in card and "独立AI順位" not in card for card in payload["cards"])
+    for fallback in (safe_recovery_rows,emergency_recovery_rows):
+        rows=fallback(shown)
+        assert [str(x["馬番"]) for x in rows]==order
+        assert all("AI点" in x and "印" not in x for x in rows)
+    assert shown==before
+
+
+def test_unified_score_missing_does_not_fall_back_to_legacy_gauge():
+    from core.unified_ai_score import annotate_view
+    _,_,info,view=field("nar",6)
+    doc=BeautifulSoup(document(annotate_view(view,{"status":"unavailable","rows":[]}),info["race_id"]),"html.parser")
+    lineup=doc.select_one("#lineup-workspace")
+    assert len(lineup.select("tbody tr[data-horse]"))==6
+    assert len([x for x in lineup.select(".horse-gauge") if "AI点 未算出" in x.text])==6
+    assert not lineup.select(".unified-forecast-mark")

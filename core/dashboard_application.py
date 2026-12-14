@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.14-marks-10"
+RESUME_RELEASE = "2026.12.14-ai-score-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -136,7 +136,7 @@ def _render_new_prediction() -> None:
     st.session_state.pop('dashboard_history_batch_report', None)
     st.session_state.pop('_nar_hybrid_graph_cache', None)
     st.session_state.pop('_compact_lineup_document_195', None)
-    from .unified_race_decision import freeze_event
+    from .unified_ai_score import freeze_event
     st.session_state.dashboard_event_snapshot = freeze_event(report.event_snapshot, origin="new_prediction")
     st.session_state.dashboard_batch_report = report
     st.session_state.dashboard_selected_race_id = ""
@@ -408,27 +408,25 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         '<div class="ka-snapshot-note">保存済み正式予想を表示中。正式予想は再計算しません。当日の好材料・不安材料が未保存の場合のみ、保存材料から参考判定を補います。</div>',
         unsafe_allow_html=True,
     )
-    # One normal judgment, attached to the unchanged historical forecast.
+    # Freeze one score for every runner; no new marks, axis or tickets.
     if not practice:
-        from .unified_race_decision import freeze_event, display_decision
-        from .unified_marks_archive import display_packet
+        from .unified_ai_score import freeze_event, display_packet
         event = freeze_event(event, race_id=race_id)
         selected = next(r for r in event["races"] if str(r["race_id"]) == race_id)
-        result._unified_marks_display = display_packet(selected)
-        result._unified_decision = display_decision(selected)
+        result._unified_score_display = display_packet(selected)
     render_mobile_result(result)
     if not practice:
         import json
+        from .unified_ai_score import KEY as score_key
         from .unified_race_decision import KEY as decision_key
         from .unified_marks_archive import KEY as unified_key, TRIAL_KEY, PARTNER_KEY, BASELINE_KEY
         from .primary_mark_review import KEY as review_key
-        # Retired material is exported as a record only; no alternate conclusion.
         with st.expander("保存記録（研究用JSON）", expanded=False):
-            log = {k: selected[k] for k in (decision_key, unified_key, TRIAL_KEY, PARTNER_KEY, BASELINE_KEY, review_key)
+            log = {k: selected[k] for k in (score_key, decision_key, unified_key, TRIAL_KEY, PARTNER_KEY, BASELINE_KEY, review_key)
                    if k in selected}
-            st.download_button("予想・判定の保存記録", json.dumps(log, ensure_ascii=False, indent=2),
+            st.download_button("AI点・旧予想の保存記録", json.dumps(log, ensure_ascii=False, indent=2),
                 file_name=race_id+"_prediction_record.json", mime="application/json",
-                key="unified_decision_log_"+race_id)
+                key="unified_score_log_"+race_id)
 
     # Do not rebuild a loaded historical snapshot on ordinary display. Only
     # the explicit Mobile user-selection action is allowed to update it.
@@ -599,7 +597,7 @@ def cached_archive_bytes(event, scope=None):
     key=scope or ("all",)
     if key not in entry["payloads"]:
         target=subset_event_snapshot(event,race_date=scope[0],race_mode=scope[1],venue=scope[2]) if scope else event
-        from .unified_race_decision import freeze_event
+        from .unified_ai_score import freeze_event
         target = freeze_event(target)
         entry["payloads"][key]=(keiba_bytes(target),keiba_file_name(target))
         if len(entry["payloads"])>5:
@@ -614,7 +612,7 @@ def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) 
     if not st.checkbox("保存ファイルを準備", key="dashboard_prepare_download"):
         st.caption("保存するときだけファイルを生成します。閲覧中の圧縮処理は行いません。")
         return
-    from .unified_race_decision import freeze_event
+    from .unified_ai_score import freeze_event
     # Freeze even unvisited races when the user explicitly prepares a download.
     event = freeze_event(event)
     st.session_state.dashboard_event_snapshot = event
@@ -622,13 +620,10 @@ def _render_save_buttons(event: Mapping[str, Any], selected: Mapping[str, Any]) 
     issues = []
     for race in event.get("races", []):
         quality = race.get(quality_key) or {}
-        prices = quality.get("odds") or {}
-        model = quality.get("model_b") or {}
+        prices = race.get("unified_ai_score_price_quality_v1") or quality.get("odds") or {}
         notes = []
         if prices.get("status") != "complete":
             notes.append("予想時単勝 "+str(prices.get("valid_count", 0))+"/"+str(prices.get("expected", 0))+"頭："+str(prices.get("reason", "品質未確認"))+"（市場・EV集計対象外）")
-        if model.get("status") != "ready":
-            notes.append("Model B："+str(model.get("reason", "未確認")))
         if notes:
             issues.append(str(race.get("venue", ""))+" "+str(race.get("race_number", ""))+"R： "+"／".join(notes))
     if issues:

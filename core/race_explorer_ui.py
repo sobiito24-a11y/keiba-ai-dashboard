@@ -275,7 +275,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.14-marks-10"
+COMPARISON_UI_RELEASE = "2026.12.14-ai-score-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -578,10 +578,16 @@ def lineup_html(view, *, projection=None):
     from .lineup_mark_display import lineup_mark_status
     forecast_status = lineup_mark_status(view, cells)
     has_forecast = forecast_status is not None
-    default_sort = "unified_mark_order" if any(s["key"] == "unified_mark_order" for s in schema) else "no"
+    from .unified_ai_score import active, gauge
+    score_mode = active(view)
+    default_sort = "unified_ai_score" if score_mode else "unified_mark_order" if any(s["key"] == "unified_mark_order" for s in schema) else "no"
     axis_notice = ('<p class="unified-axis-notice" role="status" style="font-size:16px;font-weight:800;padding:8px 0">◎ 本命不在 — 軸信頼性の条件未達（取消を含む）</p>' if forecast_status == "no_axis" else
                    '<p class="unified-axis-notice" role="status">統一印未算出 — 本命不在とは区別します。</p>' if forecast_status == "unavailable" else '')
-    if has_forecast:
+    if score_mode:
+        axis_notice = ""
+        gauge_html = {no: gauge(row.get("unified_ai_score"), bool(row.get("withdrawn"))) for no,row in cells.items()}
+        gauge_legend = '<p class="horse-gauge-legend">馬名下：<strong>AI点</strong>（0〜100の未校正参考指数。確率ではありません）</p>'
+    elif has_forecast:
         gauge_html = {no: "" for no in cells}
         forecast_ready = forecast_status in ("axis", "no_axis")
         if forecast_ready:
@@ -607,6 +613,9 @@ def lineup_html(view, *, projection=None):
     rows = []
     def initial_order(h):
         row = cells[str(h.get("no", ""))]
+        if score_mode:
+            v = row.get("unified_ai_score")
+            return (v is None, -v if v is not None else 0, horse_number_order(row))
         return ((row.get("unified_mark_order") or 99), horse_number_order(row))
     for horse in sorted(view, key=initial_order):
         no = str(horse.get('no', ''))
@@ -651,11 +660,11 @@ def lineup_html(view, *, projection=None):
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace"><div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
-             +retro_note+axis_notice+
+             +('' if score_mode else retro_note)+axis_notice+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, default_sort)+'</select></label>'
-            '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
-            '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">追加評価値を表示</label>'
+            '<label>方向 <select id="lineup-direction"><option value="asc"'+('' if score_mode else ' selected')+'>昇順</option><option value="desc"'+(' selected' if score_mode else '')+'>降順</option></select></label>'
+            '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">純能力などの参考指数を表示</label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
@@ -679,8 +688,8 @@ def lineup_html(view, *, projection=None):
             +matrix_html(view)+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
-            +nar_help+class_help+
-            '<p class="help">初期表示は'+('予想印順（◎→○→▲→△→☆→無印、同印は馬番順）' if default_sort == "unified_mark_order" else '馬番順')+'・全項目です。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
+            +('' if score_mode else nar_help)+class_help+
+            '<p class="help">初期表示は'+('AI点の降順（同点は馬番順）' if score_mode else '予想印順（◎→○→▲→△→☆→無印、同印は馬番順）' if default_sort == "unified_mark_order" else '馬番順')+'・全項目です。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。独立AI・基本複合の参考値は未校正です。基本複合は比較専用の固定再学習値（2026/12/10まで）。過去開催・入力不足は未取得。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
@@ -711,20 +720,26 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     from .race_condition_index_display import restore_display_indices
     view = restore_display_indices(view)
     context = view[0].get('race_context', {}) if view else {}
+    from .unified_ai_score import active
+    score_mode = active(view)
     schema, cells = live_projection(view, columns(view), records(view, career=True))
     horses = []
     for horse in view:
         sort = dict(horse.get('sort_values') or {})
-        sort['score'] = sort['final_score'] = formal_score(horse)
-        horses.append(dict(no=horse['no'], rank=cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
+        if score_mode:
+            sort.pop('score',None)
+            sort.pop('final_score',None)
+        else:
+            sort['score'] = sort['final_score'] = formal_score(horse)
+        horses.append(dict(no=horse['no'], rank=None if score_mode else cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
-                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])]) if compact else detail_html(h)) for h in view],
+                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])], score_only=score_mode) if compact else detail_html(h)) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +odds_status(view)+course_html(view, cells)+lineup_html(view, projection=(schema,cells))
+            +odds_status(view)+('' if score_mode else course_html(view, cells))+lineup_html(view, projection=(schema,cells))
             +'<details class="basic-detail-panel" id="additional-evidence"><summary>追加の実績・展開資料（参考）</summary>'
             +class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)+'</details>'
             +(review_html(view, postrace) if postrace else '')
