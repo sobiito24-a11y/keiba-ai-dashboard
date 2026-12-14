@@ -265,6 +265,26 @@ def live_projection(view, schema, cells):
     for horse in view:
         row = rows[str(horse['no'])]
         row.update(evidence(horse,row))
+    from .unified_ai_score import active, displayed_score
+    if active(view):
+        # Retain factual indices and observed race materials, not alternate
+        # model rankings or research candidates. Hidden score is sortable;
+        # its visible value is shown once beneath the horse name.
+        retired = {"rank","score","reference_score","current_form_rank","current_form_review",
+                   "nar_hybrid_score","nar_hybrid_rank","nar_hybrid_reason",
+                   "ai_memo","frozen_review","frozen_review_reason",
+                   "evidence_ai_points","evidence_formal_rank","evidence_base_mix",
+                   "independent_ai_rank","unified_sabcd_rank","unified_sabcd_status"}
+        visible = [s for s in visible if s["key"] not in retired
+                   and not s["key"].startswith(("research_", "unified_trial_", "independent_ai_", "unified_sabcd_"))]
+        visible.insert(0, dict(key="unified_ai_score",label="AI点",type="number",table_hidden=True))
+        for h in view:
+            no = str(h["no"])
+            rows[no]["unified_ai_score"] = displayed_score(h, withdrawn=bool(rows[no].get("withdrawn")))
+            for k in retired:
+                if k.startswith("evidence_"):
+                    rows[no].pop(k,None)
+        return visible,rows
     for no, score in reference_scores(view, rows).items():
         rows[no][SORT_KEYS[3]] = score
     from .lineup_mark_display import lineup_mark_status, mark_order
@@ -315,7 +335,7 @@ def evidence_tabs(view, cells):
     return ''.join(parts)
 
 
-def horse_evidence_html(row):
+def horse_evidence_html(row, *, score_only=False):
     return ('<section class="detail-course-evidence"><h4>今回の好走根拠比較</h4>'
-            + '<dl>' + ''.join('<dt>'+escape(label)+'</dt><dd>'+evidence_cell(row,key)+'</dd>' for key,label,_ in NEW_COLUMNS)
-            + '</dl><p class="help">観測済みの情報のみ。独立AIは未校正。加点・自動選出は行いません。</p></section>')
+            + '<dl>' + ''.join('<dt>'+escape(label)+'</dt><dd>'+evidence_cell(row,key)+'</dd>' for key,label,_ in (NEW_COLUMNS[2:] if score_only else NEW_COLUMNS))
+            + ('</dl><p class="help">観測済みの実績のみ。</p></section>' if score_only else '</dl><p class="help">観測済みの情報のみ。独立AIは未校正。加点・自動選出は行いません。</p></section>') )
