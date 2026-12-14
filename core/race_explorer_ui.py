@@ -85,7 +85,7 @@ def _cell(horse, cells, key):
         return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+mark_html+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+cells.get('_ability_gauge_html','')+observed+'</button>'
     if key in ('score', 'nar_hybrid_score', 'ability', 'distance', 'course', 'star', 'away'):
         rank_key = 'rank' if key == 'score' else key + '_rank'
-        return comparison_index_html(item, cells.get(rank_key))
+        return comparison_index_html(item, cells.get(rank_key), glyphs='unified_ai_score_display' not in horse)
     if key in ('average', 'maximum', 'reference_score'):
         return comparison_index_html(item, ranked=False)
     if key == 'style':
@@ -692,7 +692,7 @@ def lineup_html(view, *, projection=None):
             '<p class="help">初期表示は'+('AI点の降順（同点は馬番順）' if score_mode else '予想印順（◎→○→▲→△→☆→無印、同印は馬番順）' if default_sort == "unified_mark_order" else '馬番順')+'・全項目です。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。独立AI・基本複合の参考値は未校正です。基本複合は比較専用の固定再学習値（2026/12/10まで）。過去開催・入力不足は未取得。</p>'
-            '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
+            '<p class="help">下段は各指数の順位です。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')
 
 
 def _accordion(panel_id, title, description, body):
