@@ -426,7 +426,7 @@ def test_single_decision_preserves_primary_and_limits_partners():
     from core.unified_marks_shadow import research_marks
     for mode in ("jra","nar"):
         for n,cap in ((7,3),(8,3),(10,4),(12,5),(16,6)):
-            r = fixture(n,mode)
+            r = single_decision_fixture(n,mode)
             original=copy.deepcopy(r)
             expected = research_partner_marks(r) if mode=="jra" else research_marks(r)
             out=freeze_race(r, origin="new_prediction")
