@@ -398,3 +398,49 @@ def test_primary_review_migration_and_missing_inputs():
     assert load_keiba(keiba_bytes(build_event_snapshot([migrated])))["races"][0][REVIEW] == migrated[REVIEW]
     incomplete = freeze_race(race())
     assert incomplete[REVIEW]["status"] == "unavailable"
+
+
+def test_single_forecast_decision_is_only_unified_axis_and_is_frozen():
+    from core.single_forecast_decision import KEY as DECISION, display
+    from core.unified_marks_archive import KEY, freeze_race
+    r = partner_fixture()
+    before = copy.deepcopy(r)
+    out = freeze_race(r, origin="new_prediction")
+    d = display(out)
+    assert r == before
+    assert d["origin"] == "new_prediction" and d["verdict"] == "勝負候補"
+    assert d["axis"]["no"] == next(x["no"] for x in out[KEY]["rows"] if x["mark"] == "◎")
+    assert d["point_count"] == 4 and sum(x["stake"] for x in d["tickets"]) == 400
+    assert all(d["axis"]["no"] in x["horses"] for x in d["tickets"])
+    assert {x["no"] for x in d["partners"]} == {x["no"] for x in out[KEY]["rows"] if x["mark"] in ("○","▲")}
+    assert freeze_race(out) is out
+    assert display(out) == out[DECISION]
+    corrupt = copy.deepcopy(out)
+    corrupt[DECISION]["axis"]["no"] = 6
+    assert display(corrupt) is None
+    legacy = dict(out)
+    legacy.pop(DECISION)
+    migrated = freeze_race(legacy, origin="new_prediction")
+    assert migrated[DECISION]["origin"] == "legacy_recomputed"
+    assert migrated[KEY] == out[KEY]
+
+
+def test_single_forecast_decision_no_axis_no_tickets():
+    from core.single_forecast_decision import display
+    from core.unified_marks_archive import freeze_race
+    d = display(freeze_race(partner_fixture(axis=False)))
+    assert d["verdict"] == "見送り"
+    assert d["axis"] is None and d["point_count"] == 0 and d["tickets"] == []
+
+
+def test_single_forecast_decision_ignores_outcomes_and_roundtrips():
+    from core.single_forecast_decision import KEY as DECISION, display
+    from core.unified_marks_archive import freeze_race
+    from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
+    r = partner_fixture()
+    r.update(race_id="202609050611", race_number="11", prediction_result={"race_mode":"jra"})
+    out = freeze_race(r, origin="new_prediction")
+    out["race_results_v1"] = {"runners":[{"horse_no":6,"finish":1}]}
+    assert display(out) == out[DECISION]
+    restored = load_keiba(keiba_bytes(build_event_snapshot([out])))["races"][0]
+    assert display(restored) == out[DECISION]

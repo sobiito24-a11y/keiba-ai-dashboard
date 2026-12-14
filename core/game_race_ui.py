@@ -463,7 +463,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.13-marks-8", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.14-marks-9", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
@@ -499,11 +499,12 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
         return None
     component = components.declare_component("game_race_lineup", path=str(ASSETS))
     portable=None
-    try:
-        from .research_portable import upload
-        portable=upload(race_key)
-    except Exception:
-        st.caption("研究JSONの復旧欄を利用できません。馬一覧を続けて表示します。")
+    if view and view[0].get("active_model") == "B":
+        try:
+            from .research_portable import upload
+            portable=upload(race_key)
+        except Exception:
+            st.caption("研究JSONの復旧欄を利用できません。馬一覧を続けて表示します。")
     try:
         shown = component(html=cached_lineup_document(st.session_state, view, race_key, paper_decision, portable, postrace, practice, refresh=refresh or archive_changed or redraw),
                           mount_token=token, key=token, default=None)

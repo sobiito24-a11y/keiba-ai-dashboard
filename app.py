@@ -632,7 +632,7 @@ def main() -> None:
         importlib.reload(nar_hybrid_evaluation)
         importlib.reload(dashboard_browser_resume)
         importlib.reload(dashboard_history_batch)
-        for name in ("unified_marks_archive", "saved_prediction_prices", "primary_mark_review"):
+        for name in ("single_forecast_decision", "unified_marks_archive", "saved_prediction_prices", "primary_mark_review"):
             importlib.reload(importlib.import_module("core." + name))
         importlib.reload(dashboard_application)
     dashboard_application.render_dashboard(render_colab_style_result, prepare_history_view=prepare_batch_history_view)
@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.13-marks-8"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.14-marks-9"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1998,14 +1998,13 @@ def render_game_prediction(result, *, show_header=False):
         st.caption(f"末脚順位確認 {sum(r['late_n'] for r in running)}走／先行粘り確認 {sum(r['pos_n'] for r in running)}走。分母は確認走数、未取得は凡走扱いしません。")
         if not any(r['late_n'] or r['pos_n'] for r in running):
             st.caption("保存済み走行情報なし。上の一括更新ボタンで公開結果を照合してください。")
-    from core.paper_betting_ui import current_decision
-    from core.game_race_ui import decision_view
-    buying_view = decision_view(view)
     forecast = getattr(result, "_unified_marks_display", None)
     if forecast is not None:
         from core.unified_marks_shadow import annotate_lineup
         view = annotate_lineup(view, forecast)
-    result._practice_submission = render_component(view, rid, current_decision(result,buying_view),
+    result._single_decision_withdrawn = [int(h["no"]) for h in view
+        if str(h.get("no", "")).isdecimal() and (h.get("odds") == "取消・除外" or h.get("withdrawn") is True)]
+    result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
     if (getattr(result, "_prediction_practice_context", None)
