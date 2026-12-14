@@ -44,6 +44,8 @@ def transfer_display(horse):
     mode = horse.get("mode")
     if mode == "nar" and venue in _JRA:
         return "前走中央"
+    if mode == "nar" and venue == "門別":
+        return "前走門別"
     if mode == "jra" and venue in _NAR:
         return "前走地方"
     return ""
