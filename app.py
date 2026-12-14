@@ -632,7 +632,7 @@ def main() -> None:
         importlib.reload(nar_hybrid_evaluation)
         importlib.reload(dashboard_browser_resume)
         importlib.reload(dashboard_history_batch)
-        for name in ("unified_marks_archive", "saved_prediction_prices", "primary_mark_review"):
+        for name in ("unified_marks_shadow", "unified_marks_archive", "saved_prediction_prices", "unified_race_decision"):
             importlib.reload(importlib.import_module("core." + name))
         importlib.reload(dashboard_application)
     dashboard_application.render_dashboard(render_colab_style_result, prepare_history_view=prepare_batch_history_view)
@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.13-marks-8"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.14-marks-9"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1786,7 +1786,7 @@ def render_game_prediction(result, *, show_header=False):
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "race_explorer_columns", "race_explorer_cards", "course_evidence_comparison",
-                     "class_margin_comparison", "class_margin_newspaper", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui", "paper_betting_ui"):
+                     "class_margin_comparison", "class_margin_newspaper", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
             importlib.reload(importlib.import_module("core." + name))
         comparison_ui._dashboard_release_refreshed = release
     from core.game_race_ui import build_view, render_component, frame_number
@@ -1813,38 +1813,14 @@ def render_game_prediction(result, *, show_header=False):
     view = build_view(rows, records, sources, result.race_mode, result.race_info, saved_materials(result), frames)
     from core.class_margin_newspaper import overlay as overlay_class_margin
     view = overlay_class_margin(view, result, rid)
-    if result_race_mode(result) == "nar":
-        # Read-only hybrid shadow, using the exact saved pre-race race
-        # snapshot, not reconstructed scores or current results.
-        from core.nar_hybrid_evaluation import with_nar_hybrid_evaluation
-        event = st.session_state.get("dashboard_event_snapshot")
-        event_races = list(event.get("races") or []) if isinstance(event, Mapping) else []
-        matches = [race for race in event_races
-                   if str(race.get("race_id") or "") == str(rid)]
-        if len(matches) == 1:
-            # A stale worker may still expose the original three-argument API.
-            from inspect import signature
-            if "cache" in signature(with_nar_hybrid_evaluation).parameters:
-                view = with_nar_hybrid_evaluation(view, matches[0], event_races,
-                    cache=st.session_state.setdefault('_nar_hybrid_graph_cache', {}))
-            else:
-                view = with_nar_hybrid_evaluation(view, matches[0], event_races)
-        # Keep old research metrics out of the visible table without
-        # mutating any saved formal or pure-ability ranking.
-    # Frozen current-evaluation evidence can lift an eligible unified D
-    # to displayed C, without editing model score/order, saved data or marks.
-    from core.research_current_eval_c_floor import annotate_view as annotate_current_eval_c
+    # Old experimental overlays are archived, not run in normal prediction.
     event = st.session_state.get("dashboard_event_snapshot")
     archived = (event.get("races") or []) if isinstance(event, Mapping) else []
     same_race = [r for r in archived if isinstance(r, Mapping)
                  and str(r.get("race_id") or "") == str(rid)]
-    view = annotate_current_eval_c(view, same_race[0] if len(same_race) == 1 else None)
     from core.past_clock_evidence import restore_observations
     if len(same_race) == 1:
         view = restore_observations(view, same_race[0], rid, result.race_info.get("race_date") or result.race_info.get("date"))
-    # Outcome-free, frozen 2026-11-08 comparisons. Never overwrite the model.
-    from core.frozen_research_review import with_frozen_reviews
-    view = with_frozen_reviews(view)
     if result_race_mode(result) == "jra":
         from core.jra_newspaper_horse_history import with_jra_history_context
         view = with_jra_history_context(view, sources, result.race_info)
@@ -1867,6 +1843,7 @@ def render_game_prediction(result, *, show_header=False):
         # independently recomputed rankings, outcomes, or market odds.
         from core.game_race_ui import race_header
         st.markdown(race_header(result, view), unsafe_allow_html=True)
+    decision_area = st.container()
     # Streamlit reruns app.py but keeps imported core modules in sys.modules.
     # In a warm cloud worker the outer expander can update while the inner
     # odds UI still renders the old connector-only disabled button.
@@ -1971,23 +1948,6 @@ def render_game_prediction(result, *, show_header=False):
     except Exception:
         if update_all:
             st.caption("通算成績を取得できませんでした。馬一覧・予想はそのまま表示します。")
-    # Final classification comes AFTER all display-data refreshes. The current
-    # refresh providers return reference observations, not model-ready indices.
-    # Reverify the frozen pre-start inputs and reproduce the model values;
-    # never train on or substitute a newly observed finish time, class or odds.
-    from core.independent_ai_sabcd import annotate_view as annotate_independent_sabcd
-    view = annotate_independent_sabcd(
-        view, (result.debug_info or {}).get("independent_ai_v3"), race_id=rid)
-    if update_all:
-        from core.class_index_context import class_index_coverage
-        coverage_before = class_index_coverage(before_class_refresh)
-        coverage_after = class_index_coverage(view)
-        verified = sum(bool(h.get("sabcd_fixed_candidate")) for h in view)
-        st.caption(
-            f"新SABCD確認：{verified}/{len(view)}頭。"
-            f"クラス・指数の照合済み組数 {coverage_before['paired']}→{coverage_after['paired']}走。"
-            "一括更新は参考情報の補完です。現行モデルの入力指数は更新対象外のため、"
-            "発走前保存値を再照合し、ランクの追加補正は行いません。")
     from core.past_clock_evidence import coverage as clock_coverage
     clock_total, clock_counts = clock_coverage(view)
     if clock_total:
@@ -1998,14 +1958,16 @@ def render_game_prediction(result, *, show_header=False):
         st.caption(f"末脚順位確認 {sum(r['late_n'] for r in running)}走／先行粘り確認 {sum(r['pos_n'] for r in running)}走。分母は確認走数、未取得は凡走扱いしません。")
         if not any(r['late_n'] or r['pos_n'] for r in running):
             st.caption("保存済み走行情報なし。上の一括更新ボタンで公開結果を照合してください。")
-    from core.paper_betting_ui import current_decision
-    from core.game_race_ui import decision_view
-    buying_view = decision_view(view)
     forecast = getattr(result, "_unified_marks_display", None)
     if forecast is not None:
         from core.unified_marks_shadow import annotate_lineup
         view = annotate_lineup(view, forecast)
-    result._practice_submission = render_component(view, rid, current_decision(result,buying_view),
+    record = getattr(result, "_unified_decision", None)
+    if record is not None:
+        from core.unified_race_decision import render as render_single_decision
+        with decision_area:
+            render_single_decision(st, record, view)
+    result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
     if (getattr(result, "_prediction_practice_context", None)
@@ -2064,14 +2026,12 @@ def render_game_commentary(result, view=None):
 
 
 def render_colab_style_result(result: PredictionResult) -> Any:
-    from core.material_reconsideration import ensure_current_material_reference
-    ensure_current_material_reference(result)
     from core.game_race_ui import theme_css
     st.markdown(theme_css(), unsafe_allow_html=True)
     render_game_prediction(result, show_header=True)
  
-    # Preserve the export decision without rendering its obsolete purchase block.
-    return None if result_race_mode(result) == "nar" else build_investment_decision(result_prediction_table(result), result.race_mode, race_info=result.race_info, prediction_logic_version=getattr(result, "logic_version", "v3"))
+    # Old independent purchase decision is no longer generated during display.
+    return None
 
 
 def render_market_compare_result(result: PredictionResult) -> None:
