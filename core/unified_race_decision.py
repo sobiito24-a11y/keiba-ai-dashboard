@@ -140,7 +140,7 @@ def build(race, origin="legacy_recomputed"):
             reasons = ["相手候補なし"]
         else:
             reasons = ["統一◎のみを軸に使用", "軸信頼度" + group, "相手：" + stop]
-        classification = ("勝負" if group == "A" else "通常") if axis and partners and group in ("A","B") else "見送り"
+        classification = "候補あり" if axis and partners and group in ("A","B") else "見送り"
         tickets = []
         if classification != "見送り":
             # Fixed paper template, not price/EV or stake advice.
@@ -218,8 +218,10 @@ def render(st, record, view):
     axis = record.get("axis")
     selected = set(str(n) for n in record.get("selected", []))
     suspended = bool(selected & withdrawn)
-    verdict = "見送り（取消・除外）" if suspended else record.get("classification", "見送り")
-    st.subheader("レース判定：" + verdict)
+    saved_verdict = record.get("classification", "見送り")
+    # Older labels are archival only; neither A nor B implies a stake recommendation.
+    verdict = "見送り（取消・除外）" if suspended else ("候補あり" if saved_verdict in ("勝負", "通常", "候補あり") else "見送り")
+    st.subheader("買い目検証：" + verdict)
     group = {"A":"A", "B":"B", "none":"◎不在"}.get(record.get("axis_group"), "未確認")
     st.write("軸信頼度：" + group)
     if axis:
@@ -243,6 +245,6 @@ def render(st, record, view):
         st.caption("根拠："+"／".join(record["reasons"][:3]))
     for warning in record.get("warnings", [])[:3]:
         st.warning(warning)
-    st.caption("判定は未校正の検証区分（中央・地方別集計）。"+(
+    st.caption("軸信頼度は参考記録です。勝負・通常の区分は使用しません。"+(
         "新規予想時の固定記録。" if record.get("origin") == "new_prediction"
         else "旧保存入力からの再計算、または未保存。発走前の判断とは区別します。"))
