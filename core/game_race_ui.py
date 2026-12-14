@@ -389,7 +389,15 @@ def recovery_rows(view):
     cells=records(view,career=True)
     rows=[]
     from .lineup_mark_display import mark_order
-    for h in sorted(view,key=lambda h:(mark_order(h, withdrawn=bool(cells[str(h["no"])].get("withdrawn"))) or 99, horse_number_order(cells[str(h["no"])]))):
+    from .unified_ai_score import active, displayed_score
+    score_mode=active(view)
+    def order(h):
+        cell=cells[str(h["no"])]
+        if score_mode:
+            v=displayed_score(h,withdrawn=bool(cell.get("withdrawn")))
+            return (v is None, -v if v is not None else 0, horse_number_order(cell))
+        return (mark_order(h,withdrawn=bool(cell.get("withdrawn"))) or 99, horse_number_order(cell))
+    for h in sorted(view,key=order):
         row=cells[str(h["no"])]
         def show(key):
             v=row.get(key)
@@ -405,7 +413,10 @@ def recovery_rows(view):
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
                      "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class"),
                      "4・5走前の同条件好走":" / ".join(f"{d.month}/{d.day} {klass} {finish}" for d,finish,klass in earlier_condition_rows(h)) or "—"})
-    if view and all("unified_mark_display" in h for h in view):
+    if score_mode:
+        scores = {str(h["no"]): displayed_score(h) for h in view}
+        rows = [{"AI点": scores[str(row["馬番"])] if scores[str(row["馬番"])] is not None else "未算出", **row} for row in rows]
+    elif view and all("unified_mark_display" in h for h in view):
         marks = {str(h["no"]): h["unified_mark_display"] for h in view}
         rows = [{"印": marks[str(row["馬番"])].get("mark") or ("未算出" if marks[str(row["馬番"])].get("status") != "ready" else ""), **row} for row in rows]
     return rows
@@ -413,6 +424,22 @@ def recovery_rows(view):
 
 def emergency_recovery_rows(view):
     """Last-resort table: no imports from optional explorer/model modules."""
+    # The emergency path deliberately does not import optional model modules.
+    if view and all("unified_ai_score_display" in h for h in view):
+        from math import isfinite
+        rows=[]
+        for h in view:
+            no=str(h.get("no") or "")
+            p=h.get("unified_ai_score_display") or {}
+            v=p.get("score") if isinstance(p,dict) and p.get("status")=="ready" else None
+            if (type(v) not in (int,float) or not isfinite(v) or not 0<=v<=100
+                    or h.get("odds")=="取消・除外" or h.get("withdrawn") is True):
+                v=None
+            rows.append((v is None,-v if v is not None else 0,int(no) if no.isdecimal() else 999,
+                         {"AI点":v if v is not None else "未算出","馬番":no,
+                          "馬名":str(h.get("name") or "未取得"),"純能力":str(h.get("ability") or "未取得"),
+                          "騎手":str(h.get("jockey") or "未取得"),"単勝":str(h.get("odds") or "未取得")}))
+        return [x[-1] for x in sorted(rows,key=lambda x:x[:3])]
     result = []
     order = {"◎": 1, "○": 2, "▲": 3, "△": 4, "☆": 5}
     for h in view:
@@ -463,7 +490,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.14-marks-10", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.14-ai-score-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
