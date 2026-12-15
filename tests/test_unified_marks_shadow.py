@@ -591,3 +591,44 @@ def test_unified_ai_score_preserves_legacy_and_fails_closed():
     incomplete=m.freeze_race(r)
     assert m.display_packet(incomplete)["status"]=="unavailable"
     assert all(m.displayed_score(h) is None for h in m.annotate_view(view,m.display_packet(incomplete)))
+
+
+def test_current_display_recalculates_legacy_without_mutating_archive():
+    from core import unified_ai_score as m
+    for mode in ("jra","nar"):
+        r=single_decision_fixture(9,mode)
+        for n,h in enumerate(r["horses"],1):
+            h["current_evaluation_rank"]=n
+        for n,h in enumerate(r["mobile_snapshot"]["independent_ai_v3"]["horses"],1):
+            h["place"]=(10-n)/10
+        expected=m.build(r)["rows"]
+        legacy=m.build(r)
+        legacy["version"]=m.LEGACY_VERSION
+        legacy["trained_through"]="2026-12-13"
+        for row in legacy["input_records"]:
+            row.update(formal_win=.1, independent_win=.1)
+        legacy["inputs_hash"]=m._digest(legacy["input_records"])
+        legacy["rows"]=[dict(no=n,name=f"H{n}",score=90-n) for n in range(1,10)]
+        legacy.pop("record_hash")
+        legacy["record_hash"]=m._digest(legacy)
+        r[m.KEY]=legacy
+        before=copy.deepcopy(r)
+        # A later update to live inputs cannot affect the archived comparison.
+        r["mobile_snapshot"]["independent_ai_v3"]["horses"][0]["place"]=.01
+        before=copy.deepcopy(r)
+        shown=m.current_display_packet(r)
+        assert shown["rows"]==expected and shown["version"]==m.VERSION
+        assert shown["display_only"] and not shown["prospective_candidate"]
+        assert m.display_packet(r)==legacy and r==before
+        assert m.freeze_race(r) is r
+        r[m.KEY]["rows"][0]["score"]=0
+        assert m.current_display_packet(r)["status"]=="unavailable"
+
+
+def test_current_display_keeps_new_packet():
+    from core import unified_ai_score as m
+    r=single_decision_fixture()
+    for n,h in enumerate(r["horses"],1):
+        h["current_evaluation_rank"]=n
+    frozen=m.freeze_race(r)
+    assert m.current_display_packet(frozen)==m.display_packet(frozen)
