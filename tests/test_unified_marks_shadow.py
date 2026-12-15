@@ -539,11 +539,15 @@ def test_unified_ai_score_freezes_all_runners_without_generating_old_marks():
         r=single_decision_fixture(9,mode)
         for n,h in enumerate(r["horses"],1):
             h["current_evaluation_rank"]=n
+        assert not m.build(r, origin="new_prediction")["prospective_candidate"]
+        r["date"]="2026-12-16"
+        r["prediction_created_at"]="2026-12-16T10:00:00+09:00"
         before=copy.deepcopy(r)
         out=m.freeze_race(r,origin="new_prediction")
         p=m.display_packet(out)
         assert r==before and p["status"]=="ready" and len(p["rows"])==9
-        assert p["prospective_candidate"] and p["trained_through"]=="2026-12-13"
+        assert p["prospective_candidate"] and p["trained_through"]=="2026-11-18"
+        assert p["version"]=="place_focus_20261215_v2"
         assert marks_key not in out and old.KEY not in out
         assert all(0<=h["score"]<=100 for h in p["rows"])
         assert p["rows"]==sorted(p["rows"],key=lambda h:(-h["score"],h["no"]))
@@ -553,7 +557,11 @@ def test_unified_ai_score_freezes_all_runners_without_generating_old_marks():
         r["race_results_v1"]={"runners":[{"horse_no":9,"finish":1}]}
         for h in r["horses"]:
             h["odds_at_prediction"]=999
+            h.pop(mode+"_win_probability")
+        for h in r["mobile_snapshot"]["independent_ai_v3"]["horses"]:
+            h.pop("win")
         assert m.build(r)["rows"]==p["rows"]
+        assert m.build(r)["inputs_hash"]==p["inputs_hash"]
         # Full .keiba roundtrip, including score provenance.
         from core.prediction_snapshot import build_event_snapshot, keiba_bytes, load_keiba
         out["race_number"]="1";out["prediction_result"]={"race_mode":mode}
