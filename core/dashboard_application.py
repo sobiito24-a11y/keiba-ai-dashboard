@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.14-ai-score-1"
+RESUME_RELEASE = "2026.12.15-ai-score-2"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -410,10 +410,10 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     )
     # Freeze one score for every runner; no new marks, axis or tickets.
     if not practice:
-        from .unified_ai_score import freeze_event, display_packet
+        from .unified_ai_score import freeze_event, current_display_packet
         event = freeze_event(event, race_id=race_id)
         selected = next(r for r in event["races"] if str(r["race_id"]) == race_id)
-        result._unified_score_display = display_packet(selected)
+        result._unified_score_display = current_display_packet(selected)
     render_mobile_result(result)
     if not practice:
         import json

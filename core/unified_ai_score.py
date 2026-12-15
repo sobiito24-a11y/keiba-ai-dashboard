@@ -149,6 +149,41 @@ def display_packet(race):
         return dict(status="unavailable",rows=[],reason="保存AI点の照合不一致・未保存")
 
 
+
+def current_display_packet(race):
+    """Show the current model without changing a verified historical packet."""
+    archived = display_packet(race)
+    if archived.get("version") != LEGACY_VERSION:
+        return archived
+    if archived.get("status") != "ready":
+        # A verified unavailable legacy packet may lack win inputs that v2
+        # no longer needs. Use the saved prediction inputs, never live odds.
+        current = build(race, origin="legacy_recomputed")
+        return dict(current, display_only=True, source_version=LEGACY_VERSION)
+    try:
+        original = archived["input_records"]
+        if archived["inputs_hash"] != _digest(original):
+            raise ValueError("旧AI点の入力照合不一致")
+        if not isinstance(original, list) or len(original) != len(archived["rows"]):
+            raise ValueError("旧AI点の全頭入力不足")
+        names = {x["no"]: x["name"] for x in archived["rows"]}
+        if {x["no"]: x["name"] for x in original} != names:
+            raise ValueError("旧AI点の馬名照合不一致")
+        inputs = [dict(no=x["no"], name=x["name"], formal_rank=x["formal_rank"],
+                       independent_place=_prob(x["independent_place"])) for x in original]
+        if sorted(x["formal_rank"] for x in inputs) != list(range(1,len(inputs)+1)):
+            raise ValueError("旧AI点の順位照合不一致")
+        return dict(_identity(race), version=VERSION, origin="legacy_recomputed",
+                    trained_through=TRAINED_THROUGH, prospective_candidate=False,
+                    scale="uncalibrated_index_0_100", status="ready",
+                    rows=_score(inputs, archived["mode"]), display_only=True,
+                    source_version=LEGACY_VERSION)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return dict(status="unavailable", rows=[], version=VERSION,
+                    reason="旧AI点の保存入力を照合できません", display_only=True,
+                    source_version=LEGACY_VERSION)
+
+
 def annotate_view(view, packet):
     try:
         names={str(h["no"]):h["name"] for h in view}

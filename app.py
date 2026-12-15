@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.14-ai-score-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.15-ai-score-2"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1964,12 +1964,16 @@ def render_game_prediction(result, *, show_header=False):
         view = annotate_view(view, score_packet)
         with decision_area:
             st.caption("AI点は3着以内を目標とした0〜100の未校正参考指数です。印・購入推奨は表示しません。")
+            if score_packet.get("version"):
+                st.caption("AI点計算版："+str(score_packet["version"]))
             if score_packet.get("status") != "ready":
                 st.caption("AI点未算出：保存された全頭のモデル入力を照合できませんでした。")
+            elif score_packet.get("display_only"):
+                st.caption("新AI点（v2）：保存入力から再計算した表示専用の参考値。元のAI点・予想記録は保持しています。")
             elif score_packet.get("origin") == "legacy_recomputed":
-                st.caption("旧保存入力から再計算したAI点。当初予想とは区別して記録します。")
+                st.caption("旧保存入力から新AI点を再計算。当初予想とは区別して記録します。")
             elif not score_packet.get("prospective_candidate"):
-                st.caption("学習期間内の参考計算。事前検証の成績には含めません。")
+                st.caption("学習・評価期間内の参考計算。事前検証の成績には含めません。")
     result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
