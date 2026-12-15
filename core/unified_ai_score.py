@@ -1,6 +1,6 @@
-"""Single all-horse AI score, versioned and archived; no ticket/mark generation.
+"""Single all-horse comparison score, versioned and archived; no ticket/mark generation.
 
-Residual logistic model trained on the 457 matched historical races ending
+Legacy residual logistic model trained on the 457 matched historical races ending
 2026-12-13. Inputs are saved formal rank/win and independent win/place only.
 Residualization removes the linear overlap within each source; shared original
 features across models are not proven independent. Score is an uncalibrated
@@ -68,8 +68,6 @@ def _inputs(race):
         if not _number(rank) or int(rank) != rank:
             raise ValueError("旧正式順位未取得")
         rows.append(dict(no=n, name=name, formal_rank=int(rank),
-                         formal_win=_prob(horse.get(mode+"_win_probability")),
-                         independent_win=_prob(other.get("win")),
                          independent_place=_prob(other.get("place"))))
     if sorted(x["formal_rank"] for x in rows) != list(range(1,len(rows)+1)):
         raise ValueError("旧正式順位の全頭照合不一致")
@@ -93,7 +91,7 @@ def _legacy_score(rows, mode):
         z = p["intercept"] + sum(v*coef for v,coef in zip(features,p["coef"]))
         value = 100/(1+exp(-z)) if z>=0 else 100*exp(z)/(1+exp(z))
         out.append(dict(no=row["no"],name=row["name"],score=round(value,1)))
-    # Sort the exact displayed score, not invisible extra decimals.
+    # Legacy implementation retained for research with legacy input records.
     return sorted(out,key=lambda x:(-x["score"],x["no"]))
 
 
@@ -222,7 +220,7 @@ def gauge(value, withdrawn=False):
         return '<span class="horse-gauge horse-gauge-missing">取消・除外</span>'
     if not _number(value) or not 0<=value<=100:
         return '<span class="horse-gauge horse-gauge-missing">AI点 未算出</span>'
-    return ('<span class="horse-gauge" title="統一AI点・未校正の参考指数（確率ではありません）">'
+    return ('<span class="horse-gauge" title="統一AI点・比較用参考指数（勝率・確率ではありません）">'
             '<span class="horse-gauge-value">AI点 '+f'{value:.1f}'+'</span>'
             '<span class="horse-gauge-track" aria-hidden="true">'
             +f'<span class="horse-gauge-fill" style="width:{value:.1f}%"></span></span></span>')
