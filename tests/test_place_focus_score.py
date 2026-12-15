@@ -8,7 +8,7 @@ class PlaceFocusTests(unittest.TestCase):
                     horses=[dict(horse_no=i, horse_name=str(i), current_evaluation_rank=i,
                                   nar_win_probability=0.1) for i in range(1, 6)],
                     mobile_snapshot={"independent_ai_v3":{"horses":[
-                        dict(no=i, name=str(i), win=0.1, place=p)
+                        dict(horse_no=i, name=str(i), win=0.1, place=p)
                         for i,p in enumerate([.6,.5,.4,.3,.2],1)]}})
     def test_no_direct_win_dependency(self):
         race=self.race()
