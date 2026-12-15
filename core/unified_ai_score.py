@@ -17,7 +17,8 @@ from .unified_marks_shadow import _index, _prob
 
 KEY = "unified_ai_score_v1"
 VIEW_KEY = "unified_ai_score_display"
-VERSION = "residual_place_20261213_v1"
+LEGACY_VERSION = "residual_place_20261213_v1"
+VERSION = "neutral_place_rank_20261215_v2"
 TRAINED_THROUGH = "2026-12-13"
 PARAMS = {
     "jra": dict(races=185, horses=2525,
@@ -75,7 +76,7 @@ def _inputs(race):
     return rows
 
 
-def _score(rows, mode):
+def _legacy_score(rows, mode):
     p = PARAMS[mode]
     n = len(rows)
     totals = {k:sum(x[k] for x in rows) for k in
@@ -96,11 +97,33 @@ def _score(rows, mode):
     return sorted(out,key=lambda x:(-x["score"],x["no"]))
 
 
+def _score(rows, mode):
+    """Uncalibrated comparison index; no direct win-probability input.
+
+    Equal weight for formal rank and independent place reference, with
+    bounded rank-based spread. Missing inputs remain unavailable upstream.
+    This is a heuristic, not a fitted probability model.
+    """
+    n = len(rows)
+    if n < 3:
+        raise ValueError("全頭比較不足")
+    values = sorted(x["independent_place"] for x in rows)
+    out = []
+    for row in rows:
+        v = row["independent_place"]
+        midrank = (sum(x < v for x in values) + (sum(x == v for x in values)-1)/2)
+        place = midrank/(n-1)
+        formal = 1-(row["formal_rank"]-1)/(n-1)
+        score = 50 + 40*((formal+place)/2-0.5)
+        out.append(dict(no=row["no"], name=row["name"], score=round(score,1)))
+    return sorted(out,key=lambda x:(-x["score"],x["no"]))
+
+
 def build(race, origin="legacy_recomputed"):
     identity = _identity(race)
     result = dict(identity, version=VERSION, origin=origin,
                   recorded_at=datetime.now(timezone.utc).isoformat(),
-                  trained_through=TRAINED_THROUGH, scale="uncalibrated_index_0_100",
+                  trained_through=TRAINED_THROUGH, scale="uncalibrated_comparison_index_30_70",
                   status="unavailable", rows=[])
     # Backfilled records, even if generated from a pre-race input, are not
     # prospective performance; training included dates through the cutoff.
@@ -142,7 +165,7 @@ def display_packet(race):
     try:
         p=deepcopy(race[KEY])
         checksum=p.pop("record_hash")
-        if (checksum!=_digest(p) or p["version"]!=VERSION
+        if (checksum!=_digest(p) or p["version"] not in (VERSION, LEGACY_VERSION)
                 or any(p.get(k)!=v for k,v in _identity(race).items())
                 or p.get("origin") not in ("new_prediction","legacy_recomputed")
                 or not p.get("recorded_at")):
