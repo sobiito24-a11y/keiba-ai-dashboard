@@ -1,10 +1,9 @@
 """Single all-horse AI score, versioned and archived; no ticket/mark generation.
 
-Residual logistic model trained on the 457 matched historical races ending
-2026-12-13. Inputs are saved formal rank/win and independent win/place only.
-Residualization removes the linear overlap within each source; shared original
-features across models are not proven independent. Score is an uncalibrated
-0-100 reference index, not an actual probability or purchasing recommendation.
+Place-focused logistic model fitted on saved races through 2026-11-18.
+Direct inputs: independent place estimate, formal rank, and field size.
+Upstream place/rank may still reflect win-related features. The score is
+an uncalibrated reference index, not an actual probability.
 """
 from collections.abc import Mapping
 from copy import deepcopy
@@ -17,21 +16,14 @@ from .unified_marks_shadow import _index, _prob
 
 KEY = "unified_ai_score_v1"
 VIEW_KEY = "unified_ai_score_display"
-VERSION = "residual_place_20261213_v1"
-TRAINED_THROUGH = "2026-12-13"
+LEGACY_VERSION = "residual_place_20261213_v1"
+VERSION = "place_focus_20261215_v2"
+TRAINED_THROUGH = "2026-11-18"
 PARAMS = {
-    "jra": dict(races=185, horses=2525,
-                formal_residual=(1.0427770341440923, 0.12494526318528282),
-                place_residual=(0.503523317737819, 0.07542341055156605),
-                coef=(0.18559180462558245, -0.08607848023480309,
-                      1.1063448334607013, 2.138574452261315, -0.12085278540863567),
-                intercept=0.5529249047782521),
-    "nar": dict(races=272, horses=2859,
-                formal_residual=(0.6115849845283368, 0.11279758958070732),
-                place_residual=(0.6027813502674453, 0.13972095066282952),
-                coef=(0.5019613149151925, 0.006263093893163217,
-                      0.9247493229919153, 1.3562892386217025, -0.17274553978169047),
-                intercept=1.2429518274249325),
+    "jra": dict(coef=(2.0962150669948945, -0.03675036430251562, 1.1031660675660455),
+                intercept=0.11715469168352378),
+    "nar": dict(coef=(1.904211921995121, 0.25971226728282854, 1.220972239223038),
+                intercept=0.2213875028560106),
 }
 
 
@@ -67,8 +59,6 @@ def _inputs(race):
         if not _number(rank) or int(rank) != rank:
             raise ValueError("旧正式順位未取得")
         rows.append(dict(no=n, name=name, formal_rank=int(rank),
-                         formal_win=_prob(horse.get(mode+"_win_probability")),
-                         independent_win=_prob(other.get("win")),
                          independent_place=_prob(other.get("place"))))
     if sorted(x["formal_rank"] for x in rows) != list(range(1,len(rows)+1)):
         raise ValueError("旧正式順位の全頭照合不一致")
@@ -78,18 +68,15 @@ def _inputs(race):
 def _score(rows, mode):
     p = PARAMS[mode]
     n = len(rows)
-    totals = {k:sum(x[k] for x in rows) for k in
-              ("formal_win","independent_win","independent_place")}
-    if any(v <= 0 for v in totals.values()):
+    total = sum(x["independent_place"] for x in rows)
+    if total <= 0:
         raise ValueError("全頭参考値の合計不足")
     out = []
     for row in rows:
-        f,w,pl = (log(max(row[k]/totals[k]*n,1e-8)) for k in totals)
+        pl = log(max(row["independent_place"]/total*n, 1e-8))
         rank = 1-2*(row["formal_rank"]-1)/max(n-1,1)
-        a,b = p["formal_residual"]
-        c,d = p["place_residual"]
-        features = (f,rank-(a*f+b),w,pl-(c*w+d),n)
-        z = p["intercept"] + sum(v*coef for v,coef in zip(features,p["coef"]))
+        base = log(3/max(n-3,1))
+        z = p["intercept"] + sum(v*coef for v,coef in zip((pl,rank,base),p["coef"]))
         value = 100/(1+exp(-z)) if z>=0 else 100*exp(z)/(1+exp(z))
         out.append(dict(no=row["no"],name=row["name"],score=round(value,1)))
     # Sort the exact displayed score, not invisible extra decimals.
@@ -103,9 +90,9 @@ def build(race, origin="legacy_recomputed"):
                   trained_through=TRAINED_THROUGH, scale="uncalibrated_index_0_100",
                   status="unavailable", rows=[])
     # Backfilled records, even if generated from a pre-race input, are not
-    # prospective performance; training included dates through the cutoff.
+    # prospective performance; retrospective model selection used Dec 13 data.
     result["prospective_candidate"] = (origin=="new_prediction" and
-        isinstance(identity["date"],str) and identity["date"][:10]>TRAINED_THROUGH)
+        isinstance(identity["date"],str) and identity["date"][:10]>"2026-12-15")
     try:
         inputs = _inputs(race)
         result.update(status="ready", rows=_score(inputs,identity["mode"]),
@@ -142,7 +129,7 @@ def display_packet(race):
     try:
         p=deepcopy(race[KEY])
         checksum=p.pop("record_hash")
-        if (checksum!=_digest(p) or p["version"]!=VERSION
+        if (checksum!=_digest(p) or p["version"] not in (VERSION, LEGACY_VERSION)
                 or any(p.get(k)!=v for k,v in _identity(race).items())
                 or p.get("origin") not in ("new_prediction","legacy_recomputed")
                 or not p.get("recorded_at")):
