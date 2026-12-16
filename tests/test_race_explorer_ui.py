@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.16-number-sort-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.16-ai-rank-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1675,22 +1675,30 @@ def test_single_score_display_keeps_score_and_defaults_to_horse_number(mode):
     doc=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
     lineup=doc.select_one("#lineup-workspace")
     assert lineup.select_one('#lineup-sort option[selected]')["value"]=="no"
-    assert lineup.select_one('#lineup-sort option[value="unified_ai_score"]')
+    assert lineup.select_one('#lineup-sort option[value="unified_ai_display_rank"]').text == "AI評価順"
+    assert not lineup.select_one('#lineup-sort option[value="unified_ai_score"]')
+    assert not lineup.select_one('#filter-column option[value="unified_ai_score"]')
     assert lineup.select_one('#lineup-direction option[selected]')["value"]=="asc"
     order=["1","2","3","4","5","6","7"]
     assert [row["data-horse"] for row in lineup.select("tbody tr[data-horse]")]==order
     assert not lineup.select(".unified-forecast-mark")
     assert not doc.select_one("#course-research-best")
     assert not {"rank","evidence_formal_rank","evidence_ai_points","evidence_base_mix"} & {x["value"] for x in lineup.select("#lineup-sort option")}
-    assert "AI点 80.0" in lineup.select_one('tr[data-horse="5"] .horse-gauge-value').text
-    assert "取消・除外" in lineup.select_one('tr[data-horse="7"] .horse-gauge').text
+    labels = ["AI 4番手","AI 2番手","AI 3番手","AI 6番手","AI 1番手","AI 5番手","取消・除外"]
+    assert [x.text for x in lineup.select(".horse-ai-evaluation")] == labels
+    assert not lineup.select(".horse-gauge-track,.horse-gauge-fill,.horse-gauge-value")
+    assert "AI点 80.0" not in lineup.text
     payload=json.loads(doc.select_one("#race-data").string)
     assert len(payload["horses"])==7
+    values = {str(h["no"]): h["values"] for h in payload["horses"]}
+    assert [values[n]["unified_ai_display_rank"] for n in order] == [4,2,3,6,1,5,None]
+    assert [values[n]["unified_ai_score"] for n in order] == scores[:-1]+[None]
     assert all("SABCD</small>" not in card and "独立AI順位" not in card for card in payload["cards"])
     for fallback in (safe_recovery_rows,emergency_recovery_rows):
         rows=fallback(shown)
         assert [str(x["馬番"]) for x in rows]==order
-        assert all("AI点" in x and "印" not in x for x in rows)
+        assert [x["AI評価"] for x in rows] == labels
+        assert all("AI点" not in x and "印" not in x for x in rows)
     assert shown==before
 
 
@@ -1700,7 +1708,12 @@ def test_unified_score_missing_does_not_fall_back_to_legacy_gauge():
     doc=BeautifulSoup(document(annotate_view(view,{"status":"unavailable","rows":[]}),info["race_id"]),"html.parser")
     lineup=doc.select_one("#lineup-workspace")
     assert len(lineup.select("tbody tr[data-horse]"))==6
-    assert len([x for x in lineup.select(".horse-gauge") if "AI点 未算出" in x.text])==6
+    assert [x.text for x in lineup.select(".horse-ai-evaluation")] == ["AI 未算出"]*6
+    assert not lineup.select(".horse-gauge-track,.horse-gauge-value")
+    from core.game_race_ui import safe_recovery_rows, emergency_recovery_rows
+    shown=annotate_view(view,{"status":"unavailable","rows":[]})
+    for fallback in (safe_recovery_rows,emergency_recovery_rows):
+        assert [x["AI評価"] for x in fallback(shown)] == ["AI 未算出"]*6
     assert not lineup.select(".unified-forecast-mark")
 
 
@@ -1714,17 +1727,26 @@ def test_number_default_migrates_old_sort_only_and_preserves_new_manual_sort():
     script="""
 const assert=require('node:assert/strict');
 const {initialLineupSort,compareHorses}=require(process.argv[1]);
-const specs=new Map([['no',{}],['unified_ai_score',{}]]);
+const specs=new Map([['no',{}],['unified_ai_display_rank',{}]]);
 const layout='2026.12.14-ai-score-1';
 const migrated=initialLineupSort({layoutRevision:layout,sort:'unified_ai_score',direction:'desc'},specs,layout);
 assert.equal(migrated.sort,'no'); assert.equal(migrated.direction,'asc');
 const fresh=initialLineupSort({},specs,layout);
 assert.equal(fresh.sort,'no'); assert.equal(fresh.direction,'asc');
-const manual=initialLineupSort({layoutRevision:layout,sortRevision:fresh.sortRevision,sort:'unified_ai_score',direction:'desc'},specs,layout);
-assert.equal(manual.sort,'unified_ai_score'); assert.equal(manual.direction,'desc');
-const horses=[{no:12,values:{no:12,unified_ai_score:90}},{no:2,values:{no:2,unified_ai_score:50}},{no:1,values:{no:1,unified_ai_score:10}}];
+const manual=initialLineupSort({layoutRevision:layout,sortRevision:fresh.sortRevision,sort:'unified_ai_display_rank',direction:'asc'},specs,layout);
+assert.equal(manual.sort,'unified_ai_display_rank'); assert.equal(manual.direction,'asc');
+const horses=[{no:12,values:{no:12,unified_ai_display_rank:1}},{no:2,values:{no:2,unified_ai_display_rank:2}},{no:1,values:{no:1,unified_ai_display_rank:null}}];
 assert.deepEqual([...horses].sort((a,b)=>compareHorses(a,b,'no','number','asc')).map(h=>h.no),[1,2,12]);
-assert.deepEqual([...horses].sort((a,b)=>compareHorses(a,b,'unified_ai_score','number','desc')).map(h=>h.no),[12,2,1]);
+assert.deepEqual([...horses].sort((a,b)=>compareHorses(a,b,'unified_ai_display_rank','rank','asc')).map(h=>h.no),[12,2,1]);
+assert.deepEqual([...horses].sort((a,b)=>compareHorses(a,b,'unified_ai_display_rank','rank','desc')).map(h=>h.no),[2,12,1]);
 """
     result=subprocess.run([node,"-e",script,str(path)],capture_output=True,text=True)
     assert result.returncode==0,result.stderr
+
+
+def test_ai_evaluation_ranks_numeric_ties_and_invalid_scores():
+    from core.game_race_ui import ai_evaluation_ranks, ai_evaluation_label
+    scores={"12":50.0,"2":50.0,"1":20.0,"3":None,"4":float("nan"),"5":101,"6":True,"7":0}
+    assert ai_evaluation_ranks(scores)=={"2":1,"12":2,"1":3,"7":4}
+    assert ai_evaluation_label(None)=="AI 未算出"
+    assert ai_evaluation_label(1,True)=="取消・除外"
