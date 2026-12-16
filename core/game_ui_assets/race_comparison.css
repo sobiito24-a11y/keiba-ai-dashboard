@@ -1213,3 +1213,7 @@
 .race-explorer #lineup-workspace .horse-gauge-missing{font-size:10px;color:#667686}
 .race-explorer #lineup-workspace .horse-gauge-legend{margin:4px 0;font-size:11px;color:#526879;line-height:1.45}
 .race-explorer #lineup-workspace:has(#lineup-view-basic:checked) .position-two-line small{display:none}
+
+/* Display rank only for the current AI evaluation; legacy reference gauges remain separate. */
+.race-explorer #lineup-workspace .horse-ai-evaluation{display:block;margin-top:4px;color:#324b60;font-size:12px;font-weight:700;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .horse-ai-evaluation-missing{font-size:10px;font-weight:500;color:#667686}

@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.16-number-sort-1"
+RESUME_RELEASE = "2026.12.16-ai-rank-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
