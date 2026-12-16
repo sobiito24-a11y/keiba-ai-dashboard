@@ -268,8 +268,8 @@ def live_projection(view, schema, cells):
     from .unified_ai_score import active, displayed_score
     if active(view):
         # Retain factual indices and observed race materials, not alternate
-        # model rankings or research candidates. Hidden score is sortable;
-        # its visible value is shown once beneath the horse name.
+        # model rankings or research candidates. Internal score stays intact;
+        # the full-field display rank is sortable and shown under the horse name.
         retired = {"rank","score","reference_score","current_form_rank","current_form_review",
                    "nar_hybrid_score","nar_hybrid_rank","nar_hybrid_reason",
                    "ai_memo","frozen_review","frozen_review_reason",
@@ -277,13 +277,18 @@ def live_projection(view, schema, cells):
                    "independent_ai_rank","unified_sabcd_rank","unified_sabcd_status"}
         visible = [s for s in visible if s["key"] not in retired
                    and not s["key"].startswith(("research_", "unified_trial_", "independent_ai_", "unified_sabcd_"))]
-        visible.insert(0, dict(key="unified_ai_score",label="AI点",type="number",table_hidden=True))
+        from .game_race_ui import ai_evaluation_ranks
+        visible.insert(0, dict(key="unified_ai_display_rank",label="AI評価順",type="rank",table_hidden=True))
         for h in view:
             no = str(h["no"])
-            rows[no]["unified_ai_score"] = displayed_score(h, withdrawn=bool(rows[no].get("withdrawn")))
+            rows[no]["withdrawn"] = bool(rows[no].get("withdrawn")) or h.get("withdrawn") is True
+            rows[no]["unified_ai_score"] = displayed_score(h, withdrawn=rows[no]["withdrawn"])
             for k in retired:
                 if k.startswith("evidence_"):
                     rows[no].pop(k,None)
+        ranks = ai_evaluation_ranks({no: row["unified_ai_score"] for no, row in rows.items()})
+        for no, row in rows.items():
+            row["unified_ai_display_rank"] = ranks.get(no)
         return visible,rows
     for no, score in reference_scores(view, rows).items():
         rows[no][SORT_KEYS[3]] = score
