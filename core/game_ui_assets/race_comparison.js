@@ -116,8 +116,16 @@
   }
 
   // The pure comparison/filter rules can also be checked without a browser.
+  const sortRevision = '2026.12.16-number-sort-1';
+  function initialLineupSort(saved, specs, layoutRevision) {
+    const preserveSort = saved.layoutRevision === layoutRevision &&
+      saved.sortRevision === sortRevision && specs.has(saved.sort);
+    return {sortRevision, sort: preserveSort ? saved.sort : 'no',
+      direction: preserveSort && saved.direction === 'desc' ? 'desc' : 'asc'};
+  }
+
   if (typeof module !== 'undefined' && module.exports)
-    module.exports = {compareValues, compareHorses, compareFourTrial, cleanFilter, matchesFilter, missing, headerInset, syncUserChecks, bindUserChecks};
+    module.exports = {compareValues, compareHorses, compareFourTrial, cleanFilter, matchesFilter, missing, headerInset, syncUserChecks, bindUserChecks, initialLineupSort};
   if (typeof document === 'undefined') return;
   const data = JSON.parse(document.getElementById('race-data').textContent);
   if (data.experience !== 'race-comparison' || !Array.isArray(data.columns)) return;
@@ -194,13 +202,10 @@
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
   const layoutRevision = '2026.12.14-ai-score-1';
-  const defaultSort = specs.has('unified_ai_score') ? 'unified_ai_score' : specs.has('unified_mark_order') ? 'unified_mark_order' : 'no';
-  const preserveSort = saved.layoutRevision === layoutRevision && specs.has(saved.sort);
   const state = {
     layoutRevision,
+    ...initialLineupSort(saved, specs, layoutRevision),
     view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
-    sort: preserveSort ? saved.sort : defaultSort,
-    direction: preserveSort ? (saved.direction === 'desc' ? 'desc' : 'asc') : (defaultSort === 'unified_ai_score' ? 'desc' : 'asc'),
     selectedOnly: saved.layoutRevision === layoutRevision && saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},

@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.14-ai-score-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.16-number-sort-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1616,7 +1616,7 @@ def test_unified_marks_in_actual_lineup_document(mode):
 
 
 @pytest.mark.parametrize("mode", ["jra", "nar"])
-def test_mark_order_and_axis_notice_are_consistent(mode):
+def test_mark_display_and_horse_number_default_are_consistent(mode):
     from core.unified_marks_shadow import annotate_lineup
     from core.game_race_ui import recovery_rows
     _, _, info, view = field(mode, 8)
@@ -1626,10 +1626,11 @@ def test_mark_order_and_axis_notice_are_consistent(mode):
     annotated = annotate_lineup(view, packet)
     doc = BeautifulSoup(document(annotated, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    order = [str(view[i]["no"]) for i in [6,3,1,5,4,0,2,7]]
+    order = sorted((str(h["no"]) for h in view), key=int)
     assert [r["data-horse"] for r in lineup.select("tbody tr[data-horse]")] == order
     assert [str(r["馬番"]) for r in recovery_rows(annotated)] == order
-    assert lineup.select_one("#lineup-sort option[selected]")["value"] == "unified_mark_order"
+    assert lineup.select_one("#lineup-sort option[selected]")["value"] == "no"
+    assert lineup.select_one("#lineup-sort option[value='unified_mark_order']")
     assert "本命不在" in lineup.select_one(".unified-axis-notice").text
     assert "最初に見る並び順" not in doc.select_one("#course-research-best").text
     data = json.loads(doc.select_one("#race-data").string)
@@ -1654,12 +1655,12 @@ def test_emergency_lineup_survives_import_error(monkeypatch):
         dict(no="8", name="本命馬", ability=20, unified_mark_display={"status":"ready","mark":"◎"}),
         dict(no="2", name="対抗馬", ability=15, unified_mark_display={"status":"ready","mark":"○"})]
     rows = game_race_ui.safe_recovery_rows(view)
-    assert [r["馬番"] for r in rows] == ["8","2","1"]
-    assert [r["印"] for r in rows] == ["◎","○",""]
+    assert [r["馬番"] for r in rows] == ["1","2","8"]
+    assert [r["印"] for r in rows] == ["","○","◎"]
 
 
 @pytest.mark.parametrize("mode",["jra","nar"])
-def test_single_score_display_uses_exact_visible_score_order_and_no_legacy_grade(mode):
+def test_single_score_display_keeps_score_and_defaults_to_horse_number(mode):
     from core.unified_ai_score import annotate_view
     from core.game_race_ui import safe_recovery_rows, emergency_recovery_rows
     _, _, info, view = field(mode, 7)
@@ -1673,9 +1674,10 @@ def test_single_score_display_uses_exact_visible_score_order_and_no_legacy_grade
     before=deepcopy(shown)
     doc=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
     lineup=doc.select_one("#lineup-workspace")
-    assert lineup.select_one('#lineup-sort option[selected]')["value"]=="unified_ai_score"
-    assert lineup.select_one('#lineup-direction option[selected]')["value"]=="desc"
-    order=["5","2","3","1","6","4","7"]
+    assert lineup.select_one('#lineup-sort option[selected]')["value"]=="no"
+    assert lineup.select_one('#lineup-sort option[value="unified_ai_score"]')
+    assert lineup.select_one('#lineup-direction option[selected]')["value"]=="asc"
+    order=["1","2","3","4","5","6","7"]
     assert [row["data-horse"] for row in lineup.select("tbody tr[data-horse]")]==order
     assert not lineup.select(".unified-forecast-mark")
     assert not doc.select_one("#course-research-best")
@@ -1700,3 +1702,29 @@ def test_unified_score_missing_does_not_fall_back_to_legacy_gauge():
     assert len(lineup.select("tbody tr[data-horse]"))==6
     assert len([x for x in lineup.select(".horse-gauge") if "AI点 未算出" in x.text])==6
     assert not lineup.select(".unified-forecast-mark")
+
+
+def test_number_default_migrates_old_sort_only_and_preserves_new_manual_sort():
+    from pathlib import Path
+    import shutil, subprocess
+    node=shutil.which("node")
+    if not node:
+        pytest.skip("Node.js not installed")
+    path=Path(__file__).resolve().parents[1]/"core"/"game_ui_assets"/"race_comparison.js"
+    script="""
+const assert=require('node:assert/strict');
+const {initialLineupSort,compareHorses}=require(process.argv[1]);
+const specs=new Map([['no',{}],['unified_ai_score',{}]]);
+const layout='2026.12.14-ai-score-1';
+const migrated=initialLineupSort({layoutRevision:layout,sort:'unified_ai_score',direction:'desc'},specs,layout);
+assert.equal(migrated.sort,'no'); assert.equal(migrated.direction,'asc');
+const fresh=initialLineupSort({},specs,layout);
+assert.equal(fresh.sort,'no'); assert.equal(fresh.direction,'asc');
+const manual=initialLineupSort({layoutRevision:layout,sortRevision:fresh.sortRevision,sort:'unified_ai_score',direction:'desc'},specs,layout);
+assert.equal(manual.sort,'unified_ai_score'); assert.equal(manual.direction,'desc');
+const horses=[{no:12,values:{no:12,unified_ai_score:90}},{no:2,values:{no:2,unified_ai_score:50}},{no:1,values:{no:1,unified_ai_score:10}}];
+assert.deepEqual([...horses].sort((a,b)=>compareHorses(a,b,'no','number','asc')).map(h=>h.no),[1,2,12]);
+assert.deepEqual([...horses].sort((a,b)=>compareHorses(a,b,'unified_ai_score','number','desc')).map(h=>h.no),[12,2,1]);
+"""
+    result=subprocess.run([node,"-e",script,str(path)],capture_output=True,text=True)
+    assert result.returncode==0,result.stderr
