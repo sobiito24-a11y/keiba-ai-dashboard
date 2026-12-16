@@ -189,7 +189,9 @@ def _cell(horse, cells, key):
                    if item is not None else '<span class="missing-cell">未取得</span>')
         return ('<span class="nar-bodyweight-inline">'
                 '<strong>' + current + '</strong>'
-                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+'</span>')
+                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+('<small>'+value(cells.get('body_range_status'))+'</small>' if cells.get('body_range_status') else '')+('</span>'))
+    if key in ('prior_class_context', 'saved_body_weight') and item:
+        return ''.join('<small>'+value(part)+'</small>' for part in str(item).split('／'))
     if key == 'rest_days':
         # Keep the saved interval text/day count. This extra small annotation
         # is visual guidance only, never a new score or a forecast probability.
@@ -275,15 +277,15 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.16-ai-rank-1"
+COMPARISON_UI_RELEASE = "2026.12.16-decision-evidence-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
-    "fit": frozenset(("jockey", "jockey_change", "distance", "course",
+    "fit": frozenset(("jockey", "jockey_change", "distance", "course", "star",
                       "record_venue", "record_distance", "record_venue_distance", "evidence_class", "evidence_clock")),
     "recent": frozenset(("run_old", "run_middle", "run_latest", "average", "maximum",
-                         "rest_days", "training", "weight", "weight_delta", "class_attention", "evidence_late_count", "evidence_clock", "evidence_class")),
+                         "rest_days", "layoff_history", "prior_class_context", "training", "weight", "weight_delta", "class_attention", "evidence_late_count", "evidence_clock", "evidence_class")),
     "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta", "evidence_late_count")),
 }
 
@@ -301,6 +303,8 @@ def lineup_widths():
     """Compact normal-table widths; the post-race mirror keeps its own sizing."""
     widths, phone = comparison_widths()
     widths["condition_attention"], phone["condition_attention"] = 112, 92
+    widths.update(star=104, layoff_history=158, prior_class_context=205)
+    phone.update(star=82, layoff_history=132, prior_class_context=162)
     widths.update(user=30, frame=24, no=34, name=144, odds=94, popularity=48,
                   jra_body_weight=96, nar_body_weight=96, ability=74, jockey=142,
                   style=94, training=42, distance=70, course=70,
@@ -404,6 +408,8 @@ def _lineup_cell(horse, cells, key):
     if key in ("nar_body_weight", "jra_body_weight"):
         # Keep all evidence in the title; only abbreviate the repeated scope.
         html = _cell(horse, cells, key)
+        if item is None and cells.get('saved_body_weight'):
+            html += '<small class="weight-provenance">'+value(cells['saved_body_weight'])+'</small>'
         scope = cells.get(key+"_paired_scope")
         count = cells.get(key+"_paired_count")
         if scope and count is not None:

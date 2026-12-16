@@ -51,9 +51,9 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
         ('jra_body_weight' if mode == 'jra' else 'nar_body_weight'),
         "research_sabcd", "ability", "record_venue_distance", "jockey", "style",
         *(['training'] if mode == 'jra' else []),
-        "distance", "course", "record_venue", "record_distance",
+        "distance", "course", "star", "record_venue", "record_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",
-        "rest_days", "weight", "weight_delta",
+        "rest_days", "layoff_history", "weight", "weight_delta", "prior_class_context",
         "ai_memo", "independent_ai_points", "unified_trial_points", "condition_attention", "class_attention",
     ]
     if mode == "nar":
@@ -68,7 +68,7 @@ def test_schema_covers_every_comparison_cell_and_has_no_ai_mark_or_membership(mo
     assert all(item["type"] in ("number", "rank", "text", "grade", "boolean") for item in specs)
     assert not set(keys).intersection(("score", "reference_score", "mark", "formal_member", "candidate", "pickup", "focus_label"))
     assert {"record_venue", "record_distance", "record_venue_distance", "materials"}.issubset(keys)
-    assert all(key not in visible for key in ("star", "away", "corner", "career_course", "place_odds", "jockey_change"))
+    assert all(key not in visible for key in ("away", "corner", "career_course", "place_odds", "jockey_change"))
     assert ("training" in visible) == (mode == "jra")
     if mode == "jra":
         assert visible.index("training") == visible.index("style") + 1

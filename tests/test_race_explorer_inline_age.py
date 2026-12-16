@@ -38,13 +38,13 @@ def test_inline_age_replaces_the_column_without_changing_saved_comparison_values
     assert next(spec for spec in columns([h]) if spec["key"] == "age")["table_hidden"]
     assert row.select_one(".col-ability") is not None
     assert not next(spec for spec in columns([h]) if spec["key"] == "ability").get("table_hidden")
-    for key in ("distance", "course"):
+    for key in ("distance", "course", "star"):
         paired = row.select_one(".col-" + key + " .comparison-metric")
         assert paired is not None
         assert float(paired["data-value"]) == original_cells[h["no"]][key]
         rank_key = key + "_rank"
         assert int(paired["data-rank"]) == original_cells[h["no"]][rank_key]
-    for key in ("star", "away"):
+    for key in ("away",):
         assert row.select_one(".col-" + key) is None
         assert key in original_cells[h["no"]]
     assert records([h]) == original_cells and h == before

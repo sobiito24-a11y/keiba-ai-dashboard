@@ -163,6 +163,10 @@ class PredictionHistoryTest(unittest.TestCase):
             rows = prediction_csv_rows(snapshot)
             zipped = prediction_zip_bytes(result, decision)
 
+        from core.decision_evidence import saved_horses_hash
+        self.assertEqual(snapshot["audit"]["prediction_generated_at"], result.created_at)
+        self.assertIn("snapshot_exported_at", snapshot["audit"])
+        self.assertEqual(snapshot["audit"]["saved_horses_sha256"], saved_horses_hash(snapshot["horses"]))
         self.assertEqual(snapshot["race_info"]["race_type"], "jra")
         self.assertEqual(snapshot["investment_decision"]["decision"], "BUY")
         horse7 = next(item for item in snapshot["horses"] if str(item["horse_no"]) == "7")

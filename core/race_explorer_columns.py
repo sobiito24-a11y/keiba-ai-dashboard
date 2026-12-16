@@ -11,6 +11,7 @@ import unicodedata
 
 from .final_candidate_selection import formal_score
 from .race_condition_index_display import condition_cell, display_facts
+from .decision_evidence import body_range_label
 from .race_explorer_common import material_text
 from .ai_evaluation_memo import evaluation_memo
 
@@ -281,7 +282,7 @@ def columns(view, *, review=False):
     result.append(_spec("research_current_eval_c_conflict", "近走状態の保存材料矛盾", "boolean", table_hidden=True))
     result.append(_spec("ai_memo", "AI評価メモ", "text"))
     for key, label in (("star", "同場同距離指数"), ("away", "別場同距離指数")):
-        if any(_number(condition_cell(_mapping(horse), key).get("value")) is not None for horse in view or ()):
+        if key == "star" or any(_number(condition_cell(_mapping(horse), key).get("value")) is not None for horse in view or ()):
             result.extend((_spec(key, label, "number", rank_key=key + "_rank"),
                            _spec(key + "_rank", label + "順位", "rank", table_hidden=True)))
     result.extend([
@@ -291,6 +292,7 @@ def columns(view, *, review=False):
         _spec("maximum", "★最高指数", "number"),
         _spec("style", "脚質・位置", "text"),
         _spec("corner", "4角想定", "rank"),
+        _spec("layoff_history", "休み明け実績（70日以上）", "text"),
         _spec("rest_days", "間隔", "number", unit="日"),
     ])
     if jra:
@@ -299,6 +301,7 @@ def columns(view, *, review=False):
         _spec("weight", "今回斤量", "number", unit="kg"),
         _spec("weight_delta", "前走比", "number", unit="kg"),
         _spec("jockey_change", "騎手変更", "text"),
+        _spec("prior_class_context", "前走歴・会場/クラス", "text"),
         _spec("record_venue", "同競馬場実績", "text"),
         _spec("record_distance", "同距離実績", "text"),
         _spec("record_venue_distance", "同競馬場・同距離実績", "text"),
@@ -318,9 +321,9 @@ def columns(view, *, review=False):
         ("jra_body_weight" if jra else "nar_body_weight"),
         "ability", "jockey", "style",
         *(("training",) if jra else ()),
-        "distance", "course", "record_venue", "record_distance", "record_venue_distance",
+        "distance", "course", "star", "record_venue", "record_distance", "record_venue_distance",
         "run_old", "run_middle", "run_latest", "average", "maximum",
-        "rest_days", "weight", "weight_delta",
+        "rest_days", "layoff_history", "weight", "weight_delta", "prior_class_context",
         "class_attention", "ai_memo", "research_sabcd", "independent_ai_points", "unified_trial_points",
     )
     # Live comparison: retain popularity in saved records and the audit/review
@@ -337,8 +340,7 @@ def columns(view, *, review=False):
     existing = {spec["key"]: spec for spec in result}
     if len(existing) != len(result) or not visible.issubset(existing):
         raise ValueError("比較表の列定義が不完全です")
-    # Same-venue/same-distance indices (star/away) are intentionally not
-    # duplicated in the main table; the ★maximum index and tabs are retained.
+    # Same-condition index is visible; away index remains optional/filterable.
     for spec in result:
         if spec["key"] not in visible:
             spec["table_hidden"] = True
@@ -490,7 +492,7 @@ def records(view, *, detail=False, career=False):
         paired_scope = ("取得元の連対時実績（JRA直近4走）" if mode_jra else "取得元の連対時実績") if paired_low is not None and paired_high is not None and paired_low <= paired_high else None
         paired_count = _integer(body.get("paired_count"), minimum=0)
         if paired_scope is None:
-            prior = _mapping(facts.get("saved_paired_weights"))
+            prior = _mapping(_mapping(facts.get("decision_evidence")).get("saved_paired_weights")) or _mapping(facts.get("saved_paired_weights"))
             lo = _integer(prior.get("low"), minimum=250, maximum=750)
             hi = _integer(prior.get("high"), minimum=250, maximum=750)
             count = _integer(prior.get("count"))
@@ -539,6 +541,8 @@ def records(view, *, detail=False, career=False):
             jockey_stat_condition=_text(jockey_audit.get("jockey_stat_condition")) if matched_jockey else None,
             odds=odds, place_odds=place_low, place_odds_high=place_high,
             popularity=popularity, score=score, rank=rank,
+            body_range_status=body_range_label(body_kg, paired_low, paired_high, paired_count),
+            saved_body_weight=_text(_mapping(facts.get("decision_evidence")).get("saved_body_weight_label")),
             nar_body_weight=body_kg if not mode_jra else None,
             jra_body_weight=body_kg if mode_jra else None,
             nar_body_weight_change=body_delta if not mode_jra else None,
@@ -622,6 +626,8 @@ def records(view, *, detail=False, career=False):
             weight=current_weight if current_weight is not None and current_weight > 0 else None,
             weight_delta=_number(facts.get("weight_delta")),
             jockey_change=_text(facts.get("jockey_change")),
+            layoff_history=_text(_mapping(facts.get("decision_evidence")).get("layoff_history")),
+            prior_class_context=_text(_mapping(facts.get("decision_evidence")).get("prior_class_context")),
             record_venue=condition.get("venue"),
             record_distance=condition.get("surface_distance"),
             record_venue_distance=condition.get("venue_distance"), record_turn=None, materials=materials,

@@ -6,7 +6,7 @@ import io
 import json
 import re
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -67,7 +67,9 @@ def build_prediction_snapshot(result: PredictionResult, investment_decision: Any
                 "strategy_json_updated_at": getattr(investment_decision, "updated_at", "") if investment_decision else "",
                 "strategy_json_note": getattr(investment_decision, "source_note", "") if investment_decision else "",
                 "strategy_source_race_count": getattr(investment_decision, "source_race_count", 0) if investment_decision else 0,
-                "prediction_generated_at": datetime.now().isoformat(timespec="seconds"),
+                "prediction_generated_at": clean_text(getattr(result, "created_at", "")),
+                "snapshot_exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "generation_time_source": "PredictionResult.created_at（発走前未検証）",
                 "prediction_created_at": result.created_at,
                 "app_version": result.version or APP_VERSION,
                 "commit_hash": "",
@@ -159,6 +161,8 @@ def build_prediction_snapshot(result: PredictionResult, investment_decision: Any
         if item:
             horse.setdefault('prediction', {})['mark'] = item['mark']
             horse['resolved_mark'] = item
+    from .decision_evidence import saved_horses_hash
+    payload["audit"]["saved_horses_sha256"] = saved_horses_hash(_json_ready(payload["horses"]))
     return payload
 
 

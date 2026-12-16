@@ -10,6 +10,7 @@ from datetime import timedelta
 import re
 
 from .candidate_profile import day
+from .decision_evidence import project as decision_evidence
 from .past_race_date import history_date
 from .condition_fit import _distance_int, _venue_key
 from .final_candidate_metrics import project as candidate_metrics
@@ -379,6 +380,7 @@ def project(horse, source=None, race_info=None):
     from .race_display_highlights import transfer_evidence
     return dict(current_condition=current, transfer_evidence=transfer_evidence(source), rest_days=rest_days, rest_label=rest_label, rest_status=rest_status,
                 rest_definition=REST_DEFINITION,
+                decision_evidence=decision_evidence(source, runs, _first(race_info, ("race_date", "date", "開催日"))),
                 current_jockey=current_jockey, previous_jockey=previous_jockey,
                 jockey_status=jockey_status, jockey_change=jockey_change,
                 current_weight=current_weight, previous_weight=previous_weight,
