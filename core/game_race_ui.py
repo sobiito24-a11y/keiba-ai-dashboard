@@ -382,6 +382,22 @@ def race_header(result, view=None):
     return '<section class="game-race-header"><span class="game-eyebrow">KEIBA AI / RACE BRIEFING</span><h2>'+escape(name)+'</h2>' + '<div class="game-race-meta">'+''.join('<span><small>'+escape(k)+'</small> '+escape(text(v) or '—')+'</span>' for k,v in values)+'</div></section>'
 
 
+def ai_evaluation_ranks(scores):
+    """Display-only order of valid, active scores; numeric horse number breaks ties."""
+    from math import isfinite
+    ranked = [(no, value) for no, value in scores.items()
+              if str(no).isdecimal() and int(no) > 0
+              and type(value) in (int, float) and isfinite(value) and 0 <= value <= 100]
+    ranked.sort(key=lambda item: (-item[1], int(item[0])))
+    return {no: rank for rank, (no, _) in enumerate(ranked, 1)}
+
+
+def ai_evaluation_label(rank, withdrawn=False):
+    if withdrawn:
+        return "取消・除外"
+    return f"AI {rank}番手" if type(rank) is int and rank > 0 else "AI 未算出"
+
+
 def recovery_rows(view):
     """Native fallback: same stored grades and verified career values, all horses."""
     from .race_explorer_columns import records
@@ -409,7 +425,11 @@ def recovery_rows(view):
                      "4・5走前の同条件好走":" / ".join(f"{d.month}/{d.day} {klass} {finish}" for d,finish,klass in earlier_condition_rows(h)) or "—"})
     if score_mode:
         scores = {str(h["no"]): displayed_score(h) for h in view}
-        rows = [{"AI点": scores[str(row["馬番"])] if scores[str(row["馬番"])] is not None else "未算出", **row} for row in rows]
+        ranks = ai_evaluation_ranks(scores)
+        withdrawals = {str(h["no"]) for h in view
+                       if h.get("withdrawn") is True or h.get("odds") == "取消・除外"}
+        rows = [{"AI評価": ai_evaluation_label(ranks.get(str(row["馬番"])), str(row["馬番"]) in withdrawals),
+                 **row} for row in rows]
     elif view and all("unified_mark_display" in h for h in view):
         marks = {str(h["no"]): h["unified_mark_display"] for h in view}
         rows = [{"印": marks[str(row["馬番"])].get("mark") or ("未算出" if marks[str(row["馬番"])].get("status") != "ready" else ""), **row} for row in rows]
@@ -420,20 +440,21 @@ def emergency_recovery_rows(view):
     """Last-resort table: no imports from optional explorer/model modules."""
     # The emergency path deliberately does not import optional model modules.
     if view and all("unified_ai_score_display" in h for h in view):
-        from math import isfinite
         rows=[]
+        scores={}
         for h in view:
             no=str(h.get("no") or "")
             p=h.get("unified_ai_score_display") or {}
             v=p.get("score") if isinstance(p,dict) and p.get("status")=="ready" else None
-            if (type(v) not in (int,float) or not isfinite(v) or not 0<=v<=100
-                    or h.get("odds")=="取消・除外" or h.get("withdrawn") is True):
-                v=None
-            rows.append((int(no) if no.isdecimal() else 999,
-                         {"AI点":v if v is not None else "未算出","馬番":no,
-                          "馬名":str(h.get("name") or "未取得"),"純能力":str(h.get("ability") or "未取得"),
+            withdrawn = h.get("odds")=="取消・除外" or h.get("withdrawn") is True
+            scores[no] = None if withdrawn else v
+            rows.append((int(no) if no.isdecimal() else 999, withdrawn,
+                         {"馬番":no,"馬名":str(h.get("name") or "未取得"),
+                          "純能力":str(h.get("ability") or "未取得"),
                           "騎手":str(h.get("jockey") or "未取得"),"単勝":str(h.get("odds") or "未取得")}))
-        return [x[-1] for x in sorted(rows,key=lambda x:x[0])]
+        ranks = ai_evaluation_ranks(scores)
+        return [{"AI評価": ai_evaluation_label(ranks.get(row["馬番"]), withdrawn), **row}
+                for _, withdrawn, row in sorted(rows,key=lambda x:x[0])]
     result = []
     order = {"◎": 1, "○": 2, "▲": 3, "△": 4, "☆": 5}
     for h in view:
@@ -484,7 +505,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.16-number-sort-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.16-ai-rank-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
