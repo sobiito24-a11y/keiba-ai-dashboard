@@ -389,16 +389,9 @@ def recovery_rows(view):
     from .running_evidence import summarize, display_counts
     cells=records(view,career=True)
     rows=[]
-    from .lineup_mark_display import mark_order
     from .unified_ai_score import active, displayed_score
     score_mode=active(view)
-    def order(h):
-        cell=cells[str(h["no"])]
-        if score_mode:
-            v=displayed_score(h,withdrawn=bool(cell.get("withdrawn")))
-            return (v is None, -v if v is not None else 0, horse_number_order(cell))
-        return (mark_order(h,withdrawn=bool(cell.get("withdrawn"))) or 99, horse_number_order(cell))
-    for h in sorted(view,key=order):
+    for h in sorted(view,key=lambda h: horse_number_order(cells[str(h["no"])])):
         row=cells[str(h["no"])]
         def show(key):
             v=row.get(key)
@@ -436,11 +429,11 @@ def emergency_recovery_rows(view):
             if (type(v) not in (int,float) or not isfinite(v) or not 0<=v<=100
                     or h.get("odds")=="取消・除外" or h.get("withdrawn") is True):
                 v=None
-            rows.append((v is None,-v if v is not None else 0,int(no) if no.isdecimal() else 999,
+            rows.append((int(no) if no.isdecimal() else 999,
                          {"AI点":v if v is not None else "未算出","馬番":no,
                           "馬名":str(h.get("name") or "未取得"),"純能力":str(h.get("ability") or "未取得"),
                           "騎手":str(h.get("jockey") or "未取得"),"単勝":str(h.get("odds") or "未取得")}))
-        return [x[-1] for x in sorted(rows,key=lambda x:x[:3])]
+        return [x[-1] for x in sorted(rows,key=lambda x:x[0])]
     result = []
     order = {"◎": 1, "○": 2, "▲": 3, "△": 4, "☆": 5}
     for h in view:
@@ -453,13 +446,13 @@ def emergency_recovery_rows(view):
         withdrawn = h.get("odds") == "取消・除外" or h.get("withdrawn") is True
         if withdrawn:
             mark = ""
-        result.append((order.get(mark, 99), int(no) if no.isdecimal() else 999,
+        result.append((int(no) if no.isdecimal() else 999,
                        {"印": mark if p.get("status") == "ready" else "未算出",
                         "馬番": no, "馬名": str(h.get("name") or "未取得"),
                         "純能力": str(h.get("ability") or "未取得"),
                         "騎手": str(h.get("jockey") or "未取得"),
                         "単勝": str(h.get("odds") or "未取得")}))
-    return [r[2] for r in sorted(result, key=lambda r: r[:2])]
+    return [r[1] for r in sorted(result, key=lambda r: r[0])]
 
 
 def safe_recovery_rows(view):
@@ -491,7 +484,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     import pickle
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.14-ai-score-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            ("2026.12.16-number-sort-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
