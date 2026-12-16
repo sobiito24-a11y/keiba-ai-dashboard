@@ -251,7 +251,7 @@ def _cell(horse, cells, key):
 def _options(schema, first=None):
     # The sort menu is deliberately compact; all other visible columns
     # remain sortable through their headers, and filters remain unchanged.
-    priority = tuple(dict.fromkeys((first, 'no', 'unified_ai_score', 'unified_mark_order', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate'))) if first else ()
+    priority = tuple(dict.fromkeys((first, 'no', 'unified_ai_display_rank', 'unified_mark_order', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate'))) if first else ()
     ordered = [spec for key in priority for spec in schema if spec['key'] == key] if first else schema
     return ''.join('<option value="'+plain(spec['key'])+'"'+(' selected' if first and spec['key']==first else '')+'>'+plain('SABCD順' if first and spec['key'] == 'research_sabcd' else spec['label'])+'</option>' for spec in ordered)
 
@@ -275,7 +275,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.16-number-sort-1"
+COMPARISON_UI_RELEASE = "2026.12.16-ai-rank-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -578,15 +578,21 @@ def lineup_html(view, *, projection=None):
     from .lineup_mark_display import lineup_mark_status
     forecast_status = lineup_mark_status(view, cells)
     has_forecast = forecast_status is not None
-    from .unified_ai_score import active, gauge
+    from .unified_ai_score import active
+    from .game_race_ui import ai_evaluation_label
     score_mode = active(view)
     default_sort = "no"
     axis_notice = ('<p class="unified-axis-notice" role="status" style="font-size:16px;font-weight:800;padding:8px 0">◎ 本命不在 — 軸信頼性の条件未達（取消を含む）</p>' if forecast_status == "no_axis" else
                    '<p class="unified-axis-notice" role="status">統一印未算出 — 本命不在とは区別します。</p>' if forecast_status == "unavailable" else '')
     if score_mode:
         axis_notice = ""
-        gauge_html = {no: gauge(row.get("unified_ai_score"), bool(row.get("withdrawn"))) for no,row in cells.items()}
-        gauge_legend = '<p class="horse-gauge-legend">馬名下：<strong>AI点</strong>（0〜100の未校正参考指数。確率ではありません）</p>'
+        gauge_html = {
+            no: '<span class="horse-ai-evaluation'+
+                (' horse-ai-evaluation-missing' if row.get("unified_ai_display_rank") is None else '')+
+                '">'+plain(ai_evaluation_label(row.get("unified_ai_display_rank"), bool(row.get("withdrawn"))))+'</span>'
+            for no,row in cells.items()
+        }
+        gauge_legend = '<p class="horse-gauge-legend">馬名下：<strong>AI評価順</strong>（出走・算出済み馬内の相対順位。人気・確率とは異なります）</p>'
     elif has_forecast:
         gauge_html = {no: "" for no in cells}
         forecast_ready = forecast_status in ("axis", "no_axis")
