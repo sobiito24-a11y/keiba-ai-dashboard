@@ -487,12 +487,13 @@ def safe_recovery_rows(view):
 
 def lineup_mount(session, race_key, refresh=False):
     """Remount once per deliberate refresh, not on component acknowledgement reruns."""
+    from .race_explorer_ui import COMPARISON_UI_RELEASE
     key="lineup_mount_v57_"+race_key
     generation=session.get(key,0)
     if refresh:
         generation+=1
     session[key]=generation
-    return f"game_lineup_v57_{race_key}_{generation}"
+    return f"game_lineup_v57_{COMPARISON_UI_RELEASE}_{race_key}_{generation}"
 
 
 def lineup_acknowledged(value, token):
@@ -503,9 +504,10 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     """Reuse identical display HTML in this session, never share user data."""
     import hashlib
     import pickle
+    from .race_explorer_ui import COMPARISON_UI_RELEASE
     try:
         signature = hashlib.sha256(pickle.dumps(
-            ("2026.12.16-ai-rank-1", race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            (COMPARISON_UI_RELEASE, race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}

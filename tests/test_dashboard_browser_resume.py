@@ -157,3 +157,21 @@ def test_lineup_html_cache_respects_data_practice_and_refresh(monkeypatch):
     assert render(practice={"record":None},refresh=True)=="3"
     assert render([{"no":"1","name":"馬一","stable":"A"}])=="4"
     assert len(calls)==4
+
+
+def test_lineup_release_replaces_cached_html_and_component_once(monkeypatch):
+    from core import game_race_ui as ui, race_explorer_ui as explorer
+    session = {}
+    calls = []
+    monkeypatch.setattr(ui, "document", lambda *a, **kw: calls.append(1) or explorer.COMPARISON_UI_RELEASE)
+
+    def render():
+        return (ui.lineup_mount(session, "same-race"),
+                ui.cached_lineup_document(session, [], "same-race", None, None, None, None))
+
+    before = render()
+    assert render() == before
+    monkeypatch.setattr(explorer, "COMPARISON_UI_RELEASE", "new-release")
+    after = render()
+    assert before[0] != after[0] and after[1] == "new-release"
+    assert render() == after and len(calls) == 2
