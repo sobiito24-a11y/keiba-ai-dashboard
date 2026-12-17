@@ -727,6 +727,7 @@ def class_display_evidence(horse):
         m=re.fullmatch(r"([1-9][0-9]*)(?:\.0)?(?:着)?",_text(run.get("finish")))
         rows.append(dict(date=when.isoformat(),relation=display_run_relation(run,current,cutoff),
                          relation_display=run_relation_description(run,current,cutoff),
+                         venue=parsed["venue"] if parsed else None,
                          class_label=parsed["raw"] if parsed else None,finish=int(m[1]) if m else None))
     previous=rows[0]["relation"] if rows else None
     move={"上位":"今回下位","下位":"今回上位","同級":"同級継続"}.get(previous)

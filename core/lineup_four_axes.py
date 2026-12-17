@@ -9,6 +9,48 @@ def numeric(v):
     return type(v) in (int, float) and isfinite(v)
 
 
+def class_notes(active):
+    """Use the same dated and conflict-checked five starts as the class panel."""
+    from .class_index_context import display_parse_class, display_relation, _day
+
+    def higher(a, b):
+        return display_relation(a[0], b[0], past_date=a[1], current_date=b[1]) == '上位'
+
+    def best(results):
+        # Retain separate evidence when two regions cannot be ordered.
+        return [a for a in results if not any(higher(b, a) for b in results)]
+
+    wins, places = {}, {}
+    unknown_win = False
+    for no, row in active.items():
+        wins[no], places[no] = [], []
+        for run in row.get('recent_class_results', ()):
+            finish = run['finish']
+            if finish not in (1, 2, 3):
+                continue
+            parsed = display_parse_class(run['venue'], run['class_label'])
+            if finish == 1 and not parsed:
+                unknown_win = True
+            if parsed:
+                result = (parsed, _day(run['date']), finish)
+                (wins if finish == 1 else places)[no].append(result)
+
+    labels = {}
+    for no in active:
+        notes = []
+        rivals = [r for other, results in wins.items() if other != no for r in results]
+        victories = best(wins[no])
+        if not unknown_win and rivals and any(all(higher(w, r) for r in rivals) for w in victories):
+            notes.append(('class-lead', '勝ちクラス最上位'))
+        podiums = best([p for p in places[no] if all(higher(p, w) for w in victories)])
+        for parsed, _, finish in victories + sorted(podiums, key=lambda r: r[2]):
+            label = f"{parsed['venue']} {parsed['raw']} {finish}着"
+            if ('result', label) not in notes:
+                notes.append(('result', label))
+        labels[no] = notes
+    return labels
+
+
 def compare(cells):
     active = {n:r for n,r in cells.items() if not r.get('withdrawn')}
     stars = sum(numeric(r.get('star')) for r in active.values())
@@ -19,6 +61,7 @@ def compare(cells):
     summary = (f'同場同距離指数 {stars}/{len(active)}頭 ｜ 脚質判明 {known}/{len(active)}頭'
                f' ｜ 逃げ {front}頭・先行 {lead}頭')
     notes = {}
+    results = class_notes(active)
     scores = [r.get('ability') for r in active.values()]
     mid = (median([Decimal(str(x)) for x in scores])
            if scores and all(map(numeric, scores)) else None)
@@ -31,6 +74,7 @@ def compare(cells):
             labels.append(('neutral', f'全頭中央値（{base}）{signed}'))
         else:
             labels.append(('missing','全頭中央値 未取得'))
+        labels.extend(results[no])
         rank = row.get('star_rank')
         if stars >= 4 and numeric(row.get('star')) and numeric(rank) and 1 <= rank <= 3:
             labels.append(('good', f'★同条件{rank:g}位'))

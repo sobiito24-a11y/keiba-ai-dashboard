@@ -701,6 +701,7 @@ def records(view, *, detail=False, career=False):
         if career:
             from .career_condition_records import display_cells
             item.update(display_cells(horse))
+            item["recent_class_results"] = class_evidence["rows"]
             item["condition_attention"] = class_evidence["label"]
             item["condition_attention_note"] = class_evidence["note"]
             signals = class_evidence["signals"]
