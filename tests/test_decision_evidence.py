@@ -93,7 +93,16 @@ def test_comparison_excludes_withdrawals_and_handles_missing_values():
     before = deepcopy(rows)
     summary,notes = compare(rows)
     assert '4/4頭' in summary and '5' not in notes
-    assert '差 +2' in notes['4'] and '好材料' in notes['4']
+    assert 'この馬は2点高い' in notes['4'] and '好材料' in notes['4']
     assert '逃げ複数' in notes['4'] and rows == before
     rows['2']['ability'] = None
-    assert '相手差 未取得' in compare(rows)[1]['4']
+    assert '純能力の比較不可' in compare(rows)[1]['4']
+
+
+def test_readable_opponent_comparisons():
+    from core.lineup_four_axes import compare
+    cells = {i:dict(ability=v) for i,v in enumerate([30.6,12.6,10,20])}
+    notes = compare(cells)[1]
+    assert '他3頭の真ん中 12.6点' in notes[0] and 'この馬は18点高い' in notes[0]
+    assert 'この馬は10点低い' in notes[2]
+    assert 'この馬は同じ点数' in compare({i:dict(ability=v) for i,v in enumerate([2,1,3])})[1][0]

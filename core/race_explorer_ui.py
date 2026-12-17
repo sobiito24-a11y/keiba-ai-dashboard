@@ -277,7 +277,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.17-four-axes-1"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-2"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -676,7 +676,7 @@ def lineup_html(view, *, projection=None):
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, default_sort)+'</select></label>'
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
-            '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">純能力などの参考指数を表示</label>'
+            '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">追加の参考指数を表示</label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
@@ -686,7 +686,7 @@ def lineup_html(view, *, projection=None):
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
-            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力差は他の出走馬の中央値との比較。好材料は同場同距離指数が4頭以上判明し3位以内。要確認は減点なし。灰色は未確認。</div>'
+            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力は、この馬を除く出走馬を点数順に並べ、真ん中の点数と比較します。偶数頭なら中央2頭の平均です。<br>緑は同場同距離指数が4頭以上判明し3位以内。赤は確認したい点、灰色は未確認。AI評価は変わりません。</div>'
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'
