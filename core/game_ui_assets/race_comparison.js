@@ -640,3 +640,17 @@
   limit.addEventListener('change', refreshMargins);
   refreshMargins();
 })();
+
+(() => {
+  if (typeof document === 'undefined' || !document.querySelector) return;
+  const panel = document.querySelector('.flow-panel');
+  if (!panel) return;
+  panel.addEventListener('click', event => {
+    const button = event.target.closest('button[data-flow-no]');
+    if (!button) return;
+    const select = button.getAttribute('aria-pressed') !== 'true';
+    panel.querySelectorAll('button[data-flow-no]').forEach(item => {
+      item.setAttribute('aria-pressed', String(select && item.dataset.flowNo === button.dataset.flowNo));
+    });
+  });
+})();

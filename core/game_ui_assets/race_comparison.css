@@ -1234,3 +1234,26 @@
 .race-explorer #lineup-workspace .axis-notes .axis-neutral:nth-child(2){font-weight:700}
 .race-explorer #lineup-workspace:has(:is(#lineup-view-summary,#lineup-view-power):checked) .lineup-evaluation-toggle,
 .race-explorer #lineup-workspace:has(#lineup-view-all:checked):not(:has(th.col-evidence_ai_points)) .lineup-evaluation-toggle{display:none}
+
+#lineup-workspace .flow-panel{display:none}
+#lineup-workspace:has(#lineup-view-position:checked) .flow-panel{display:block;background:#f4f7fa;border:1px solid #d3dfe7;border-radius:10px;padding:12px;margin:8px 0 12px;color:#163b50;font-size:13px}
+.flow-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
+.flow-head strong,.flow-top strong{font-size:15px}
+.flow-head span,.flow-foot{font-size:12px;color:#526773}
+.flow-layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(255px,1fr);gap:14px}
+.flow-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.flow-step,.flow-stat{min-width:0}
+.flow-panel h4{font-size:13px;color:#17425b;margin:0;padding:6px 4px;border-top:3px solid #277f79}
+.flow-step h4 small{float:right}
+.flow-stat h4{border-top:1px solid #cad7df;padding:4px}
+.flow-panel button[data-flow-no]{display:flex;align-items:center;gap:6px;border:1px solid #dce6ed;border-radius:6px;padding:4px 6px;background:white;color:#183744;width:100%;margin:0 0 3px;cursor:pointer;font-size:12px;text-align:left;line-height:1.4}
+.flow-panel button[data-flow-no]:hover,.flow-panel button[data-flow-no][aria-pressed=true]{border-color:#087368;background:#d6f6ea;box-shadow:inset 3px 0 #087368}
+.flow-panel button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+.flow-panel button small{font-size:11px;color:#425769;font-variant-numeric:tabular-nums}
+.flow-panel button b{border-radius:5px;background:#526577;color:white;min-width:23px;text-align:center;line-height:22px}
+.flow-panel button .flow-f1{background:white;color:#172831;box-shadow:inset 0 0 0 1px #a5b3ba}
+.flow-panel button .flow-f2{background:#232830}.flow-panel button .flow-f3{background:#bc373b}.flow-panel button .flow-f4{background:#2e5bb4}.flow-panel button .flow-f5{background:#ffda59;color:#302718}.flow-panel button .flow-f6{background:#128055}.flow-panel button .flow-f7{background:#ee922e;color:#241d1b}.flow-panel button .flow-f8{background:#ef9ebd;color:#432435}
+.flow-switch{display:none}.flow-foot{margin-top:8px}
+@media(max-width:1050px){.flow-layout{grid-template-columns:minmax(0,1fr)}.flow-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.flow-top strong{grid-column:1/-1}}
+@media(max-width:720px){.flow-switch{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.flow-switch input{accent-color:#087368}.flow-stages,.flow-top{grid-template-columns:minmax(0,1fr)}.flow-step{display:none}
+.flow-panel:has(input[value="0"]:checked) .flow-s0,.flow-panel:has(input[value="1"]:checked) .flow-s1,.flow-panel:has(input[value="2"]:checked) .flow-s2{display:block}}
