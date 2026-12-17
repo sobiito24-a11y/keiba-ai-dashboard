@@ -277,7 +277,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.17-four-axes-3"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-4"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -561,6 +561,7 @@ def lineup_html(view, *, projection=None):
         schema, cells = live_projection(view, columns(view), records(view, career=True))
     else:
         schema, cells = projection
+    from .position_lanes import lanes_html
     from .lineup_four_axes import compare
     field_summary, axis_notes = compare(cells)
     current_labels = {row.get("current_class_label") for row in cells.values()}
@@ -686,7 +687,8 @@ def lineup_html(view, *, projection=None):
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
-            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>緑は同場同距離指数が4頭以上判明し3位以内。赤は確認したい点、灰色は未確認。AI評価は変わりません。</div>'
+            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>緑は同場同距離指数が4頭以上判明し3位以内。赤は確認事項（馬体重は連対時の上限・下限から15kg以上外れた場合）。灰色は未確認。AI評価は変わりません。</div>'
+            +lanes_html(view, cells)+
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'

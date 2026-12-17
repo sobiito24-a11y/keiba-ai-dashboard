@@ -38,14 +38,21 @@ def compare(cells):
             labels.append(('good',f'好材料・同条件指数{rank}位'))
         if numeric(row.get('rest_days')) and row['rest_days'] >= 70:
             labels.append(('watch',f"休み明け・{row['rest_days']}日ぶり"))
-        if str(row.get('body_range_status') or '').startswith(('上限より','下限より')):
-            labels.append(('watch','要確認・体重範囲外'))
+        # Distance from the published top-two band, not change from last start.
+        for key in ('nar_body_weight', 'jra_body_weight'):
+            kg, lo, hi = (row.get(key+suffix) for suffix in ('', '_min', '_max'))
+            if not all(map(numeric, (kg, lo, hi))) or lo > hi:
+                continue
+            n = row.get(key+'_paired_count')
+            if n in (0, 1) or (lo == hi and n is None):
+                continue
+            if max(kg-hi, lo-kg) >= 15:
+                labels.append(('watch', f'連対時{"上限" if kg>hi else "下限"}比 {kg-hi if kg>hi else kg-lo:+g}kg'))
+                break
         if not any(numeric(row.get(k)) for k in ('nar_body_weight','jra_body_weight')):
             labels.append(('missing','当日体重未確認'))
         if not numeric(row.get('corner')):
             labels.append(('missing','4角想定不明'))
-        elif front >= 2 and str(row.get('style') or '').startswith('逃'):
-            labels.append(('watch','要確認・逃げ複数'))
         notes[no] = '<div class="axis-notes">'+''.join(
             f'<span class="axis-{kind}">{escape(label)}</span>' for kind,label in labels)+'</div>'
     return summary, notes

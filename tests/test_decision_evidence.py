@@ -99,7 +99,7 @@ def test_comparison_excludes_withdrawals_and_handles_missing_values():
     summary,notes = compare(rows)
     assert '4/4頭' in summary and '5' not in notes
     assert '全頭中央値（2.5）+1.5' in notes['4'] and '好材料' in notes['4']
-    assert '逃げ複数' in notes['4'] and rows == before
+    assert '逃げ複数' not in notes['4'] and rows == before
     rows['2']['ability'] = None
     assert '全頭中央値 未取得' in compare(rows)[1]['4']
 
@@ -111,3 +111,27 @@ def test_readable_opponent_comparisons():
     assert '全頭中央値（16.3）+14.3' in notes[0]
     assert '全頭中央値（16.3）-6.3' in notes[2]
     assert '全頭中央値（2）±0' in compare({i:dict(ability=v) for i,v in enumerate([2,1,3])})[1][0]
+
+
+@pytest.mark.parametrize('kg,alert', [(477,True),(478,False),(482,False),(522,False),(528,False),(532,False),(533,True)])
+def test_body_attention_uses_distance_outside_band(kg,alert):
+    from core.lineup_four_axes import compare
+    row = dict(jra_body_weight=kg,jra_body_weight_min=492,jra_body_weight_max=518,
+               jra_body_weight_change=30,style='逃',corner=3)
+    summary,notes = compare({'10':row,'6':dict(style='逃',corner=1)})
+    assert '逃げ 2頭' in summary and '逃げ複数' not in notes['10']
+    assert ('axis-watch' in notes['10']) is alert
+
+
+def test_flow_board_separates_forecasts_and_excludes_withdrawals():
+    from core.position_lanes import lanes_html
+    from bs4 import BeautifulSoup
+    view = [dict(no=i,third_rank=None if i==1 else i) for i in range(1,6)]
+    cells = {str(i):dict(no=i,name=f'馬{i}',start_rank=i,corner=6-i,ability=i,
+                        withdrawn=i==5) for i in range(1,6)}
+    original = deepcopy(cells)
+    doc = BeautifulSoup(lanes_html(view,cells),'html.parser')
+    assert not doc.select('[data-flow-no="5"]')
+    assert '未取得' in doc.select_one('.flow-s1 [data-flow-no="1"]').text
+    assert [x['data-flow-no'] for x in doc.select('.flow-stat:first-of-type button')] == ['4','3','2']
+    assert cells == original
