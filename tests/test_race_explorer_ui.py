@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.17-four-axes-5" in lineup.select_one(".comparison-release").text
+    assert "2026.12.17-four-axes-6" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1750,3 +1750,38 @@ def test_ai_evaluation_ranks_numeric_ties_and_invalid_scores():
     assert ai_evaluation_ranks(scores)=={"2":1,"12":2,"1":3,"7":4}
     assert ai_evaluation_label(None)=="AI 未算出"
     assert ai_evaluation_label(1,True)=="取消・除外"
+
+
+@pytest.mark.parametrize("mode,venue,win,place,rival_venue,rival", [
+    ("nar", "園田", "C3二", "C2一", "園田", "C3三"),
+    ("jra", "東京", "G2", "G1", "中山", "G3"),
+])
+def test_class_results_under_ability(mode, venue, win, place, rival_venue, rival):
+    _, _, _, view = field(mode, 6)
+    for horse in view:
+        horse["explorer_facts"]["saved_class_history"] = []
+        runs = horse["explorer_facts"]["runs"]
+        for run in runs:
+            run.update(venue=venue, finish="7着")
+        if str(horse["no"]) == "6":
+            runs[0].update(class_raw=place, finish="3着")
+            runs[2].update(class_raw=win, finish="1着")
+        else:
+            runs[2].update(venue=rival_venue, class_raw=rival, finish="1着")
+    before = deepcopy(view)
+    doc = BeautifulSoup(lineup_html(view), "html.parser")
+    badges = doc.select(".axis-class-lead")
+    assert len(badges) == 1
+    notes = badges[0].parent.text
+    assert f"{venue} {win} 1着" in notes and f"{venue} {place} 3着" in notes
+    assert f"{place} 1着" not in notes and view == before
+    other = next(h for h in view if str(h["no"]) != "6")["explorer_facts"]["runs"][2]
+    other.update(venue=venue, class_raw=win)
+    assert "axis-class-lead" not in lineup_html(view)
+    other.update(venue="門別", class_raw="C4")
+    assert "axis-class-lead" not in lineup_html(view)
+    other.update(venue=venue, class_raw="未取得")
+    assert "axis-class-lead" not in lineup_html(view)
+    other.update(venue="門別", class_raw="C4")
+    other.update(date="2026-10-22")
+    assert "門別 C4 1着" not in lineup_html(view)
