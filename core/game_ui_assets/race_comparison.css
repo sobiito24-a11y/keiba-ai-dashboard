@@ -1217,3 +1217,15 @@
 /* Display rank only for the current AI evaluation; legacy reference gauges remain separate. */
 .race-explorer #lineup-workspace .horse-ai-evaluation{display:block;margin-top:4px;color:#324b60;font-size:12px;font-weight:700;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums}
 .race-explorer #lineup-workspace .horse-ai-evaluation-missing{font-size:10px;font-weight:500;color:#667686}
+
+/* Project the same sortable rows; selection, AI order and filters stay shared. */
+#lineup-workspace .axis-notes,#lineup-workspace .axis-guide{display:none}
+.race-explorer #lineup-workspace:has(:is(#lineup-view-summary,#lineup-view-power):checked) .explorer-table :is(th,td).col-ability{display:table-cell!important;width:134px!important;min-width:134px!important;max-width:134px!important}
+.race-explorer #lineup-workspace:has(#lineup-view-summary:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-no,.col-name,.col-ability,.col-record_venue_distance,.col-star,.col-jra_body_weight,.col-nar_body_weight,.col-rest_days,.col-training,.col-style,.col-evidence_late_count)){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-power:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-no,.col-name,.col-ability,.col-prior_class_context,.col-class_attention,.col-evidence_class,.col-average,.col-maximum,.col-run_latest)){display:none!important}
+.race-explorer #lineup-workspace:has(:is(#lineup-view-summary,#lineup-view-power):checked) .explorer-table{width:max-content!important;min-width:0!important;table-layout:auto}
+.race-explorer #lineup-workspace:has(:is(#lineup-view-summary,#lineup-view-power):checked) .axis-notes{display:grid;gap:2px;white-space:normal;font-size:11px;line-height:1.4}
+.race-explorer #lineup-workspace:has(:is(#lineup-view-summary,#lineup-view-power,#lineup-view-position,#lineup-view-fit):checked) .axis-guide{display:block;font-size:12px;color:#43556b;padding:6px 0}
+.axis-notes .axis-good{color:#006844;background:#e3f6ec}
+.axis-notes .axis-watch{color:#972e20;background:#ffede9}
+.axis-notes .axis-missing{color:#545e67;background:#edf0f3}

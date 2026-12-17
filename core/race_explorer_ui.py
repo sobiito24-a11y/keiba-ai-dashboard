@@ -189,7 +189,9 @@ def _cell(horse, cells, key):
                    if item is not None else '<span class="missing-cell">未取得</span>')
         return ('<span class="nar-bodyweight-inline">'
                 '<strong>' + current + '</strong>'
-                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+'</span>')
+                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+('<small>'+value(cells.get('body_range_status'))+'</small>' if cells.get('body_range_status') else '')+('</span>'))
+    if key in ('prior_class_context', 'saved_body_weight') and item:
+        return ''.join('<small>'+value(part)+'</small>' for part in str(item).split('／'))
     if key == 'rest_days':
         # Keep the saved interval text/day count. This extra small annotation
         # is visual guidance only, never a new score or a forecast probability.
@@ -275,15 +277,15 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.16-ai-rank-1"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
 _VIEW_FIELDS = {
-    "fit": frozenset(("jockey", "jockey_change", "distance", "course",
+    "fit": frozenset(("jockey", "jockey_change", "distance", "course", "star",
                       "record_venue", "record_distance", "record_venue_distance", "evidence_class", "evidence_clock")),
     "recent": frozenset(("run_old", "run_middle", "run_latest", "average", "maximum",
-                         "rest_days", "training", "weight", "weight_delta", "class_attention", "evidence_late_count", "evidence_clock", "evidence_class")),
+                         "rest_days", "layoff_history", "prior_class_context", "training", "weight", "weight_delta", "class_attention", "evidence_late_count", "evidence_clock", "evidence_class")),
     "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta", "evidence_late_count")),
 }
 
@@ -301,6 +303,8 @@ def lineup_widths():
     """Compact normal-table widths; the post-race mirror keeps its own sizing."""
     widths, phone = comparison_widths()
     widths["condition_attention"], phone["condition_attention"] = 112, 92
+    widths.update(star=104, layoff_history=158, prior_class_context=205)
+    phone.update(star=82, layoff_history=132, prior_class_context=162)
     widths.update(user=30, frame=24, no=34, name=144, odds=94, popularity=48,
                   jra_body_weight=96, nar_body_weight=96, ability=74, jockey=142,
                   style=94, training=42, distance=70, course=70,
@@ -404,6 +408,8 @@ def _lineup_cell(horse, cells, key):
     if key in ("nar_body_weight", "jra_body_weight"):
         # Keep all evidence in the title; only abbreviate the repeated scope.
         html = _cell(horse, cells, key)
+        if item is None and cells.get('saved_body_weight'):
+            html += '<small class="weight-provenance">'+value(cells['saved_body_weight'])+'</small>'
         scope = cells.get(key+"_paired_scope")
         count = cells.get(key+"_paired_count")
         if scope and count is not None:
@@ -555,6 +561,8 @@ def lineup_html(view, *, projection=None):
         schema, cells = live_projection(view, columns(view), records(view, career=True))
     else:
         schema, cells = projection
+    from .lineup_four_axes import compare
+    field_summary, axis_notes = compare(cells)
     current_labels = {row.get("current_class_label") for row in cells.values()}
     current_label = next(iter(current_labels)) if len(current_labels)==1 else None
     # Consolidate only the visual table; individual source fields and filters remain.
@@ -643,6 +651,8 @@ def lineup_html(view, *, projection=None):
                 cls += " "+cue
                 tooltip += "｜"+reason
             body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
+            if key == "ability":
+                body += axis_notes.get(no, "")
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+body+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
@@ -670,10 +680,13 @@ def lineup_html(view, *, projection=None):
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-summary" value="summary"><span>総合比較</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-power" value="power"><span>純能力</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>脚質・位置</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
+            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力差は他の出走馬の中央値との比較。好材料は同場同距離指数が4頭以上判明し3位以内。要確認は減点なし。灰色は未確認。</div>'
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'

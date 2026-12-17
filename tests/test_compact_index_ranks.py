@@ -203,10 +203,12 @@ def test_rank_controls_remain_available_without_duplicate_table_columns():
     assert h == original
 
 
-def test_optional_existing_condition_indices_are_added_only_when_values_exist():
+def test_same_condition_index_has_explicit_missing_cell_and_away_remains_optional():
     h = horse()
     h.update(star=dict(value=None, rank=1), away=dict(value="NaN", rank=1))
-    assert not {spec["key"] for spec in columns([h])}.intersection(("star", "star_rank", "away", "away_rank"))
+    assert {"star", "star_rank"} <= {spec["key"] for spec in columns([h])}
+    assert not {spec["key"] for spec in columns([h])}.intersection(("away", "away_rank"))
+    assert records([h])[str(h["no"])]["star"] is None
     h["star"] = dict(value=0, rank=2)
     keys = {spec["key"] for spec in columns([h])}
     assert {"star", "star_rank"} <= keys and "away" not in keys

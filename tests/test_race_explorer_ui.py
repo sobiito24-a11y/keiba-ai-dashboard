@@ -80,7 +80,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert ('調教' in headers) == (mode == 'jra')
     if mode == 'jra':
         assert headers.index('調教') == headers.index('脚質・位置') + 1
-    assert '同場同距離指数' not in headers
+    assert '同場同距離指数' in headers
     assert 'オッズ単複' in headers and '脚質・位置' in headers
     assert headers[-2:] == ['クラス', '前走クラス']
     assert '独立AI馬券内参考値' in headers and '正式評価順位' in headers
@@ -385,7 +385,7 @@ def test_paper_running_style_four_boxes_and_saved_positions(mode):
     assert "ability" in heads
     assert "research_sabcd" not in heads
     assert heads.index("ability") + 1 == heads.index("evidence_ai_points")
-    assert "star" not in heads and "away" not in heads
+    assert "star" in heads and "away" not in heads
     assert "place_odds" not in heads and "corner" not in heads
     for no, idx, position in ((1, 0, "序盤2 / 4角4"),
                               (2, 2, "序盤8 / 4角10"),
@@ -674,9 +674,9 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.16-ai-rank-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.17-four-axes-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
+    assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
     for key in ("no", "name", "odds", "ability", "evidence_ai_points", "evidence_formal_rank"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"

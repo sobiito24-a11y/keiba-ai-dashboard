@@ -1,0 +1,99 @@
+from copy import deepcopy
+import pytest
+
+from core.decision_evidence import project, body_range_label, saved_horses_hash
+
+
+def test_70_day_history_and_body_range_are_factual():
+    runs = [
+        dict(label="前走", date="2026-10-01", venue="門別", class_raw="B2", finish=1),
+        dict(label="2走前", date="2026-06-01", venue="大井", class_raw="B1", finish=2),
+        dict(label="3走前", date="2026-05-01", venue="東京", class_raw="1勝", finish=4),
+    ]
+    raw = dict(_body_weight=480, _past_runs=[
+        dict(label=r["label"], race_date=r["date"], position=r["finish"],
+             previous_body_weight=w) for r,w in zip(runs,["470(+2)","474(-2)","460"])
+    ])
+    before = deepcopy((raw, runs))
+    out = project(raw, runs, "2026-12-16")
+    assert out["layoff_counts"] == [1,0,0,0]
+    assert out["layoff_known"] == 2
+    assert "1-0-0-0" in out["layoff_history"]
+    assert "南関東" in out["prior_class_context"] and "中央" in out["prior_class_context"]
+    assert "6kg重い" in out["saved_body_weight_label"]
+    assert (raw,runs) == before
+
+
+def test_missing_and_nonadjacent_dates_do_not_create_layoff_evidence():
+    runs = [dict(label="前走",date="2026-10-01",finish=1),
+            dict(label="3走前",date="2026-01-01",finish=2)]
+    assert project({},runs,"2026-12-16")["layoff_known"] == 0
+    assert project({},runs,None)["layoff_known"] == 0
+    runs.append(dict(label="2走前",date="2026-12-16",finish=2))
+    assert project({},runs,"2026-12-16")["layoff_known"] == 0
+
+
+def test_conflicting_dates_and_weights_abstain():
+    runs = [dict(label="前走", date="2026-10-01",finish=1),
+            dict(label="2走前",date="2026-06-01",finish=1)]
+    raw = dict(_body_weight=460, 馬体重="470(+2)", _past_runs=[
+        dict(label="前走",race_date="2026-10-01",previous_date="09/01",position=1,
+             previous_body_weight="460")])
+    out = project(raw,runs,"2026-12-16")
+    assert out["layoff_known"] == 0
+    assert out["saved_body_weight_label"] is None
+
+
+@pytest.mark.parametrize("current,low,high,n,expected", [
+    (None,450,460,2,"当日馬体重未取得"), (460,450,460,1,"連対実績1走・参考"),
+    (460,450,460,2,"連対時範囲内"), (440,450,460,2,"連対時範囲より10kg軽い"),
+    (460,450,460,None,"連対時実績件数未確認"),
+])
+def test_range_requires_evidence(current,low,high,n,expected):
+    assert body_range_label(current,low,high,n) == expected
+
+
+def test_horse_hash_stable_but_sensitive_to_saved_values():
+    assert saved_horses_hash([{"a":1,"b":2}]) == saved_horses_hash([{"b":2,"a":1}])
+    assert saved_horses_hash([{"a":1}]) != saved_horses_hash([{"a":2}])
+
+def test_older_explicit_numbered_history_extends_layoff_sample():
+    runs = [dict(label="前走", date="2026-10-01", finish=2),
+            dict(label="2走前", date="2026-09-01", finish=1),
+            dict(label="3走前", date="2026-06-01", finish=4)]
+    source = dict(_past_runs=[dict(label="4走前", race_date="2026-01-01", position=1)])
+    out = project(source, runs, "2026-12-16")
+    assert out["layoff_known"] == 3
+    assert out["layoff_counts"] == [1, 0, 0, 1]
+    assert "保存過去走" in out["layoff_history"]
+
+def test_new_cells_in_normal_render_are_readonly():
+    from core.race_explorer_columns import records
+    from core.race_explorer_ui import lineup_html
+    from bs4 import BeautifulSoup
+    horse = dict(no="1", name="保存馬", mode="nar", star=dict(value=76, rank=1),
+                 explorer_facts=dict(decision_evidence=dict(layoff_history="1-0-0-0（近3走）",
+                     prior_class_context="前走 中央 1勝 1着", saved_body_weight_label="保存時 460kg（時刻未確認）")))
+    before = deepcopy(horse)
+    cells = records([horse])["1"]
+    assert cells["star"] == 76 and cells["star_rank"] == 1
+    assert cells["layoff_history"].startswith("1-0-0-0")
+    doc = BeautifulSoup(lineup_html([horse]), "html.parser")
+    assert "76" in doc.select_one("td.col-star").text
+    assert "1-0-0-0" in doc.select_one("td.col-layoff_history").text
+    assert "中央" in doc.select_one("td.col-prior_class_context").text
+    assert "460kg" in doc.get_text()
+    assert horse == before
+
+
+def test_comparison_excludes_withdrawals_and_handles_missing_values():
+    from core.lineup_four_axes import compare
+    rows = {str(i):dict(ability=i,star=i,star_rank=5-i,style='逃',corner=i) for i in range(1,5)}
+    rows['5'] = dict(ability=90,withdrawn=True)
+    before = deepcopy(rows)
+    summary,notes = compare(rows)
+    assert '4/4頭' in summary and '5' not in notes
+    assert '差 +2' in notes['4'] and '好材料' in notes['4']
+    assert '逃げ複数' in notes['4'] and rows == before
+    rows['2']['ability'] = None
+    assert '相手差 未取得' in compare(rows)[1]['4']

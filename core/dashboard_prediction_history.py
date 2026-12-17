@@ -5,7 +5,7 @@ import io
 import json
 import re
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -80,7 +80,9 @@ def build_prediction_snapshot(
             "audit": {
                 "source": source,
                 "detail_path": _first(item, "detail_path"),
-                "prediction_generated_at": datetime.now().isoformat(timespec="seconds"),
+                "prediction_generated_at": _first(detail, "prediction_created_at", "created_at"),
+                "snapshot_exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "generation_time_source": "保存detailの生成時刻（発走前未検証）",
                 "summary_generated_at": _first(item, "generated_at"),
                 "summary_race_type": race_type,
             },
