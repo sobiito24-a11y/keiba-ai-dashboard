@@ -206,7 +206,7 @@ def course_turn(venue, ground, distance):
     return None
 
 
-def summarize(rows,current):
+def summarize(rows,current, *, partial=None):
     venue=_venue_key(current.get("venue"))
     distance=_distance_int(current.get("distance"))
     ground=surface(current.get("surface"))
@@ -244,7 +244,63 @@ def summarize(rows,current):
                 matched.append(row)
         if not unknown:
             result["record_turn"]=list(totals(matched))
+        elif partial is not None and matched:
+            partial["partial_turn"] = list(totals(matched))
     return result
+
+
+def partial_turn(h):
+    """Display-only evidence. Never write partial results to the career totals."""
+    from .condition_evidence_capture import past_rows
+    from .condition_fit import _turn_key
+
+    facts = h.get("explorer_facts") or {}
+    cur = facts.get("current_condition") or {}
+    venue, ground = _venue_key(cur.get("venue")), surface(cur.get("surface"))
+    turn = course_turn(venue, ground, cur.get("distance"))
+    ctx = h.get("race_context") or {}
+    cutoff = day(ctx.get("race_date") or ctx.get("date") or ctx.get("開催日"))
+    if not cutoff or turn not in ("左", "右"):
+        return None
+
+    record = h.get("career_condition_records")
+    valid = overlay([h], {str(h.get("no")): record})[0].get("career_condition_records") or {}
+    counts = valid.get("counts") or {}
+
+    def positive(v):
+        return isinstance(v, list) and len(v) == 4 and all(type(n) is int and n >= 0 for n in v) and sum(v) > 0
+
+    if positive(valid.get("partial_turn")):
+        return valid["partial_turn"], "全履歴のうち馬場と回りを確認できた分"
+
+    # A venue total is usable only on single-surface, single-direction tracks.
+    # Else only the exact surface and distance are guaranteed to match.
+    single = (venue in NAR_CLASSES and venue not in ("大井", "盛岡", "帯広") and ground == "ダ")
+    base = counts.get("record_venue") if single else None
+    whole_venue = positive(base)
+    if not whole_venue:
+        base = counts.get("record_venue_distance")
+    has_base = positive(base)
+    extra = []
+    for r in past_rows(h, cutoff):
+        v, dist, f = r["venue"], r["distance"], _finish(r["finish"])
+        if not f or r["surface"] != ground or course_turn(v, ground, dist) != turn:
+            continue
+        if h.get("mode") == "jra" and v not in JRA_VENUES:
+            continue
+        if _turn_key(r.get("past_turn")) in ({"左","右","直"} - {turn}):
+            continue
+        if has_base and v == venue and (whole_venue or not isinstance(dist, int)
+                                         or dist == _distance_int(cur.get("distance"))):
+            continue
+        extra.append(dict(finish=f))
+    if has_base or extra:
+        result = [a+b for a,b in zip(base if has_base else [0]*4, totals(extra))]
+        source = ("同場" if whole_venue else "同場同距離") + "の成績" if has_base else ""
+        if extra:
+            source += ("と重複しない" if has_base else "") + "保存済みの近走"
+        return result, source
+    return None
 
 
 def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None, official_profiles=None):
@@ -301,14 +357,15 @@ def fetch(view,rid,info,mode,*,get,timeout=10, budget=6, only_numbers=None, offi
                     if not any(r["date"]==d and r["venue"]==v and r["finish"]==f for r in rows):
                         return no,None
             current=facts.get("current_condition") or {}
-            counts=summarize(rows,current)
-            if not counts:
+            partial = {}
+            counts=summarize(rows,current,partial=partial)
+            if not counts and not partial:
                 return no,None
             from datetime import datetime, timezone
             return no,dict(version=VERSION,cutoff=cutoff.isoformat(),name=normalize_name(name),
                            acquired_at=datetime.now(timezone.utc).isoformat(),
                            current=dict(current),scope="通算" if mode=="nar" else "中央通算",
-                           counts=counts,source=url,starts=len(rows))
+                           counts=counts,source=url,starts=len(rows),**partial)
         except Exception:
             return no,None
     remaining=deadline-monotonic()

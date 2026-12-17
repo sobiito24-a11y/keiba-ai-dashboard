@@ -1261,3 +1261,4 @@
 .axis-notes .axis-result{color:#204b67;background:#f1f6fa}
 .race-explorer #lineup-workspace .explorer-table .jockey-weight{display:block;color:#244967;font-size:11px;font-variant-numeric:tabular-nums}
 .race-explorer #lineup-workspace .explorer-table .jockey-weight span{white-space:nowrap}
+.race-explorer #lineup-workspace .explorer-table .stacked-condition-line .turn-partial{color:#435d78;font-size:11px;white-space:nowrap}
