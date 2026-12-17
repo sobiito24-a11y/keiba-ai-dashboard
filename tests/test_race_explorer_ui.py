@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.17-four-axes-10" in lineup.select_one(".comparison-release").text
+    assert "2026.12.17-four-axes-11" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1818,17 +1818,20 @@ def test_partial_left_turn_is_not_a_career_total():
                                            name="テスト", cutoff="2026-12-17", counts=counts))
     cells = display_cells(h)
     assert cells["record_turn"] is None
-    assert "一部 0-1-1-9" in _stacked_condition_html(h,cells)
+    partial_cell = BeautifulSoup(_stacked_condition_html(h,cells), "html.parser").select_one(".turn-partial")
+    assert partial_cell.text == "0-1-1-9 ※"
+    assert partial_cell.select_one("sup.record-incomplete").text == "※"
+    assert "通算は未確定" in partial_cell["title"]
     partial = {}
     rows = [dict(venue="川崎",surface="ダ",distance=1500,finish=2),
             dict(venue="東京",surface=None,distance=1600,finish=1)]
     assert "record_turn" not in summarize(rows,current,partial=partial)
     assert partial == {"partial_turn":[0,1,0,0]}
     h["career_condition_records"].update(partial)
-    assert "一部 0-1-0-0" in _stacked_condition_html(h,display_cells(h))
+    assert "0-1-0-0 ※" in BeautifulSoup(_stacked_condition_html(h,display_cells(h)), "html.parser").text
     counts["record_turn"] = [1,2,3,9]
     html = _stacked_condition_html(h,display_cells(h))
-    assert "1-2-3-9" in html and "一部" not in html
+    assert "1-2-3-9" in html and "※" not in html
 
 
 def test_turn_partial_excludes_mixed_venues_and_straight_course():
