@@ -140,12 +140,19 @@ def _cell(horse, cells, key):
         rate, n = cells.get('jockey_place_rate'), cells.get('jockey_sample_size')
         stats = ('複勝率 '+value(rate)+'%（'+value(n)+'走）'
                  if rate is not None and n else ('複勝率未取得（0走）' if n == 0 else '複勝率・走数未取得'))
+        kg = cells.get('weight')
+        weight = '斤量未取得'
+        if kg is not None:
+            delta = cells.get('weight_delta_label') if cells.get('weight_delta') is not None else None
+            weight = '斤量 '+value(kg)+'kg<wbr><span>（前走比 '+value(delta)+'）</span>'
         previous, current = cells.get('previous_jockey'), item
         change = cells.get('jockey_change') or ''
         if previous and current and previous != current:
             change = previous+' → '+current
         return ('<span class="comparison-snippet jockey-evidence" title="'+plain(cells.get('jockey_stat_condition') or '対象条件未取得')+'"><strong>'+value(item)+'</strong>'
-                '<small class="jockey-stat">'+stats+'</small><small class="jockey-transition">'+value(change)+'</small></span>')
+                '<small class="jockey-stat">'+stats+'</small>'
+                '<small class="jockey-weight">'+weight+'</small>'
+                '<small class="jockey-transition">'+value(change)+'</small></span>')
     if key == 'odds':
         # Visible win/place is combined; the hidden place field remains sortable.
         withdrawn = cells.get('withdrawn') is True
@@ -277,7 +284,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.17-four-axes-7"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-8"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))

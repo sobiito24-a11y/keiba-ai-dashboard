@@ -1259,3 +1259,5 @@
 .flow-panel:has(input[value="0"]:checked) .flow-s0,.flow-panel:has(input[value="1"]:checked) .flow-s1,.flow-panel:has(input[value="2"]:checked) .flow-s2{display:block}}
 .axis-notes .axis-class-lead{background:#dceeff;color:#154c78;font-weight:700}
 .axis-notes .axis-result{color:#204b67;background:#f1f6fa}
+.race-explorer #lineup-workspace .explorer-table .jockey-weight{display:block;color:#244967;font-size:11px;font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .explorer-table .jockey-weight span{white-space:nowrap}

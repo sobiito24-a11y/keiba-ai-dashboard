@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.17-four-axes-7" in lineup.select_one(".comparison-release").text
+    assert "2026.12.17-four-axes-8" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1785,3 +1785,19 @@ def test_class_results_under_ability(mode, venue, win, place, rival_venue, rival
     other.update(venue="門別", class_raw="C4")
     other.update(date="2026-10-22")
     assert "門別 C4 1着" not in lineup_html(view)
+
+
+@pytest.mark.parametrize("kg,delta,label,expected", [
+    (56, -1, "−1kg", "斤量 56kg（前走比 −1kg）"),
+    (55.5, 0.5, "+0.5kg", "斤量 55.5kg（前走比 +0.5kg）"),
+    (57, 0, "±0kg", "斤量 57kg（前走比 ±0kg）"),
+    (54, None, None, "斤量 54kg（前走比 未取得）"),
+    (None, None, None, "斤量未取得"),
+])
+def test_jockey_weight_between_rate_and_change(kg, delta, label, expected):
+    from core.race_explorer_ui import _cell
+    cells = dict(jockey="今回", previous_jockey="前回", jockey_place_rate=23,
+                 jockey_sample_size=100, weight=kg, weight_delta=delta, weight_delta_label=label)
+    doc = BeautifulSoup(_cell({}, cells, "jockey"), "html.parser")
+    assert doc.select_one(".jockey-stat + .jockey-weight").text == expected
+    assert doc.select_one(".jockey-weight + .jockey-transition").text == "前回 → 今回"
