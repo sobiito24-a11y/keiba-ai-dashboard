@@ -84,3 +84,16 @@ def test_new_cells_in_normal_render_are_readonly():
     assert "中央" in doc.select_one("td.col-prior_class_context").text
     assert "460kg" in doc.get_text()
     assert horse == before
+
+
+def test_comparison_excludes_withdrawals_and_handles_missing_values():
+    from core.lineup_four_axes import compare
+    rows = {str(i):dict(ability=i,star=i,star_rank=5-i,style='逃',corner=i) for i in range(1,5)}
+    rows['5'] = dict(ability=90,withdrawn=True)
+    before = deepcopy(rows)
+    summary,notes = compare(rows)
+    assert '4/4頭' in summary and '5' not in notes
+    assert '差 +2' in notes['4'] and '好材料' in notes['4']
+    assert '逃げ複数' in notes['4'] and rows == before
+    rows['2']['ability'] = None
+    assert '相手差 未取得' in compare(rows)[1]['4']

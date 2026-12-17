@@ -205,7 +205,7 @@
   const state = {
     layoutRevision,
     ...initialLineupSort(saved, specs, layoutRevision),
-    view: saved.layoutRevision === layoutRevision && ['all','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
+    view: saved.layoutRevision === layoutRevision && ['all','summary','power','fit','recent','position','matchup'].includes(saved.view) ? saved.view : 'all',
     selectedOnly: saved.layoutRevision === layoutRevision && saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},

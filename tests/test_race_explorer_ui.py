@@ -674,9 +674,9 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.16-decision-evidence-1" in lineup.select_one(".comparison-release").text
+    assert "2026.12.17-four-axes-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "fit", "recent", "position", "matchup"]
+    assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
     for key in ("no", "name", "odds", "ability", "evidence_ai_points", "evidence_formal_rank"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"

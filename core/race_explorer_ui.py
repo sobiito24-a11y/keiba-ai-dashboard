@@ -277,7 +277,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.16-decision-evidence-1"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -561,6 +561,8 @@ def lineup_html(view, *, projection=None):
         schema, cells = live_projection(view, columns(view), records(view, career=True))
     else:
         schema, cells = projection
+    from .lineup_four_axes import compare
+    field_summary, axis_notes = compare(cells)
     current_labels = {row.get("current_class_label") for row in cells.values()}
     current_label = next(iter(current_labels)) if len(current_labels)==1 else None
     # Consolidate only the visual table; individual source fields and filters remain.
@@ -649,6 +651,8 @@ def lineup_html(view, *, projection=None):
                 cls += " "+cue
                 tooltip += "｜"+reason
             body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
+            if key == "ability":
+                body += axis_notes.get(no, "")
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+body+'</td>')
         rows.append('<tr data-row="'+plain(no)+'" data-horse="'+plain(no)+'">'+''.join(content)+'</tr>')
     class_help = '<p class="help">「前走クラス」は前走欄と同じ確認済み着順・クラス・組区分を表示します。レース名は表示せず、未確認は未取得のままです。従来の注目根拠は馬別詳細で確認できます。評価は変更しません。</p>'
@@ -676,10 +680,13 @@ def lineup_html(view, *, projection=None):
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-summary" value="summary"><span>総合比較</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-power" value="power"><span>純能力</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>近走・状態</span></label>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>脚質・位置</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
+            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力差は他の出走馬の中央値との比較。好材料は同場同距離指数が4頭以上判明し3位以内。要確認は減点なし。灰色は未確認。</div>'
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'
