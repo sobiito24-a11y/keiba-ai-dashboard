@@ -46,8 +46,13 @@ def test_conflicting_dates_and_weights_abstain():
 
 @pytest.mark.parametrize("current,low,high,n,expected", [
     (None,450,460,2,"当日馬体重未取得"), (460,450,460,1,"連対実績1走・参考"),
-    (460,450,460,2,"連対時範囲内"), (440,450,460,2,"連対時範囲より10kg軽い"),
-    (460,450,460,None,"連対時実績件数未確認"),
+    (460,450,460,2,"連対時範囲内"), (440,450,460,2,"下限より10kg軽い"),
+    (460,450,460,None,"連対時範囲内"),
+    (447,411,446,None,"上限より1kg重い"),
+    (405,387,393,None,"上限より12kg重い"),
+    (463,463,490,None,"連対時範囲内"),
+    (461,451,471,None,"連対時範囲内"),
+    (450,450,450,None,"連対時の参考値"),
 ])
 def test_range_requires_evidence(current,low,high,n,expected):
     assert body_range_label(current,low,high,n) == expected
@@ -93,16 +98,16 @@ def test_comparison_excludes_withdrawals_and_handles_missing_values():
     before = deepcopy(rows)
     summary,notes = compare(rows)
     assert '4/4頭' in summary and '5' not in notes
-    assert 'この馬は2点高い' in notes['4'] and '好材料' in notes['4']
+    assert '全頭中央値（2.5）+1.5' in notes['4'] and '好材料' in notes['4']
     assert '逃げ複数' in notes['4'] and rows == before
     rows['2']['ability'] = None
-    assert '純能力の比較不可' in compare(rows)[1]['4']
+    assert '全頭中央値 未取得' in compare(rows)[1]['4']
 
 
 def test_readable_opponent_comparisons():
     from core.lineup_four_axes import compare
     cells = {i:dict(ability=v) for i,v in enumerate([30.6,12.6,10,20])}
     notes = compare(cells)[1]
-    assert '他3頭の真ん中 12.6点' in notes[0] and 'この馬は18点高い' in notes[0]
-    assert 'この馬は10点低い' in notes[2]
-    assert 'この馬は同じ点数' in compare({i:dict(ability=v) for i,v in enumerate([2,1,3])})[1][0]
+    assert '全頭中央値（16.3）+14.3' in notes[0]
+    assert '全頭中央値（16.3）-6.3' in notes[2]
+    assert '全頭中央値（2）±0' in compare({i:dict(ability=v) for i,v in enumerate([2,1,3])})[1][0]

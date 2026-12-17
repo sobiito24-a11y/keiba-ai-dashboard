@@ -184,7 +184,7 @@ def _cell(horse, cells, key):
                   else '未取得')
         scope = cells.get(key+'_paired_scope')
         count = cells.get(key+'_paired_count')
-        scope_note = ('<small>'+value(scope)+(f'・{count}走' if count is not None else '')+'</small>') if scope else ''
+        scope_note = ('<small>'+value(scope)+(f'・{count}走' if count is not None else '')+'</small>') if scope and count is not None else ''
         current = (value(int(item)) + '<span class="nar-bodyweight-change">' + plain(sign) + '</span>'
                    if item is not None else '<span class="missing-cell">未取得</span>')
         return ('<span class="nar-bodyweight-inline">'
@@ -277,7 +277,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.17-four-axes-2"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-3"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -686,7 +686,7 @@ def lineup_html(view, *, projection=None):
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
-            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力は、この馬を除く出走馬を点数順に並べ、真ん中の点数と比較します。偶数頭なら中央2頭の平均です。<br>緑は同場同距離指数が4頭以上判明し3位以内。赤は確認したい点、灰色は未確認。AI評価は変わりません。</div>'
+            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>緑は同場同距離指数が4頭以上判明し3位以内。赤は確認したい点、灰色は未確認。AI評価は変わりません。</div>'
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'

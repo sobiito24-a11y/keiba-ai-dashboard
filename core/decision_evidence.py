@@ -37,19 +37,19 @@ def _body_kg(value):
 
 
 def body_range_label(current, low, high, count):
-    """Two or more observed top-two starts are required for a range comparison."""
+    """A published interval is usable even when its sample count is not supplied."""
     if current is None:
         return "当日馬体重未取得"
-    if low is None or high is None:
+    if low is None or high is None or low > high or count == 0:
         return "連対時体重未取得"
-    if not count:
-        return "連対時実績件数未確認"
-    if count < 2:
+    if count == 1:
         return "連対実績1走・参考"
+    if count is None and low == high:
+        return "連対時の参考値"
     if current < low:
-        return f"連対時範囲より{low-current}kg軽い"
+        return f"下限より{low-current}kg軽い"
     if current > high:
-        return f"連対時範囲より{current-high}kg重い"
+        return f"上限より{current-high}kg重い"
     return "連対時範囲内"
 
 
