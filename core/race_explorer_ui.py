@@ -284,7 +284,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.17-four-axes-9"
+COMPARISON_UI_RELEASE = "2026.12.17-four-axes-10"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -402,6 +402,13 @@ def _lineup_cell(horse, cells, key):
             parts.append('<small class="run-review-flag" title="'+plain(flag)+'">要因確認</small>')
         return ''.join(parts) or '<span class="run-blank" aria-label="過去走データ未取得" title="過去走データ未取得"></span>'
     if key in ("record_venue", "record_distance", "record_venue_distance", "record_turn"):
+        if key == "record_turn" and not item:
+            from .career_condition_records import partial_turn
+            confirmed = partial_turn(horse)
+            if confirmed:
+                counts, source = confirmed
+                return ('<span class="record-counts turn-partial" title="'+plain(source+'。通算は未確定')+'">'
+                        '一部 '+ '-'.join(map(str, counts))+'</span>')
         raw = str(item or "")
         match = re.search(r"(?<![0-9])([0-9]+-[0-9]+-[0-9]+-[0-9]+)(?![0-9])", raw)
         if match:
@@ -705,7 +712,7 @@ def lineup_html(view, *, projection=None):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
+            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認。回りの「一部」は確認できた出走分のみで、通算は未確定です。<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
             +gauge_legend+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'

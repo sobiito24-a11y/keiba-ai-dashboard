@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.17-four-axes-9" in lineup.select_one(".comparison-release").text
+    assert "2026.12.17-four-axes-10" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1801,3 +1801,41 @@ def test_jockey_weight_between_rate_and_change(kg, delta, label, expected):
     doc = BeautifulSoup(_cell({}, cells, "jockey"), "html.parser")
     assert doc.select_one(".jockey-stat + .jockey-weight").text == expected
     assert doc.select_one(".jockey-weight + .jockey-transition").text == "前回 → 今回"
+
+
+def test_partial_left_turn_is_not_a_career_total():
+    from core.career_condition_records import VERSION, display_cells, summarize
+    from core.race_explorer_ui import _stacked_condition_html
+    current = dict(venue="川崎", surface="ダ", distance=1500)
+    runs = [dict(date=d, venue=v, finish=f, surface=s, distance=1500)
+            for d,v,f,s in [("2026-12-17","川崎",1,"ダ"), ("2026-12-12","川崎",2,"ダ"),
+                            ("2026-12-07","船橋",3,"ダ"), ("2026-12-06","園田",1,"ダ"),
+                            ("2026-12-05","東京",1,"芝"), ("2026-12-04","浦和","取消","ダ")]]
+    counts = dict(record_venue=[0,1,0,9], record_venue_distance=[0,1,0,1])
+    h = dict(no="2", name="テスト", mode="nar", race_context=dict(date="2026-12-17"),
+             explorer_facts=dict(current_condition=current, runs=runs, saved_class_history=[runs[2]]),
+             career_condition_records=dict(current=current, scope="通算", version=VERSION,
+                                           name="テスト", cutoff="2026-12-17", counts=counts))
+    cells = display_cells(h)
+    assert cells["record_turn"] is None
+    assert "一部 0-1-1-9" in _stacked_condition_html(h,cells)
+    partial = {}
+    rows = [dict(venue="川崎",surface="ダ",distance=1500,finish=2),
+            dict(venue="東京",surface=None,distance=1600,finish=1)]
+    assert "record_turn" not in summarize(rows,current,partial=partial)
+    assert partial == {"partial_turn":[0,1,0,0]}
+    h["career_condition_records"].update(partial)
+    assert "一部 0-1-0-0" in _stacked_condition_html(h,display_cells(h))
+    counts["record_turn"] = [1,2,3,9]
+    html = _stacked_condition_html(h,display_cells(h))
+    assert "1-2-3-9" in html and "一部" not in html
+
+
+def test_turn_partial_excludes_mixed_venues_and_straight_course():
+    from core.career_condition_records import partial_turn
+    cur = dict(venue="新潟", surface="芝", distance=1600)
+    h = dict(mode="jra", race_context=dict(date="2026-12-17"),
+             explorer_facts=dict(current_condition=cur, runs=[
+                 dict(venue="新潟",surface="芝",distance=1000,date="2026-12-02",finish=1),
+                 dict(venue="盛岡",surface="芝",distance=1600,date="2026-12-03",finish=2)]))
+    assert partial_turn(h) is None
