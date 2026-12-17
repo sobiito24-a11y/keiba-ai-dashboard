@@ -98,10 +98,22 @@ def test_comparison_excludes_withdrawals_and_handles_missing_values():
     before = deepcopy(rows)
     summary,notes = compare(rows)
     assert '4/4頭' in summary and '5' not in notes
-    assert '全頭中央値（2.5）+1.5' in notes['4'] and '好材料' in notes['4']
+    assert '全頭中央値（2.5）+1.5' in notes['4'] and '★同条件1位' in notes['4']
+    assert '★同条件3位' in notes['2'] and '★同条件' not in notes['1']
     assert '逃げ複数' not in notes['4'] and rows == before
     rows['2']['ability'] = None
     assert '全頭中央値 未取得' in compare(rows)[1]['4']
+
+
+def test_condition_badges_require_index_rank_and_four_known_runners():
+    from core.lineup_four_axes import compare
+    rows = {i: dict(star=90-i, star_rank=i) for i in range(1, 5)}
+    rows[5] = dict(star_rank=1)
+    rows[6] = dict(star=80)
+    notes = compare(rows)[1]
+    for no in (5, 6):
+        assert '適性指数不明' not in notes[no] and '★同条件' not in notes[no]
+    assert '★同条件' not in compare({i: rows[i] for i in (1, 2, 3)})[1][1]
 
 
 def test_readable_opponent_comparisons():

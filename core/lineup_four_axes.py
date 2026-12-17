@@ -32,10 +32,8 @@ def compare(cells):
         else:
             labels.append(('missing','全頭中央値 未取得'))
         rank = row.get('star_rank')
-        if not numeric(row.get('star')) or not numeric(rank):
-            labels.append(('missing','適性指数不明'))
-        elif stars >= 4 and 1 <= rank <= 3:
-            labels.append(('good',f'好材料・同条件指数{rank}位'))
+        if stars >= 4 and numeric(row.get('star')) and numeric(rank) and 1 <= rank <= 3:
+            labels.append(('good', f'★同条件{rank:g}位'))
         if numeric(row.get('rest_days')) and row['rest_days'] >= 70:
             labels.append(('watch',f"休み明け・{row['rest_days']}日ぶり"))
         # Distance from the published top-two band, not change from last start.
