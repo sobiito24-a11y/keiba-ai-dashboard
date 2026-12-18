@@ -309,3 +309,10 @@ assert.equal(compareFive(runners.slice(0,6),picks,'nar').add.no,'6');
 assert.equal(compareFive(runners.slice(0,4),picks,'nar'),null);
 assert.equal(compareFive([...runners,runners[0]],picks,'nar'),null);
 """)
+
+
+def test_axis_comparison_tolerates_previous_panel_markup():
+    js = JS.with_name("axis_panel.js").read_text(encoding="utf-8")
+    node_check("const find = () => null;\n" +
+               js[js.index("  function showComparison("):js.index("  function syncLeaders(")] +
+               "\nassert.doesNotThrow(()=>showComparison([]));")

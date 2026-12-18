@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.18-axis-panel-9" in lineup.select_one(".comparison-release").text
+    assert "2026.12.18-axis-panel-10" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1854,6 +1854,7 @@ def test_axis_panel_is_independent_and_collapsed():
     assert launch.find_previous_sibling('label').input['value'] == 'all'
     assert panel.find_previous_sibling().get('class') == ['lineup-control-panel']
     assert not panel.has_attr('open')
+    assert panel.select_one('.ax-swap') is not None
     assert not panel.select('[data-user-check], [name=lineup-view]')
     assert len(json.loads(panel['data-source'])['rows']) == 6
     assert doc.select_one('#lineup-view-all').has_attr('checked')
