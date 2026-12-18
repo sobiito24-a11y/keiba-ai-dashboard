@@ -67,17 +67,16 @@
     if(high(r.pure)) evidence.push('純能力'+r.pure+'位');
     if(high(p.star)) evidence.push('★同条件'+p.star+'位');
     if(p.last) evidence.push('前走'+p.last);
-    if(p.corner>=1 && p.corner<=4) evidence.push('想定4角'+p.corner+'番手');
+    const signals=evidence.length + Number(p.corner>=1 && p.corner<=4);
     const extra=review(r,rank);
     let group;
-    if(evidence.length>=2 && rank<=3) group=rank===1?0:1;
-    else if(evidence.length>=2 && rank<=6 && high(layer(r))) group=2;
+    if(signals>=2 && rank<=3) group=rank===1?0:1;
+    else if(signals>=2 && rank<=6 && high(layer(r))) group=2;
     else if(rank>=4 && r.match===true) group=3;
     else if(extra.group!==null) group=extra.group;
     else return null;
     const notes=[...new Set([...evidence.filter(t=>!(extra.group===4 && t.startsWith('★同条件'))),
       ...(r.match && rank>=4?r.materials:[]),...extra.reasons])];
-    if(group>=4 && p.corner>4) notes.push('想定4角'+p.corner+'番手');
     return {r,group,notes};
   }
   function syncLeaders(picks) {
@@ -92,7 +91,7 @@
       const text=[shortLabels[group],top?'3層'+layer(r)+'位':''].filter(Boolean).join('・');
       const badge=node(btn,'em',text,'flow-rating');
       badge.dataset.role=group??'layer';
-      badge.title=(labels[group]||'')+(group>=3?'（参考）':'')+'　3層AI '+(layer(r)||'未確認');
+      badge.title=(labels[group]||'')+(group>=3?'（参考）':'')+(layer(r)?'　3層AI '+layer(r)+'位':'');
       btn.insertBefore(badge,btn.querySelector('small'));
     });
   }
@@ -119,21 +118,19 @@
       node(box,'small','3着内 '+pct(h.hit,h.n));
       node(box,'small','AI'+[1,2,4][i]+'位から順に選ぶと '+pct(h.base,h.n));
     }
-    if(!picks.length) node(cards,'small','条件がそろった馬はいません。未確認の項目は加算しません。');
+    if(!picks.length) node(cards,'small','条件がそろった馬はいません。');
     for (const {r,group,notes} of picks) {
       const card=node(cards,'div',null,'ax-pick ax-c'+group);
       const title=node(card,'div');
       node(title,'span',labels[group]+(group>=3?'・参考':''));
       horseLabel(title,r);
-      node(card,'small','AI '+ai(r)+'位　3層AI '+(layer(r)?layer(r)+'位':'未確認'));
+      node(card,'small','AI '+ai(r)+'位'+(layer(r)?'　3層AI '+layer(r)+'位':''));
       node(card,'div',notes.join(' ／ '),'ax-pick-notes');
       const caveats=[...r.pick.checks];
-      if(!r.rest) caveats.push('間隔未確認');
       if(r.rest>=70 && !caveats.some(t=>t.startsWith('休み明け'))) caveats.push('休み明け '+r.rest+'日');
-      if(!layer(r)) caveats.push('3層未確認');
       if(caveats.length) node(card,'small','確認点　'+caveats.join('・'),'ax-caution');
       const h=data.history[labels[group]];
-      node(card,'small',h?'過去3着内 '+pct(h.hit,h.n):group===3?'末脚の履歴不足・精度未検証':'参考条件・優位性未確認','ax-pick-rate');
+      if(h && h.n>0) node(card,'small','過去3着内 '+pct(h.hit,h.n),'ax-pick-rate');
     }
     return picks.map(x=>x.r);
   }
@@ -179,7 +176,7 @@
       const grid=node(entry,'summary',null,'ax-grid');
       const id=node(grid,'div');
       horseLabel(id,r);
-      node(id,'small','AI '+rank(ai(r))+'　3層AI '+rank(layer(r)));
+      node(id,'small','AI '+rank(ai(r))+(layer(r)?'　3層AI '+rank(layer(r)):''));
       [r.power,r.fit,r.form,r.pace].forEach((lines,i)=>{
         const cell=node(grid,'div');
         node(cell,'span',headers[i+1],'ax-mobile');

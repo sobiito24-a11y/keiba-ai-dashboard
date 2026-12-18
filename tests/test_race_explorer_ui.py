@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.18-axis-panel-7" in lineup.select_one(".comparison-release").text
+    assert "2026.12.18-axis-panel-8" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1923,3 +1923,6 @@ def test_pickup_facts_thresholds_and_missing_data():
     assert facts["last"] is None
     assert facts["checks"] == ["休み明け 70日", "連対時の範囲から15kg外"]
     assert pickup_facts({}, 0)["corner"] is None
+    assert pickup_facts({}, 0)["checks"] == []
+    from core.axis_panel import evidence
+    assert evidence({"corner": 2}, 0)["materials"] == []
