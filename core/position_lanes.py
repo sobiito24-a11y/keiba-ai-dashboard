@@ -3,7 +3,7 @@ from html import escape
 from .lineup_four_axes import numeric
 
 
-def lanes_html(view, cells):
+def active_field(view, cells):
     field = []
     for horse in view:
         row = cells[str(horse['no'])]
@@ -15,6 +15,31 @@ def lanes_html(view, cells):
         if row.get('current_trend') and all(numeric(row.get(k)) for k in ('run_latest','run_middle')):
             row['gain'] = row['run_latest'] - row['run_middle']
         field.append(row)
+    return field
+
+
+def indicator_leaders(field):
+    for key,label in [('ability','純能力'),('gain','前走指数の上昇幅'),('jockey_place_rate','騎手複勝率'),
+                      ('distance','距離指数'),('course','コース指数'),('star','同場同距離指数')]:
+        valid = [r for r in field if numeric(r.get(key))]
+        if key == 'gain':
+            valid = [r for r in valid if r[key]>0]
+        if key == 'jockey_place_rate':
+            valid = [r for r in valid if numeric(r.get('jockey_sample_size')) and r['jockey_sample_size']>0]
+        valid.sort(key=lambda r:(-r[key],r['no']))
+        yield key, label, valid[:3]
+
+
+def leader_positions(view, cells):
+    positions = {}
+    for key, _, leaders in indicator_leaders(active_field(view, cells)):
+        for i, row in enumerate(leaders, 1):
+            positions.setdefault(str(row['no']), {})[key] = i
+    return positions
+
+
+def lanes_html(view, cells):
+    field = active_field(view, cells)
     if not field:
         return ''
 
@@ -46,16 +71,9 @@ def lanes_html(view, cells):
             html.append(chip(r, f'{pos}番手' if pos else '未取得'))
         html.append('</div>')
     html.append('</div><div class="flow-top"><strong>項目別 上位3頭</strong>')
-    for key,label in [('ability','純能力'),('gain','前走指数の上昇幅'),('jockey_place_rate','騎手複勝率'),
-                      ('distance','距離指数'),('course','コース指数'),('star','同場同距離指数')]:
-        valid = [r for r in field if numeric(r.get(key))]
-        if key == 'gain':
-            valid = [r for r in valid if r[key]>0]
-        if key == 'jockey_place_rate':
-            valid = [r for r in valid if numeric(r.get('jockey_sample_size')) and r['jockey_sample_size']>0]
-        valid.sort(key=lambda r:(-r[key],r['no']))
+    for key,label,valid in indicator_leaders(field):
         html.append(f'<div class="flow-stat"><h4>{label}</h4>')
-        for r in valid[:3]:
+        for r in valid:
             detail = f"{r[key]:g}"
             if key == 'jockey_place_rate':
                 detail += f"%（{r['jockey_sample_size']}走）"

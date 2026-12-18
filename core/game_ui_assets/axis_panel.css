@@ -66,3 +66,12 @@
 #axis-panel .ax-pick-stats>div{background:#f2f6fa;border-radius:6px;padding:9px}
 
 @media(max-width:540px){#axis-panel .ax-filters{grid-template-columns:minmax(0,1fr)}}
+#axis-panel .ax-pick.ax-c4,#axis-panel .ax-grid .ax-c4-review{--tone:#fff2cb;--ink:#795302}
+#axis-panel .ax-c5{--tone:#d9f3fa;--ink:#145775}
+.flow-stat .flow-rating{font-size:11px;font-style:normal;font-weight:700;padding:2px 4px;border-radius:4px;background:#efeaff;color:#604189;white-space:nowrap}
+.flow-stat .flow-rating[data-role="0"]{background:#deedff;color:#215988}
+.flow-stat .flow-rating[data-role="1"]{background:#def4ed;color:#116856}
+.flow-stat .flow-rating[data-role="2"],.flow-stat .flow-rating[data-role="4"]{background:#fff0d5;color:#865214}
+.flow-stat .flow-rating[data-role="5"]{background:#d9f3fa;color:#145775}
+.flow-stat button[data-flow-no]{flex-wrap:wrap}
+.flow-stat button[data-flow-no] span{min-width:min(10em,60%);white-space:normal;overflow-wrap:anywhere}

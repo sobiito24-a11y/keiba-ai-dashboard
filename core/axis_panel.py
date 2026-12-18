@@ -167,7 +167,12 @@ def panel_html(view, cells, race_key):
         ready = (kind in ("new_reference", "replay") and len(rows) == len(view)
                  and all(type(v) is int for v in layers.values())
                  and sorted(layers.values()) == list(range(1,len(view)+1)))
+        from .position_lanes import leader_positions
+        leaders = leader_positions(view, cells)
         for r in rows:
+            r["leaders"] = leaders.get(r["no"], {})
+            delta = active[r["no"]].get("weight_delta")
+            r["delta"] = delta if numeric(delta) else None
             r.update(evidence(active[r["no"]], stars))
             r["pick"] = pickup_facts(active[r["no"]], stars)
             r["layer"] = layers[r["no"]] if ready else None
@@ -187,6 +192,7 @@ def panel_html(view, cells, race_key):
     <div class="ax-pick-cards"></div>
     <details class="ax-pick-help"><summary>選出条件と過去の成績を見る</summary>
     <p>純能力3位以内、★同場同距離3位以内（4頭以上判明）、前走3着以内、想定4角4番手以内のうち2項目以上。AI1位は軸候補、2〜3位は相手候補、4〜6位は3層AIも3位以内なら注目候補。別枠の穴候補は水色の適性・展開に該当する馬。重複時は注目候補を優先します。</p>
+    <p>実力再注目馬はAI4位以下で純能力が項目別上位3頭に入り、同場同距離も上位、または計3項目以上が上位の馬です。距離指数が上位3頭で前走より斤量が2kg以上軽い馬もAI順位を問わず参考表示します。上位は想定隊列の右欄と同じ集計で、同値は馬番順。既存の候補を優先し、重複時は理由を併記します。参考条件はAI順位や過去成績に加算しません。</p>
     <div class="ax-pick-stats"></div>
     <p>2026年11月25日〜12月17日の保存10日分（地方297R・中央68R）。各分類で過去に選ばれた馬の成績です。1着率は勝馬判明分のみ。比較は同一レース・同じ頭数で各順位帯の先頭から選択。穴候補は資料不足で集計外。学習期間を含むため、個々の馬の予測確率や将来の成績は示しません。</p></details>
     </section>
