@@ -75,3 +75,16 @@
 .flow-stat .flow-rating[data-role="5"]{background:#d9f3fa;color:#145775}
 .flow-stat button[data-flow-no]{flex-wrap:wrap}
 .flow-stat button[data-flow-no] span{min-width:min(10em,60%);white-space:normal;overflow-wrap:anywhere}
+#axis-panel .ax-c6,.flow-stat .flow-rating[data-role="6"]{--tone:#e3f3ee;--ink:#14634d;background:var(--tone);color:var(--ink)}
+#axis-panel .ax-pick.ax-c6{background:white}
+#axis-panel .ax-swap{background:#f4f8fb;border:1px solid #d3e1ec;border-radius:8px;padding:10px;margin:8px 0}
+#axis-panel .ax-five,#axis-panel .ax-five-chip{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#axis-panel .ax-five{gap:8px;margin-bottom:6px}
+#axis-panel .ax-five-chip{padding:4px 8px;border:1px solid #dce5ec;border-radius:6px;background:white;font-size:13px}
+#axis-panel .ax-five-chip small{color:#14634d}
+#axis-panel .ax-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+#axis-panel .ax-pair>div{border-left:3px solid #138174;background:white;padding:8px 12px;overflow-wrap:anywhere}
+#axis-panel .ax-pair>div+div{border-color:#8696a7}
+#axis-panel .ax-pair b{color:#476175;font-size:12px}
+#axis-panel .ax-pair .ax-horse{margin:4px 0}
+@media(max-width:600px){#axis-panel .ax-pair{grid-template-columns:1fr}}

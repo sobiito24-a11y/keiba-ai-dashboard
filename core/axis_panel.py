@@ -169,7 +169,10 @@ def panel_html(view, cells, race_key):
             r["pick"] = pickup_facts(active[r["no"]], stars)
             r["layer"] = layers[r["no"]] if ready else None
         from .game_race_ui import FRAME_COLORS
-        data = dict(rows=rows, frameColors=FRAME_COLORS, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
+        central_flat = view[0].get("mode") == "jra" and not any(
+            "障" in str(ctx.get(key) or "") for key in ("surface", "race_name", "race_data", "distance_label"))
+        central_help = ("<p>中央平地では、AI4〜6位で上の4条件のうち2つ以上を満たし、既存候補に入らなかった馬も「中央追加」に表示します。3層順位は問いません。追加分は下の過去実績の集計外です。</p>" if central_flat else "")
+        data = dict(centralFlat=central_flat, rows=rows, frameColors=FRAME_COLORS, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
                     race=str(ctx.get("race_id") or race_key), withdrawn=len(rows)!=len(view))
         payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     except Exception:
@@ -182,9 +185,12 @@ def panel_html(view, cells, race_key):
     <div class="ax-pick-heading"><strong>注目馬ピックアップ</strong>
     <span class="ax-pick-count"></span><button type="button" data-pick-only aria-pressed="false">注目馬だけ比較</button></div>
     <div class="ax-pick-cards"></div>
+    <div class="ax-swap" hidden aria-label="5頭比較と入替候補"></div>
     <details class="ax-pick-help"><summary>選出条件と過去の成績を見る</summary>
     <p>純能力3位以内、★同場同距離3位以内（4頭以上判明）、前走3着以内、想定4角4番手以内のうち2項目以上。想定4角は選出条件にのみ使用し、番手は下の展開欄に表示します。AI1位は軸候補、2〜3位は相手候補、4〜6位は3層AIも3位以内なら注目候補。別枠の穴候補は水色の適性・展開に該当する馬。重複時は注目候補を優先します。</p>
     <p>実力再注目馬はAI4位以下で純能力が項目別上位3頭に入り、同場同距離も上位、または計3項目以上が上位の馬です。距離指数が上位3頭で前走より斤量が2kg以上軽い馬もAI順位を問わず参考表示します。上位は想定隊列の右欄と同じ集計で、同値は馬番順。既存の候補を優先し、重複時は理由を併記します。参考条件はAI順位や過去成績に加算しません。穴候補・実力再注目馬・斤量減の優位性は未確定です。</p>
+    {central_help}
+    <p>5頭比較では、候補をAI順に最大5頭選び、不足分は残りのAI上位馬で補います。上昇注目馬は前走指数の上昇幅1位かつ騎手複勝率が上位3頭。展開適性注目馬は想定4角4番手以内かつ距離・コース・同場同距離のいずれかが上位3頭。5頭以外から上昇を優先し、同条件ならAI上位を1頭表示します。外れるのは軸候補以外のAI最下位です。地方では外れる馬が3層3位以内なら見送ります。中央は両馬を比較できます。自動変更はありません。</p>
     <div class="ax-pick-stats"></div>
     <p>2026年11月25日〜12月17日の保存10日分（地方297R・中央68R）。各分類で過去に選ばれた馬の成績です。1着率は勝馬判明分のみ。比較は同一レース・同じ頭数で各順位帯の先頭から選択。穴候補は資料不足で集計外。学習期間を含むため、個々の馬の予測確率や将来の成績は示しません。</p></details>
     </section>

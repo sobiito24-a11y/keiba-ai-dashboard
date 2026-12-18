@@ -272,7 +272,7 @@ assert.deepEqual(view(),[3,6,9,10]);
 def test_axis_review_keeps_original_group_and_requires_known_weight():
     js = JS.with_name("axis_panel.js").read_text(encoding="utf-8")
     node_check("""
-const ai=r=>r.ai, layer=r=>r.layer, high=n=>n>=1 && n<=3;
+const data={centralFlat:false}, ai=r=>r.ai, layer=r=>r.layer, high=n=>n>=1 && n<=3;
 """ + js[js.index("  const fields={ability:"):js.index("  function syncLeaders")] + """
 const r={ai:3,leaders:{distance:3},pick:{last:"2着",corner:11},delta:-3};
 assert.equal(classify(r).group,5);
@@ -290,4 +290,22 @@ assert.equal(front.group,1);
 assert.deepEqual(front.notes,['前走1着']);
 assert.equal(classify({...ninth,leaders:{ability:1}}),null);
 assert.equal(classify({...ninth,ai:5,layer:2}).group,2);
+const late={ai:6,pure:2,layer:5,pick:{last:'2着'},leaders:{}};
+assert.equal(classify(late),null);
+data.centralFlat=true;
+assert.equal(classify(late).group,6);
+assert.equal(classify({...late,ai:7}),null);
+const runners=Array.from({length:7},(_,i)=>({no:String(i+1),ai:i+1,layer:7-i,pick:{},leaders:{}}));
+runners[5].leaders.course=2;
+runners[5].pick.corner=4;
+runners[6].leaders={gain:1,jockey_place_rate:3};
+const picks=[{r:runners[0],group:0}];
+const plan=compareFive(runners,picks,'nar');
+assert.equal(plan.add.no,'7');
+assert.equal(plan.drop.no,'5');
+assert(plan.hold);
+assert(!compareFive(runners,picks,'jra').hold);
+assert.equal(compareFive(runners.slice(0,6),picks,'nar').add.no,'6');
+assert.equal(compareFive(runners.slice(0,4),picks,'nar'),null);
+assert.equal(compareFive([...runners,runners[0]],picks,'nar'),null);
 """)
