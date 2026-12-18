@@ -1,0 +1,129 @@
+"""Optional read-only view of the existing, pre-filter lineup projection."""
+from datetime import date
+from html import escape
+import json
+import logging
+import re
+
+from .lineup_four_axes import class_notes, numeric
+from .past_race_date import VENUES, history_date
+
+
+def confirmed_jra_gap(source, context):
+    """Panel-only cross-check for legacy NAR snapshots with misdecoded JRA dates."""
+    runs = source.get("_past_runs")
+    if not isinstance(runs, (list, tuple)):
+        return None
+    previous = [r for r in runs if isinstance(r, dict) and r.get("label") == "前走"]
+    if len(previous) != 1:
+        return None
+    r = previous[0]
+    rid = str(r.get("race_id"))
+    if not re.fullmatch(r"20[0-9]{10}", rid) or rid[4:6] not in VENUES:
+        return None
+    if not re.fullmatch(r"[1-9][0-9]?", str(r.get("position"))):
+        return None
+    try:
+        day = date.fromisoformat(str(context.get("race_date") or context.get("date"))[:10])
+        prev = date.fromisoformat(str(history_date(r)))
+        gap = (day-prev).days
+        if (gap > 0 and gap == float(source.get("_days_since_last"))
+                and prev.strftime("%m/%d") == r.get("previous_date")
+                and str(r.get("race_date")) == f"{rid[:4]}-{rid[6:8]}-{rid[8:10]}"
+                and str(r.get("race_date")) != prev.isoformat()):
+            return (prev.isoformat(), gap)
+    except (ValueError, TypeError):
+        return None
+    return None
+
+
+def _row(h, row, labels, day, complete):
+    def val(key, suffix=""):
+        x = row.get(key)
+        if numeric(x):
+            return f"{x:g}{suffix}"
+        return str(x) + suffix if x else "—"
+
+    mode = h.get("mode")
+    body = f"{mode}_body_weight"
+    lo, hi = row.get(body+"_min"), row.get(body+"_max")
+    band = "—"
+    if numeric(lo) and numeric(hi) and lo <= hi:
+        band = (f"{lo:g}〜{hi:g}" if lo != hi else f"{lo:g}") + "kg"
+    runs = (h.get("explorer_facts") or {}).get("runs") or []
+    prev = next((r for r in runs if r.get("label") == "前走"), {})
+    venue = str(prev.get("venue") or "").removesuffix("競馬場")
+    finish = re.fullmatch(r"([1-9]\d*)着", val("run_latest_finish"))
+    dated = str(prev.get("date") or "")
+    valid = bool(day and re.fullmatch(r"\d{4}-\d{2}-\d{2}", dated) and dated < day)
+    central = (mode == "nar" and valid and venue in VENUES.values()
+               and row.get("run_latest_historical_jra") and finish and int(finish[1]) >= 6)
+    rest = row.get("rest_days")
+    proof = h.get("axis_jra_gap")
+    repaired = mode == "nar" and rest is None and valid and proof and proof[0] == dated
+    if repaired:
+        rest = proof[1]
+    rank = row.get("ability_rank") if complete else None
+    n = row.get("running_late_n")
+    late = f"{row['running_late_count']}/{n}走" if n and numeric(row.get('running_late_count')) else "—"
+    delta = row.get("weight_delta")
+    change = f"（{delta:+g}kg）" if numeric(delta) else ""
+    return dict(
+        no=str(h["no"]), name=str(h["name"]), frame=row.get("frame"),
+        ai=row.get("unified_ai_display_rank"), pure=rank,
+        prev=venue+finish[0] if central else None, rest=rest,
+        power=[val("ability")+"　"+(f"{rank:g}位" if rank else "順位未確認"),
+               *[label for _, label in labels]],
+        fit=["★同場同距離 "+val("star")+"　"+val("star_rank","位"),
+             "距離 "+val("distance")+"　コース "+val("course"),
+             "同条件実績 "+val("record_venue_distance")],
+        form=[f"{rest:g}日ぶり" + ("（前走日照合）" if repaired else "") if rest else "間隔未確認",
+              " → ".join(val("run_"+k+"_finish") for k in ("old","middle","latest")),
+              "今回 "+val(body,"kg")+" ／ 連対時 "+band],
+        pace=[val("style")+"　序盤 "+val("start_rank")+" → 4角 "+val("corner"),
+              val("jockey")+"　"+val("weight","kg")+change, "上がり3位以内 "+late],
+        history=["　".join(val("run_"+k+"_"+part) for part in ("date","condition","class","finish"))
+                 for k in ("latest","middle","old")])
+
+
+def panel_html(view, cells, race_key):
+    if not view:
+        return ""
+    try:
+        ctx = view[0].get("race_context") or {}
+        raw = ctx.get("race_date") or ctx.get("date") or ctx.get("開催日")
+        try:
+            day = date.fromisoformat(str(raw)[:10].replace("/", "-")).isoformat()
+        except ValueError:
+            day = ""
+        active = {k:r for k,r in cells.items() if not r.get("withdrawn")}
+        labels = class_notes(active)
+        complete = all(numeric(r.get("ability")) for r in active.values())
+        rows = [_row(h, active[str(h["no"])], labels[str(h["no"])], day, complete)
+                for h in view if str(h["no"]) in active]
+        data = dict(rows=rows, day=day, mode=view[0].get("mode"),
+                    race=str(ctx.get("race_id") or race_key), withdrawn=len(rows)!=len(view))
+        payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+    except Exception:
+        logging.getLogger(__name__).exception("Optional comparison unavailable")
+        return '<p>4軸比較のデータを確認できませんでした。</p>'
+    return f"""<details id="axis-panel" data-source="{escape(payload, quote=True)}">
+    <summary>4軸比較　<span>純能力・適性・状態・展開</span></summary>
+
+    <div class="ax-filters"></div>
+    <details class="ax-import"><summary>3層AIを表示する（5方式の predictions.csv）</summary>
+    <label>予測CSVを選択 <input type="file" accept=".csv"></label>
+    <button type="button" data-clear>解除</button>
+    <p role="status"></p>
+    <p>この画面内でのみ読み込みます。CSV使用中のAI順はファイル内の従来AI順位です。発走前の生成やハッシュの監査は行いません。</p>
+    </details>
+    <div class="ax-tools">
+    <strong aria-live="polite"></strong>
+    <button type="button" data-reset>全頭表示</button>
+    <label><input type="checkbox"> 注目馬のみ</label>
+    <select aria-label="4軸比較の並び順"><option value="ai">AI順</option>
+    <option value="pure">純能力順</option><option value="layer">3層AI順</option>
+    <option value="no">馬番順</option></select></div>
+    <div class="ax-list"></div>
+    <p>馬名の行から近3走を開けます。「前走日照合」は中央の前走年月日を新聞の月日・レースIDの年・保存日数で照合した参考値です。実績は1着・2着・3着・着外の順。未確認は「—」。取消・除外は対象外です。馬一覧の選択・評価は変わりません。</p>
+</details>"""

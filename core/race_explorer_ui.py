@@ -284,7 +284,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.17-four-axes-11"
+COMPARISON_UI_RELEASE = "2026.12.18-axis-panel-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -748,6 +748,7 @@ def compact_horse_note(horse, cells):
 
 def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
     from .postrace_review_ui import review_html
+    from .axis_panel import panel_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, odds_status
     from .race_condition_index_display import restore_display_indices
     view = restore_display_indices(view)
@@ -768,10 +769,10 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
                    names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])], score_only=score_mode) if compact else detail_html(h)) for h in view],
                    tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
     data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css'))
-    script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js'))
+    css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css', 'axis_panel.css'))
+    script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js', 'axis_panel.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +odds_status(view)+('' if score_mode else course_html(view, cells))+lineup_html(view, projection=(schema,cells))
+            +odds_status(view)+('' if score_mode else course_html(view, cells))+panel_html(view, cells, race_key)+lineup_html(view, projection=(schema,cells))
             +'<details class="basic-detail-panel" id="additional-evidence"><summary>追加の実績・展開資料（参考）</summary>'
             +class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)+'</details>'
             +(review_html(view, postrace) if postrace else '')

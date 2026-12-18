@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.17-four-axes-11" in lineup.select_one(".comparison-release").text
+    assert "2026.12.18-axis-panel-1" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1842,3 +1842,28 @@ def test_turn_partial_excludes_mixed_venues_and_straight_course():
                  dict(venue="新潟",surface="芝",distance=1000,date="2026-12-02",finish=1),
                  dict(venue="盛岡",surface="芝",distance=1600,date="2026-12-03",finish=2)]))
     assert partial_turn(h) is None
+
+
+def test_axis_panel_is_independent_and_collapsed():
+    _, _, _, view = field('nar', 6)
+    before = deepcopy(view)
+    doc = BeautifulSoup(document(view, '202610220101', compact=True), 'html.parser')
+    panel = doc.select_one('#axis-panel')
+    assert not panel.has_attr('open')
+    assert not panel.select('[data-user-check], [name=lineup-view]')
+    assert len(json.loads(panel['data-source'])['rows']) == 6
+    assert doc.select_one('#lineup-view-all').has_attr('checked')
+    assert len(doc.select('#lineup-workspace [data-user-check]')) == 6
+    assert view == before
+
+
+def test_axis_legacy_jra_date_requires_agreement():
+    from core.axis_panel import confirmed_jra_gap
+    run = dict(label='前走', race_id='202604030305', race_date='2026-03-03',
+               previous_date='08/29', racecourse='新潟', position=11)
+    ctx = dict(race_date='2026-12-17')
+    source = dict(_past_runs=[run], _days_since_last=110)
+    assert confirmed_jra_gap(source, ctx) == ('2026-08-29', 110)
+    assert confirmed_jra_gap(dict(source, _days_since_last=109), ctx) is None
+    for bad in (dict(position='取消'), dict(racecourse='東京'), dict(previous_date='')):
+        assert confirmed_jra_gap(dict(source, _past_runs=[dict(run, **bad)]), ctx) is None
