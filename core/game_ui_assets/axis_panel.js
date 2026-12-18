@@ -15,6 +15,14 @@
   const find = selector => root.querySelector(selector);
   const data = JSON.parse(root.dataset.source);
   const rows = data.rows, filters = find('.ax-filters'), list = find('.ax-list');
+  // A warm Streamlit worker may serve the previous panel markup with current assets.
+  for(const r of rows) {
+    r.leaders ??= {};
+    r.pick ??= {};
+    r.pick.checks ??= [];
+    r.materials ??= [];
+  }
+  data.history ??= {};
   const sort = find('select'), only = find('[type=checkbox]'), file = find('[type=file]');
   let ranks = null, selected = -1, revision = 0;
   const ai = r => ranks ? ranks.get(r.no).old : r.ai;
@@ -102,6 +110,7 @@
   }
   function showComparison(picks) {
     const box=find('.ax-swap');
+    if(!box) return;
     box.replaceChildren();
     const plan=compareFive(rows,picks,data.mode);
     box.hidden=!plan || data.withdrawn || (data.mode==='jra' && !data.centralFlat);
@@ -154,8 +163,7 @@
   function renderPicks(key) {
     const picks=rows.map(classify).filter(Boolean).sort((a,b)=>a.group-b.group || ai(a.r)-ai(b.r));
     if(only.checked) picks.sort((a,b)=>key(a.r)-key(b.r)||a.r.no-b.r.no);
-    syncLeaders(picks);
-    showComparison(picks);
+
     const cards=find('.ax-pick-cards'), stats=find('.ax-pick-stats');
     cards.replaceChildren();
     stats.replaceChildren();
@@ -188,6 +196,14 @@
       if(caveats.length) node(card,'small','確認点　'+caveats.join('・'),'ax-caution');
       const h=data.history[labels[group]];
       if(h && h.n>0) node(card,'small','過去3着内 '+pct(h.hit,h.n),'ax-pick-rate');
+    }
+    try { syncLeaders(picks); }
+    catch(error) { console.warn('項目別バッジを表示できません',error); }
+    try { showComparison(picks); }
+    catch(error) {
+      const panel=find('.ax-swap');
+      if(panel) panel.hidden=true;
+      console.warn('5頭比較を表示できません',error);
     }
     return picks.map(x=>x.r);
   }
@@ -323,6 +339,10 @@
   find('[data-reset]').onclick=reset;
   only.onchange=()=>{selected=-1;draw();};
   sort.onchange=draw;
-  syncLeaders(rows.map(classify).filter(Boolean));
   root.addEventListener('toggle',()=>{if(root.open && !list.children.length) draw();});
+  if(root.open) draw();
+  else {
+    try { syncLeaders(rows.map(classify).filter(Boolean)); }
+    catch(error) { console.warn('項目別バッジを表示できません',error); }
+  }
 })();
