@@ -18,13 +18,14 @@
   const sort = find('select'), only = find('[type=checkbox]'), file = find('[type=file]');
   let ranks = null, selected = -1, revision = 0;
   const ai = r => ranks ? ranks.get(r.no).old : r.ai;
-  const layer = r => ranks?.get(r.no)?.layer;
+  const layer = r => ranks ? ranks.get(r.no).layer : r.layer;
   const high = n => n >= 1 && n <= 3;
   const conditions = [
     ['純能力上位・AI4位以下','純能力3位以内',r => high(r.pure) && ai(r)>=4, r => '純能力'+r.pure+'位・AI'+ai(r)+'位'],
     ['前走中央で6着以下','地方出走・純能力3位以内',r => high(r.pure) && r.prev,r => '前走'+r.prev],
     ['休み明けの上位馬','70日以上・純能力3位以内',r => high(r.pure) && r.rest>=70,r => '休み明け '+r.rest+'日'],
-    ['3層AIで上位に浮上','AI4〜6位・3層AI3位以内',r => ai(r)>=4 && ai(r)<=6 && high(layer(r)),r => '3層AI '+layer(r)+'位']
+    ['3層AIで上位に浮上','AI4〜6位・3層AI3位以内',r => ai(r)>=4 && ai(r)<=6 && high(layer(r)),r => '3層AI '+layer(r)+'位'],
+    ['適性・展開（参考）','AI4位以下・同条件＋4角＋末脚',r => ai(r)>=4 && r.match===true,()=> '適性・展開／参考']
   ];
   function node(parent, tag, text, cls) {
     const el = document.createElement(tag);
@@ -39,22 +40,30 @@
       const hits = rows.filter(test);
       const missing = [!rows.some(r=>ai(r)) || !rows.some(r=>r.pure),
         data.mode!=='nar' || !rows.some(r=>r.pure),
-        !rows.some(r=>r.pure && r.rest), !ranks][i];
+        !rows.some(r=>r.pure && r.rest), !ranks && !data.layerKind,
+        !rows.some(r=>ai(r)>=4 && r.match!=null)][i];
       const b = node(filters,'button',null,'ax-c'+i);
       b.type = 'button';
       b.setAttribute('aria-pressed',String(i===selected));
       node(b,'b',label);
       node(b,'small',hint);
-      node(b,'span',missing ? (i===3?'予測CSV未読込':i===1 && data.mode!=='nar'?'地方のみ':'未確認') :
-        hits.length ? hits.map(r=>r.no+'番').join('　') : '該当なし');
+      node(b,'span',missing ? (i===3?'3層未取得':i===1 && data.mode!=='nar'?'地方のみ':'未確認') :
+        hits.length ? hits.map(r=>r.no+'番').join('　') :
+        i===4 && rows.some(r=>ai(r)>=4 && r.match==null) ? '一部判定保留':'該当なし');
       b.disabled = missing || !hits.length;
       b.onclick = () => {selected = selected===i ? -1:i; only.checked=false; draw();};
     });
-    sort.querySelector('[value=layer]').disabled = !ranks;
+    sort.querySelector('[value=layer]').disabled = !ranks && !data.layerKind;
+    const pool=rows.filter(r=>ai(r)>=4);
+    const unknown=pool.filter(r=>r.match==null).length;
+    find('.ax-cover').textContent=pool.length ?
+      '適性・展開　AI4位以下 '+pool.length+'頭中 '+unknown+'頭は判定保留'+
+      (unknown ? '（同条件・末脚などが未取得。馬一覧の一括更新で補完）':'') : '適性・展開　AI4位以下の対象なし／順位未取得';
     const key = r => Number(({ai:ai(r),pure:r.pure,no:r.no,layer:layer(r)})[sort.value] ?? 999);
     const shown = rows.filter(r => selected>=0 ? conditions[selected][2](r) :
       !only.checked || conditions.some(c=>c[2](r))).sort((a,b)=>key(a)-key(b)||a.no-b.no);
-    find('.ax-tools strong').textContent = (ranks ? ranks.kind+'・従来AI使用　':'馬一覧のAI使用　')+shown.length+'/'+rows.length+'頭';
+    find('.ax-tools strong').textContent = (ranks ? ranks.kind+'・CSV順位　':data.layerKind==='replay'?'3層AI 再計算（参考）　':
+      data.layerKind==='new_reference'?'3層AI 生成時保存　':'3層AI未取得　')+shown.length+'/'+rows.length+'頭';
     list.replaceChildren();
     const headers=['馬番・馬名','純能力','適性','状態','展開','注目理由'];
     const head=node(list,'div',null,'ax-grid ax-header');
@@ -74,6 +83,10 @@
       });
       const badges=node(grid,'div');
       conditions.forEach((c,i)=>{ if(c[2](r)) node(badges,'span',c[3](r),'ax-c'+i); });
+      if (badges.childElementCount) {
+        if (high(layer(r)) && !conditions[3][2](r)) node(badges,'span','3層AI '+layer(r)+'位','ax-c3');
+        r.materials.forEach(v=>node(badges,'span',v,'ax-note'));
+      }
       if(!badges.childElementCount) badges.textContent='—';
       const past=node(entry,'div',null,'ax-history');
       r.history.forEach((line,i)=>node(past,'div',['前走','2走前','3走前'][i]+'　'+line));

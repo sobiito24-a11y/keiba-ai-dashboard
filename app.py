@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.18-axis-panel-2"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.18-axis-panel-3"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1974,6 +1974,8 @@ def render_game_prediction(result, *, show_header=False):
                 st.caption("旧保存入力からAI評価順を再計算。当初予想とは区別して記録します。")
             elif not score_packet.get("prospective_candidate"):
                 st.caption("学習・評価期間内の参考計算。事前検証の成績には含めません。")
+    from core.axis_model.display import attach as attach_axis_layer
+    view = attach_axis_layer(view, getattr(result, "_axis_layer_display", None))
     result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))

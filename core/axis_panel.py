@@ -37,6 +37,32 @@ def confirmed_jra_gap(source, context):
     return None
 
 
+def evidence(row, star_count):
+    """Unknowns stay unknown. Only complete career counts qualify."""
+    record = re.fullmatch(r"(\d+)-(\d+)-(\d+)-(\d+)（(?:中央)?通算）",
+                          str(row.get("record_venue_distance") or ""))
+    fit = None
+    if record:
+        counts = list(map(int, record.groups()))
+        fit = sum(counts) >= 2 and 2 * sum(counts[:3]) >= sum(counts)
+    late, starts = row.get("running_late_count"), row.get("running_late_n")
+    kick = (2 * late >= starts if numeric(late) and numeric(starts)
+            and starts >= 1 and 0 <= late <= starts else None)
+    corner, star = row.get("corner"), row.get("star_rank")
+    front = 1 <= corner <= 4 if numeric(corner) and corner > 0 else None
+    notes = []
+    if star_count >= 4 and numeric(row.get("star")) and numeric(star) and 1 <= star <= 3:
+        notes.append(f"★同条件{star:g}位")
+    if fit:
+        notes.append(f"同条件3着内 {sum(counts[:3])}/{sum(counts)}走")
+    if front:
+        notes.append(f"想定4角{corner:g}番手")
+    if kick:
+        notes.append(f"上がり3位内 {late:g}/{starts:g}走")
+    checks = (fit, front, kick)
+    return dict(materials=notes, match=False if False in checks else None if None in checks else True)
+
+
 def _row(h, row, labels, day, complete):
     def val(key, suffix=""):
         x = row.get(key)
@@ -101,7 +127,16 @@ def panel_html(view, cells, race_key):
         complete = all(numeric(r.get("ability")) for r in active.values())
         rows = [_row(h, active[str(h["no"])], labels[str(h["no"])], day, complete)
                 for h in view if str(h["no"]) in active]
-        data = dict(rows=rows, day=day, mode=view[0].get("mode"),
+        stars = sum(numeric(r.get("star")) for r in active.values())
+        layers = {str(h["no"]):h.get("axis_layer") for h in view}
+        kind = view[0].get("axis_kind")
+        ready = (kind in ("new_reference", "replay") and len(rows) == len(view)
+                 and all(type(v) is int for v in layers.values())
+                 and sorted(layers.values()) == list(range(1,len(view)+1)))
+        for r in rows:
+            r.update(evidence(active[r["no"]], stars))
+            r["layer"] = layers[r["no"]] if ready else None
+        data = dict(rows=rows, day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
                     race=str(ctx.get("race_id") or race_key), withdrawn=len(rows)!=len(view))
         payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     except Exception:
@@ -111,7 +146,7 @@ def panel_html(view, cells, race_key):
     <summary>4軸比較　<span>純能力・適性・状態・展開</span></summary>
 
     <div class="ax-filters"></div>
-    <details class="ax-import"><summary>3層AIを表示する（5方式の predictions.csv）</summary>
+    <details class="ax-import"><summary>別の5方式CSVと比較（任意）</summary>
     <label>予測CSVを選択 <input type="file" accept=".csv"></label>
     <button type="button" data-clear>解除</button>
     <p role="status"></p>
@@ -124,6 +159,7 @@ def panel_html(view, cells, race_key):
     <select aria-label="4軸比較の並び順"><option value="ai">AI順</option>
     <option value="pure">純能力順</option><option value="layer">3層AI順</option>
     <option value="no">馬番順</option></select></div>
+    <p class="ax-cover"></p>
     <div class="ax-list"></div>
-    <p>馬名の行から近3走を開けます。「前走日照合」は中央の前走年月日を新聞の月日・レースIDの年・保存日数で照合した参考値です。実績は1着・2着・3着・着外の順。未確認は「—」。取消・除外は対象外です。馬一覧の選択・評価は変わりません。</p>
+    <p>水色は未検証の参考条件。AI4位以下、同場同距離2走以上で3着内50%以上、想定4角4番手以内、確認できた近3走の上がり3位以内50%以上。末脚1走のみの場合も分母を表示します。好材料の個別表示は抽出条件に追加しません。3層AIは参考表示で前向き試験への登録は行いません。馬名から近3走を開けます。「前走日照合」は中央の前走年月日を新聞の月日・レースIDの年・保存日数で照合した参考値です。実績は1着・2着・3着・着外の順。未確認は「—」。取消・除外は対象外です。馬一覧の選択・評価は変わりません。</p>
 </details>"""
