@@ -22,6 +22,7 @@
   const high = n => n >= 1 && n <= 3;
   const conditions = [
     ['純能力上位・AI4位以下','純能力3位以内',r => high(r.pure) && ai(r)>=4, r => '純能力'+r.pure+'位・AI'+ai(r)+'位'],
+    data.centralFlat?['中央追加','AI4〜6位・好材料2つ以上',r=>classify(r)?.group===6,r=>'中央追加・AI'+ai(r)+'位']:
     ['前走中央で6着以下','地方出走・純能力3位以内',r => high(r.pure) && r.prev,r => '前走'+r.prev],
     ['休み明けの上位馬','70日以上・純能力3位以内',r => high(r.pure) && r.rest>=70,r => '休み明け '+r.rest+'日'],
     ['3層AIで上位に浮上','AI4〜6位・3層AI3位以内',r => ai(r)>=4 && ai(r)<=6 && high(layer(r)),r => '3層AI '+layer(r)+'位'],
@@ -47,8 +48,8 @@
     label.append(document.createTextNode(r.name));
   }
   const pickOnly = find('[data-pick-only]');
-  const labels = ['軸候補','相手候補','注目候補','穴候補','実力再注目馬','斤量減・距離上位'];
-  const shortLabels=['軸','相手','注目','穴','再注目','斤量減'];
+  const labels = ['軸候補','相手候補','注目候補','穴候補','実力再注目馬','斤量減・距離上位','中央追加'];
+  const shortLabels=['軸','相手','注目','穴','再注目','斤量減','中央追加'];
   const fields={ability:'純能力',gain:'上昇幅',jockey_place_rate:'騎手複勝率',distance:'距離指数',course:'コース指数',star:'同場同距離'};
   function review(r,rank) {
     const top=r.leaders, count=Object.keys(top).length;
@@ -74,10 +75,64 @@
     else if(signals>=2 && rank<=6 && high(layer(r))) group=2;
     else if(rank>=4 && r.match===true) group=3;
     else if(extra.group!==null) group=extra.group;
+    else if(data.centralFlat && rank>=4 && rank<=6 && signals>=2) group=6;
     else return null;
     const notes=[...new Set([...evidence.filter(t=>!(extra.group===4 && t.startsWith('★同条件'))),
       ...(r.match && rank>=4?r.materials:[]),...extra.reasons])];
     return {r,group,notes};
+  }
+  function watch(r) {
+    const t=r.leaders, out=[];
+    if(t.gain===1 && high(t.jockey_place_rate))
+      out.push({kind:'上昇注目馬',why:'指数上昇幅1位・騎手複勝率'+t.jockey_place_rate+'位'});
+    const fit=['distance','course','star'].filter(k=>high(t[k])).map(k=>fields[k]+t[k]+'位');
+    if(r.pick.corner>=1 && r.pick.corner<=4 && fit.length)
+      out.push({kind:'展開適性注目馬',why:fit.join('・')});
+    return out;
+  }
+  function compareFive(field,picks,mode) {
+    const ordered=field.slice().sort((a,b)=>ai(a)-ai(b));
+    if(ordered.length<5 || !ordered.every((r,i)=>ai(r)===i+1)) return null;
+    const picked=new Map(picks.map(p=>[p.r.no,p.group]));
+    const five=[...ordered.filter(r=>picked.has(r.no)),...ordered.filter(r=>!picked.has(r.no))].slice(0,5);
+    const outside=ordered.filter(r=>!five.includes(r) && watch(r).length);
+    const add=outside.find(r=>watch(r)[0].kind==='上昇注目馬') || outside[0];
+    const drop=ordered.slice().reverse().find(r=>five.includes(r) && picked.get(r.no)!==0);
+    return {five,picked,add,drop,hold:mode==='nar' && drop && high(layer(drop))};
+  }
+  function showComparison(picks) {
+    const box=find('.ax-swap');
+    box.replaceChildren();
+    const plan=compareFive(rows,picks,data.mode);
+    box.hidden=!plan || data.withdrawn || (data.mode==='jra' && !data.centralFlat);
+    if(box.hidden) return;
+    const {five,picked,add,drop,hold}=plan;
+    const title=node(box,'div',null,'ax-five');
+    node(title,'b','5頭比較');
+    for(const r of five){
+      const chip=node(title,'div',null,'ax-five-chip');
+      horseLabel(chip,r);
+      if(!picked.has(r.no)) node(chip,'small','AI補完');
+      for(const w of watch(r)) node(chip,'small',w.kind);
+    }
+    if(!add || !drop){
+      node(box,'small','5頭以外に入替条件に合う馬はいません。');
+      return;
+    }
+    const pair=node(box,'div',null,'ax-pair');
+    for(const r of [add,drop]){
+      const side=node(pair,'div');
+      node(side,'b',r===add?'追加候補':hold?'残す馬':'入れ替えると外れる馬');
+      horseLabel(side,r);
+      node(side,'small','AI '+ai(r)+'位'+(layer(r)?' ／ 3層AI '+layer(r)+'位':''));
+      if(r===add) {
+        for(const w of watch(r)) node(side,'small',w.kind+'　'+w.why);
+      } else {
+        const pick=picks.find(p=>p.r.no===r.no);
+        node(side,'small',pick?labels[pick.group]+'　'+pick.notes.join('・'):'AI補完');
+      }
+    }
+    node(box,'small',hold?'地方の3層AI上位馬を残すため、入替は見送り。':'比較用の候補です。5頭や自分の選択は変わりません。');
   }
   function syncLeaders(picks) {
     const groups=new Map(picks.map(({r,group})=>[r.no,group]));
@@ -87,8 +142,9 @@
       const r=byNo.get(btn.dataset.flowNo);
       if(!r) return;
       const group=groups.get(r.no), top=high(layer(r));
-      if(group===undefined && !top) return;
-      const text=[shortLabels[group],top?'3層'+layer(r)+'位':''].filter(Boolean).join('・');
+      const extra=watch(r).map(w=>w.kind==='上昇注目馬'?'上昇':'展開');
+      if(group===undefined && !top && !extra.length) return;
+      const text=[shortLabels[group],...extra,top?'3層'+layer(r)+'位':''].filter(Boolean).join('・');
       const badge=node(btn,'em',text,'flow-rating');
       badge.dataset.role=group??'layer';
       badge.title=(labels[group]||'')+(group>=3?'（参考）':'')+(layer(r)?'　3層AI '+layer(r)+'位':'');
@@ -99,6 +155,7 @@
     const picks=rows.map(classify).filter(Boolean).sort((a,b)=>a.group-b.group || ai(a.r)-ai(b.r));
     if(only.checked) picks.sort((a,b)=>key(a.r)-key(b.r)||a.r.no-b.r.no);
     syncLeaders(picks);
+    showComparison(picks);
     const cards=find('.ax-pick-cards'), stats=find('.ax-pick-stats');
     cards.replaceChildren();
     stats.replaceChildren();
@@ -142,7 +199,7 @@
     conditions.forEach(([label, hint, test],i) => {
       const hits = rows.filter(test);
       const missing = [!rows.some(r=>ai(r)) || !rows.some(r=>r.pure),
-        data.mode!=='nar' || !rows.some(r=>r.pure),
+        !data.centralFlat && (data.mode!=='nar' || !rows.some(r=>r.pure)),
         !rows.some(r=>r.pure && r.rest), !ranks && !data.layerKind,
         !rows.some(r=>ai(r)>=4 && r.match!=null)][i];
       const b = node(filters,'button',null,'ax-c'+i);
@@ -188,7 +245,8 @@
         node(badges,'span',labels[pick.group]+(pick.group>=3?'（参考）':''),pick.group===4?'ax-c4-review':'ax-c'+pick.group);
         review(r,ai(r)).reasons.forEach(t=>node(badges,'span',t,'ax-note'));
       }
-      conditions.forEach((c,i)=>{ if(c[2](r)) node(badges,'span',c[3](r),'ax-c'+i); });
+      for(const w of watch(r)) node(badges,'span',w.kind+'　'+w.why,'ax-note');
+      conditions.forEach((c,i)=>{ if(!(data.centralFlat && i===1) && c[2](r)) node(badges,'span',c[3](r),'ax-c'+i); });
       if (badges.childElementCount) {
         if (high(layer(r)) && !conditions[3][2](r)) node(badges,'span','3層AI '+layer(r)+'位','ax-c3');
         r.materials.forEach(v=>node(badges,'span',v,'ax-note'));
