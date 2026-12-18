@@ -171,7 +171,8 @@ def panel_html(view, cells, race_key):
             r.update(evidence(active[r["no"]], stars))
             r["pick"] = pickup_facts(active[r["no"]], stars)
             r["layer"] = layers[r["no"]] if ready else None
-        data = dict(rows=rows, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
+        from .game_race_ui import FRAME_COLORS
+        data = dict(rows=rows, frameColors=FRAME_COLORS, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
                     race=str(ctx.get("race_id") or race_key), withdrawn=len(rows)!=len(view))
         payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     except Exception:

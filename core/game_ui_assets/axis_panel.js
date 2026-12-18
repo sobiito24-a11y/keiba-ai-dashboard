@@ -34,6 +34,18 @@
     parent.append(el);
     return el;
   }
+  function horseLabel(parent,r) {
+    const label=node(parent,'strong',null,'ax-horse');
+    const number=node(label,'span',r.no,'ax-number');
+    const colors=data.frameColors[r.frame];
+    if(Array.isArray(colors)) {
+      number.style.backgroundColor=colors[0];
+      number.style.color=colors[1];
+    }
+    number.title=(Array.isArray(colors)?r.frame+'枠':'枠番未取得')+' · 馬番 '+r.no;
+    number.setAttribute('aria-label',number.title);
+    label.append(document.createTextNode(r.name));
+  }
   const pickOnly = find('[data-pick-only]');
   let picking = false;
   const labels = ['軸候補','相手候補','注目候補','穴候補'];
@@ -80,7 +92,7 @@
       const card=node(cards,'div',null,'ax-pick ax-c'+group);
       const title=node(card,'div');
       node(title,'span',labels[group]+(group===3?'・参考':''));
-      node(title,'strong',r.no+'番 '+r.name);
+      horseLabel(title,r);
       node(card,'small','AI '+ai(r)+'位　3層AI '+(layer(r)?layer(r)+'位':'未確認'));
       node(card,'div',notes.join(' ／ '),'ax-pick-notes');
       const caveats=[...r.pick.checks];
@@ -108,8 +120,8 @@
       b.setAttribute('aria-pressed',String(i===selected));
       node(b,'b',label);
       node(b,'small',hint);
-      node(b,'span',missing ? (i===3?'3層未取得':i===1 && data.mode!=='nar'?'地方のみ':'未確認') :
-        hits.length ? hits.map(r=>r.no+'番').join('　') :
+      if(!missing && hits.length) hits.forEach(r=>horseLabel(b,r));
+      else node(b,'span',missing ? (i===3?'3層未取得':i===1 && data.mode!=='nar'?'地方のみ':'未確認') :
         i===4 && rows.some(r=>ai(r)>=4 && r.match==null) ? '一部判定保留':'該当なし');
       b.disabled = missing || !hits.length;
       b.onclick = () => {picking=false; selected = selected===i ? -1:i; only.checked=false; draw();};
@@ -134,8 +146,7 @@
       const entry=node(list,'details',null,'ax-entry');
       const grid=node(entry,'summary',null,'ax-grid');
       const id=node(grid,'div');
-      node(id,'span',r.no,'ax-number').dataset.frame=r.frame;
-      node(id,'b',r.name);
+      horseLabel(id,r);
       node(id,'small','AI '+rank(ai(r))+'　3層AI '+rank(layer(r)));
       [r.power,r.fit,r.form,r.pace].forEach((lines,i)=>{
         const cell=node(grid,'div');
