@@ -1,0 +1,139 @@
+;(() => {
+  const root = document.getElementById('axis-panel');
+  if (!root) return;
+  const find = selector => root.querySelector(selector);
+  const data = JSON.parse(root.dataset.source);
+  const rows = data.rows, filters = find('.ax-filters'), list = find('.ax-list');
+  const sort = find('select'), only = find('[type=checkbox]'), file = find('[type=file]');
+  let ranks = null, selected = -1, revision = 0;
+  const ai = r => ranks ? ranks.get(r.no).old : r.ai;
+  const layer = r => ranks?.get(r.no)?.layer;
+  const high = n => n >= 1 && n <= 3;
+  const conditions = [
+    ['純能力上位・AI4位以下','純能力3位以内',r => high(r.pure) && ai(r)>=4, r => '純能力'+r.pure+'位・AI'+ai(r)+'位'],
+    ['前走中央で6着以下','地方出走・純能力3位以内',r => high(r.pure) && r.prev,r => '前走'+r.prev],
+    ['休み明けの上位馬','70日以上・純能力3位以内',r => high(r.pure) && r.rest>=70,r => '休み明け '+r.rest+'日'],
+    ['3層AIで上位に浮上','AI4〜6位・3層AI3位以内',r => ai(r)>=4 && ai(r)<=6 && high(layer(r)),r => '3層AI '+layer(r)+'位']
+  ];
+  function node(parent, tag, text, cls) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    parent.append(el);
+    return el;
+  }
+  function draw() {
+    filters.replaceChildren();
+    conditions.forEach(([label, hint, test],i) => {
+      const hits = rows.filter(test);
+      const missing = [!rows.some(r=>ai(r)) || !rows.some(r=>r.pure),
+        data.mode!=='nar' || !rows.some(r=>r.pure),
+        !rows.some(r=>r.pure && r.rest), !ranks][i];
+      const b = node(filters,'button',null,'ax-c'+i);
+      b.type = 'button';
+      b.setAttribute('aria-pressed',String(i===selected));
+      node(b,'b',label);
+      node(b,'small',hint);
+      node(b,'span',missing ? (i===3?'予測CSV未読込':i===1 && data.mode!=='nar'?'地方のみ':'未確認') :
+        hits.length ? hits.map(r=>r.no+'番').join('　') : '該当なし');
+      b.disabled = missing || !hits.length;
+      b.onclick = () => {selected = selected===i ? -1:i; only.checked=false; draw();};
+    });
+    sort.querySelector('[value=layer]').disabled = !ranks;
+    const key = r => Number(({ai:ai(r),pure:r.pure,no:r.no,layer:layer(r)})[sort.value] ?? 999);
+    const shown = rows.filter(r => selected>=0 ? conditions[selected][2](r) :
+      !only.checked || conditions.some(c=>c[2](r))).sort((a,b)=>key(a)-key(b)||a.no-b.no);
+    find('.ax-tools strong').textContent = (ranks ? ranks.kind+'・従来AI使用　':'馬一覧のAI使用　')+shown.length+'/'+rows.length+'頭';
+    list.replaceChildren();
+    const headers=['馬番・馬名','純能力','適性','状態','展開','注目理由'];
+    const head=node(list,'div',null,'ax-grid ax-header');
+    headers.forEach(h=>node(head,'b',h));
+    const rank = n => n ? n+'位':'—';
+    for(const r of shown){
+      const entry=node(list,'details',null,'ax-entry');
+      const grid=node(entry,'summary',null,'ax-grid');
+      const id=node(grid,'div');
+      node(id,'span',r.no,'ax-number').dataset.frame=r.frame;
+      node(id,'b',r.name);
+      node(id,'small','AI '+rank(ai(r))+'　3層AI '+rank(layer(r)));
+      [r.power,r.fit,r.form,r.pace].forEach((lines,i)=>{
+        const cell=node(grid,'div');
+        node(cell,'span',headers[i+1],'ax-mobile');
+        lines.forEach((s,j)=>node(cell,j?'small':'b',s));
+      });
+      const badges=node(grid,'div');
+      conditions.forEach((c,i)=>{ if(c[2](r)) node(badges,'span',c[3](r),'ax-c'+i); });
+      if(!badges.childElementCount) badges.textContent='—';
+      const past=node(entry,'div',null,'ax-history');
+      r.history.forEach((line,i)=>node(past,'div',['前走','2走前','3走前'][i]+'　'+line));
+    }
+  }
+  // Read RFC-style quoted fields, including escaped quotes and embedded newlines.
+  function parse(text) {
+    let row=[], field='', quoted=false, header, kind, stamp;
+    const result=new Map(), roster=new Map(rows.map(r=>[r.no,r.name]));
+    if(data.withdrawn || !data.day || !/^\d{12}$/.test(data.race) || !rows.length) throw Error();
+    function consume() {
+      if(!header){
+        header=row;
+        if(new Set(header).size!==header.length) throw Error();
+        return;
+      }
+      const get=k=>row[header.indexOf(k)];
+      if(get('race_id')!==data.race) return;
+      const no=get('no'), version=get('trial_version'), type=get('trial_kind');
+      const batch=[type,get('source_sha256'),get('frozen_at'),get('created')].join('|');
+      if(row.length!==header.length || get('date')!==data.day || get('mode')!==data.mode ||
+         version!=='layered_legacy75_25_20261216_trial1' || !['retrospective_replay','prospective_prestart'].includes(type) ||
+         !/^[a-f0-9]{64}$/.test(get('source_sha256')) || !get('frozen_at') || !get('created') ||
+         (stamp && stamp!==batch) || result.has(no) || !roster.has(no) || roster.get(no)!==get('name') ||
+         Number(get('n'))!==rows.length) throw Error();
+      stamp=batch;
+      kind=type==='retrospective_replay'?'後ろ向き試走':'発走前表記・未監査';
+      result.set(no,{old:Number(get('old_rank')),layer:Number(get('layered_rank'))});
+    }
+    for(let i=0;i<=text.length;i++){
+      const ch=text[i]??'\n';
+      if(ch==='"'){
+        if(quoted && text[i+1]==='"'){field+='"';i++;}
+        else quoted=!quoted;
+      } else if(!quoted && (ch===',' || ch==='\n')){
+        row.push(field);field='';
+        if(ch==='\n'){consume();row=[];}
+      } else if(ch!=='\r') field+=ch;
+    }
+    if(quoted || result.size!==rows.length) throw Error();
+    for(const k of ['old','layer']){
+      const values=new Set([...result.values()].map(v=>v[k]));
+      if(!rows.every((_,i)=>values.has(i+1))) throw Error();
+    }
+    result.kind=kind;
+    return result;
+  }
+  function reset(){only.checked=false;selected=-1;draw();}
+  function clear(){
+    revision++;ranks=null;sort.value='ai';find('[role=status]').textContent='';reset();
+  }
+  file.onchange=async()=>{
+    const f=file.files[0];clear();
+    const id=revision;
+    if(!f) return;
+    try{
+      if(f.size>20000000) throw Error();
+      const text=await f.text();
+      if(id!==revision) return;
+      ranks=parse(text.replace(/^\uFEFF/,''));
+      find('[role=status]').textContent=f.name+'　全頭照合済み・'+ranks.kind;
+      draw();
+    }catch{
+      if(id!==revision) return;
+      clear();file.value='';
+      find('[role=status]').textContent='読込不可。20MB以内の固定5方式CSVで、対象日・レース・版・全頭の馬番・馬名・順位を確認してください。';
+    }
+  };
+  find('[data-clear]').onclick=()=>{file.value='';clear();};
+  find('[data-reset]').onclick=reset;
+  only.onchange=()=>{selected=-1;draw();};
+  sort.onchange=draw;
+  root.addEventListener('toggle',()=>{if(root.open && !list.children.length) draw();});
+})();

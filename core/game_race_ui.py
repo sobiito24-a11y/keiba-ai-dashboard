@@ -175,6 +175,11 @@ def build_view(rows, records, source_rows=(), mode='jra', race_info=None, materi
         h['final_metrics']=candidate_metrics(h,evidence_sources[h['no']])
         h['explorer_facts']=explorer_facts(h,sources.get(h['no'],{}),race_info or {})
         h['race_context']=dict(race_info or {})
+        if mode == 'nar' and h['explorer_facts'].get('rest_days') is None:
+            from .axis_panel import confirmed_jra_gap
+            proof = confirmed_jra_gap(sources.get(h['no'], {}), h['race_context'])
+            if proof:
+                h['axis_jra_gap'] = proof
     # Research-grade only: computed on the transient display projection.
     # No formal score, Top5, marks, saved predictions or betting decisions change.
     from .research_sabcd import assign_to_view
