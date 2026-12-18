@@ -18,17 +18,13 @@
 #axis-panel .ax-c1,#axis-panel .ax-header>:nth-child(3){--tone:#def4ed;--ink:#116856}
 #axis-panel .ax-c2,#axis-panel .ax-header>:nth-child(4){--tone:#fff0d5;--ink:#865214}
 #axis-panel .ax-c3,#axis-panel .ax-header>:nth-child(5){--tone:#eeeaff;--ink:#61448b}
-#axis-panel .ax-header>b,#axis-panel .ax-filters span,#axis-panel .ax-grid div:last-child span{background:var(--tone,#e7eff5);color:var(--ink,inherit)}
-#axis-panel .ax-filters span,#axis-panel .ax-grid div:last-child span{display:inline-block;border-radius:4px;font-weight:700;padding:2px 7px;font-size:12px;margin:2px}
+#axis-panel .ax-header>b,#axis-panel .ax-filters button>span,#axis-panel .ax-grid div:last-child span{background:var(--tone,#e7eff5);color:var(--ink,inherit)}
+#axis-panel .ax-filters button>span,#axis-panel .ax-grid div:last-child span{display:inline-block;border-radius:4px;font-weight:700;padding:2px 7px;font-size:12px;margin:2px}
 #axis-panel .ax-mobile{display:none}
-#axis-panel .ax-number{float:left;border:1px solid #cedae3;border-radius:5px;background:white;min-width:28px;text-align:center;margin-right:6px}
-#axis-panel [data-frame="2"]{background:#212935;color:white}
-#axis-panel [data-frame="3"]{background:#c73337;color:white}
-#axis-panel [data-frame="4"]{background:#2062b6;color:white}
-#axis-panel [data-frame="5"]{background:#ffdb44}
-#axis-panel [data-frame="6"]{background:#12825d;color:white}
-#axis-panel [data-frame="7"]{background:#ffac55}
-#axis-panel [data-frame="8"]{background:#ffb3cf}
+#axis-panel .ax-horse{display:flex;gap:6px;align-items:center;min-width:0;overflow-wrap:anywhere;font-weight:700;color:#14354e}
+#axis-panel .ax-number{display:inline-grid;place-items:center;flex:none;width:25px;height:25px;border:1px solid #8092a666;border-radius:5px;background:#e4e9ef;color:#445366;font-size:14px;line-height:1;font-weight:800}
+#axis-panel .ax-filters button{min-width:0;align-content:start}
+#axis-panel .ax-filters .ax-horse{font-size:13px;margin-top:5px}
 @media(max-width:980px){
 #axis-panel .ax-filters,#axis-panel .ax-grid{grid-template-columns:1fr 1fr}
 #axis-panel .ax-header{display:none}
@@ -62,9 +58,11 @@
 #axis-panel .ax-pick-cards,#axis-panel .ax-pick-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr));gap:8px;margin:8px 0}
 #axis-panel .ax-pick{padding:10px 12px;border:1px solid #d9e4ed;border-top:3px solid var(--ink);border-radius:7px;background:#fff;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
 #axis-panel .ax-pick strong{color:#14354e;font-size:15px}
-#axis-panel .ax-pick span{padding:2px 7px;border-radius:4px;background:var(--tone);color:var(--ink);font-size:12px;font-weight:700}
+#axis-panel .ax-pick>div:first-child>span{padding:2px 7px;border-radius:4px;background:var(--tone);color:var(--ink);font-size:12px;font-weight:700}
 #axis-panel .ax-pick-notes{font-size:13px;font-weight:600;color:#213d53}
 #axis-panel .ax-pick small.ax-caution{color:#835624}
 #axis-panel .ax-pick small.ax-pick-rate{margin-top:auto;padding-top:6px;border-top:1px solid #e3ebf0;color:var(--ink);font-weight:700}
 #axis-panel .ax-pick-help summary{font-size:13px;color:#225476}
 #axis-panel .ax-pick-stats>div{background:#f2f6fa;border-radius:6px;padding:9px}
+
+@media(max-width:540px){#axis-panel .ax-filters{grid-template-columns:minmax(0,1fr)}}
