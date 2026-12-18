@@ -1,6 +1,8 @@
 """Optional read-only view of the existing, pre-filter lineup projection."""
 from datetime import date
 from html import escape
+from functools import lru_cache
+from pathlib import Path
 import json
 import logging
 import re
@@ -112,6 +114,38 @@ def _row(h, row, labels, day, complete):
                  for k in ("latest","middle","old")])
 
 
+@lru_cache(maxsize=1)
+def _history():
+    """Fixed retrospective denominators by race mode, separate from forecasts."""
+    try:
+        return json.loads(Path(__file__).with_name("axis_pickup_history.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def pickup_facts(row, stars):
+    star = row.get("star_rank")
+    valid = stars >= 4 and numeric(row.get("star")) and numeric(star) and star >= 1
+    corner = row.get("corner")
+    last = row.get("run_latest_finish")
+    checks = []
+    if numeric(row.get("rest_days")) and row["rest_days"] >= 70:
+        checks.append(f"休み明け {row['rest_days']:g}日")
+    if not numeric(row.get("star")):
+        checks.append("同条件指数未確認")
+    if not numeric(corner) or corner < 1:
+        checks.append("4角未確認")
+    if not row.get("running_late_n"):
+        checks.append("末脚未確認")
+    for prefix in ("nar_body_weight","jra_body_weight"):
+        kg, lo, hi, count = (row.get(prefix+k) for k in ("","_min","_max","_paired_count"))
+        if all(map(numeric,(kg,lo,hi,count))) and count >= 2 and lo <= hi and max(kg-hi,lo-kg) >= 15:
+            checks.append(f"連対時の範囲から{max(kg-hi,lo-kg):g}kg外")
+    return dict(star=star if valid else None,
+                last=last if last in ("1着","2着","3着") else None,
+                corner=corner if numeric(corner) and corner>=1 else None, checks=checks)
+
+
 def panel_html(view, cells, race_key):
     if not view:
         return ""
@@ -135,8 +169,9 @@ def panel_html(view, cells, race_key):
                  and sorted(layers.values()) == list(range(1,len(view)+1)))
         for r in rows:
             r.update(evidence(active[r["no"]], stars))
+            r["pick"] = pickup_facts(active[r["no"]], stars)
             r["layer"] = layers[r["no"]] if ready else None
-        data = dict(rows=rows, day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
+        data = dict(rows=rows, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
                     race=str(ctx.get("race_id") or race_key), withdrawn=len(rows)!=len(view))
         payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     except Exception:
@@ -145,6 +180,15 @@ def panel_html(view, cells, race_key):
     return f"""<details id="axis-panel" data-source="{escape(payload, quote=True)}">
     <summary>4軸比較　<span>純能力・適性・状態・展開</span></summary>
 
+    <section class="ax-picks" aria-label="注目馬ピックアップ">
+    <div class="ax-pick-heading"><strong>注目馬ピックアップ</strong>
+    <span class="ax-pick-count"></span><button type="button" data-pick-only aria-pressed="false">候補だけ比較</button></div>
+    <div class="ax-pick-cards"></div>
+    <details class="ax-pick-help"><summary>選出条件と過去の成績を見る</summary>
+    <p>純能力3位以内、★同場同距離3位以内（4頭以上判明）、前走3着以内、想定4角4番手以内のうち2項目以上。AI1位は軸候補、2〜3位は相手候補、4〜6位は3層AIも3位以内なら注目候補。別枠の穴候補は水色の適性・展開に該当する馬。重複時は注目候補を優先します。</p>
+    <div class="ax-pick-stats"></div>
+    <p>2026年11月25日〜12月17日の保存10日分（地方297R・中央68R）。各分類で過去に選ばれた馬の成績です。1着率は勝馬判明分のみ。比較は同一レース・同じ頭数で各順位帯の先頭から選択。穴候補は資料不足で集計外。学習期間を含むため、個々の馬の予測確率や将来の成績は示しません。</p></details>
+    </section>
     <div class="ax-filters"></div>
     <details class="ax-import"><summary>別の5方式CSVと比較（任意）</summary>
     <label>予測CSVを選択 <input type="file" accept=".csv"></label>
