@@ -47,7 +47,6 @@
     label.append(document.createTextNode(r.name));
   }
   const pickOnly = find('[data-pick-only]');
-  let picking = false;
   const labels = ['軸候補','相手候補','注目候補','穴候補'];
   const pct = (x,n) => n ? (100*x/n).toFixed(1)+'%（'+x+'/'+n+'）' : '未確認';
   function classify(r) {
@@ -74,10 +73,10 @@
     const mode=data.mode==='jra'?'中央':'地方';
     find('.ax-pick-count').textContent = picks.length ?
       picks.length+'頭　'+mode+'・過去の3着内率' : 'ピックアップ馬なし';
-    if(!picks.length) picking=false;
-    pickOnly.disabled=!picks.length;
-    pickOnly.setAttribute('aria-pressed',String(picking));
-    pickOnly.textContent=picking?'全頭に戻る':'候補だけ比較';
+    if(!picks.length) only.checked=false;
+    only.disabled=pickOnly.disabled=!picks.length;
+    pickOnly.setAttribute('aria-pressed',String(only.checked));
+    pickOnly.textContent=only.checked?'全頭に戻る':'注目馬だけ比較';
     for (const [i,label] of labels.entries()) {
       const h=data.history[label];
       if(!h) continue;
@@ -103,9 +102,9 @@
       const h=data.history[labels[group]];
       node(card,'small',h?'過去3着内 '+pct(h.hit,h.n):'末脚の履歴不足・精度未検証','ax-pick-rate');
     }
-    return new Set(picks.map(x=>x.r.no));
+    return picks.map(x=>x.r);
   }
-  pickOnly.onclick=()=>{picking=!picking;selected=-1;only.checked=false;draw();};
+  pickOnly.onclick=()=>only.click();
   function draw() {
     const picked=renderPicks();
     filters.replaceChildren();
@@ -124,7 +123,7 @@
       else node(b,'span',missing ? (i===3?'3層未取得':i===1 && data.mode!=='nar'?'地方のみ':'未確認') :
         i===4 && rows.some(r=>ai(r)>=4 && r.match==null) ? '一部判定保留':'該当なし');
       b.disabled = missing || !hits.length;
-      b.onclick = () => {picking=false; selected = selected===i ? -1:i; only.checked=false; draw();};
+      b.onclick = () => { selected = selected===i ? -1:i; only.checked=false; draw();};
     });
     sort.querySelector('[value=layer]').disabled = !ranks && !data.layerKind;
     const pool=rows.filter(r=>ai(r)>=4);
@@ -133,8 +132,8 @@
       '適性・展開　AI4位以下 '+pool.length+'頭中 '+unknown+'頭は判定保留'+
       (unknown ? '（同条件・末脚などが未取得。馬一覧の一括更新で補完）':'') : '適性・展開　AI4位以下の対象なし／順位未取得';
     const key = r => Number(({ai:ai(r),pure:r.pure,no:r.no,layer:layer(r)})[sort.value] ?? 999);
-    const shown = rows.filter(r => picking ? picked.has(r.no) : selected>=0 ? conditions[selected][2](r) :
-      !only.checked || conditions.some(c=>c[2](r))).sort((a,b)=>key(a)-key(b)||a.no-b.no);
+    const shown = only.checked ? picked : selected>=0 ? rows.filter(conditions[selected][2]) : rows.slice();
+    shown.sort((a,b)=>key(a)-key(b)||a.no-b.no);
     find('.ax-tools strong').textContent = (ranks ? ranks.kind+'・CSV順位　':data.layerKind==='replay'?'3層AI 再計算（参考）　':
       data.layerKind==='new_reference'?'3層AI 生成時保存　':'3層AI未取得　')+shown.length+'/'+rows.length+'頭';
     list.replaceChildren();
@@ -206,7 +205,7 @@
     result.kind=kind;
     return result;
   }
-  function reset(){picking=false;only.checked=false;selected=-1;draw();}
+  function reset(){only.checked=false;selected=-1;draw();}
   function clear(){
     revision++;ranks=null;sort.value='ai';find('[role=status]').textContent='';reset();
   }
@@ -229,7 +228,7 @@
   };
   find('[data-clear]').onclick=()=>{file.value='';clear();};
   find('[data-reset]').onclick=reset;
-  only.onchange=()=>{picking=false;selected=-1;draw();};
+  only.onchange=()=>{selected=-1;draw();};
   sort.onchange=draw;
   root.addEventListener('toggle',()=>{if(root.open && !list.children.length) draw();});
 })();

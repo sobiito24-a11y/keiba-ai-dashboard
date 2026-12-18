@@ -183,7 +183,7 @@ def panel_html(view, cells, race_key):
 
     <section class="ax-picks" aria-label="注目馬ピックアップ">
     <div class="ax-pick-heading"><strong>注目馬ピックアップ</strong>
-    <span class="ax-pick-count"></span><button type="button" data-pick-only aria-pressed="false">候補だけ比較</button></div>
+    <span class="ax-pick-count"></span><button type="button" data-pick-only aria-pressed="false">注目馬だけ比較</button></div>
     <div class="ax-pick-cards"></div>
     <details class="ax-pick-help"><summary>選出条件と過去の成績を見る</summary>
     <p>純能力3位以内、★同場同距離3位以内（4頭以上判明）、前走3着以内、想定4角4番手以内のうち2項目以上。AI1位は軸候補、2〜3位は相手候補、4〜6位は3層AIも3位以内なら注目候補。別枠の穴候補は水色の適性・展開に該当する馬。重複時は注目候補を優先します。</p>
@@ -200,7 +200,7 @@ def panel_html(view, cells, race_key):
     <div class="ax-tools">
     <strong aria-live="polite"></strong>
     <button type="button" data-reset>全頭表示</button>
-    <label><input type="checkbox"> 注目馬のみ</label>
+    <label><input type="checkbox"> 注目馬のみ（上段と同じ）</label>
     <select aria-label="4軸比較の並び順"><option value="ai">AI順</option>
     <option value="pure">純能力順</option><option value="layer">3層AI順</option>
     <option value="no">馬番順</option></select></div>
