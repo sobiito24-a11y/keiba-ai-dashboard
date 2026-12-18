@@ -1,6 +1,17 @@
 ;(() => {
   const root = document.getElementById('axis-panel');
   if (!root) return;
+  const launch = document.getElementById('axis-launch');
+  if (launch) {
+    launch.addEventListener('click', () => { root.open = !root.open; });
+    root.addEventListener('toggle', () => {
+      launch.setAttribute('aria-expanded', String(root.open));
+      launch.textContent = root.open ? '4軸比較 ▴' : '4軸比較 ▾';
+    });
+    for (const radio of document.querySelectorAll('input[name="lineup-view"]')) {
+      radio.addEventListener('click', () => { root.open = false; });
+    }
+  }
   const find = selector => root.querySelector(selector);
   const data = JSON.parse(root.dataset.source);
   const rows = data.rows, filters = find('.ax-filters'), list = find('.ax-list');

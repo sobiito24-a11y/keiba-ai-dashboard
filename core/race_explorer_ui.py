@@ -284,7 +284,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.18-axis-panel-1"
+COMPARISON_UI_RELEASE = "2026.12.18-axis-panel-2"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -567,7 +567,8 @@ def _four_trial_button(no, trial):
             +'" aria-label="4能力試験ランク '+plain(status+grade)+' の根拠を表示"><b>'
             +plain(status+grade)+'</b><small>根拠 ›</small></button>')
 
-def lineup_html(view, *, projection=None):
+def lineup_html(view, *, projection=None, race_key=""):
+    from .axis_panel import panel_html
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     from .race_matchup_display import matrix_html
@@ -696,12 +697,14 @@ def lineup_html(view, *, projection=None):
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
+            '<button type="button" id="axis-launch" aria-controls="axis-panel" aria-expanded="false">4軸比較 ▾</button>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-summary" value="summary"><span>総合比較</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-power" value="power"><span>純能力</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
+            +panel_html(view, cells, race_key)+
             '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は連対時の上限・下限から15kg以上外れた場合）。灰色は未確認。AI評価は変わりません。</div>'
             +lanes_html(view, cells)+
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
@@ -748,7 +751,6 @@ def compact_horse_note(horse, cells):
 
 def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
     from .postrace_review_ui import review_html
-    from .axis_panel import panel_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, odds_status
     from .race_condition_index_display import restore_display_indices
     view = restore_display_indices(view)
@@ -772,7 +774,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css', 'axis_panel.css'))
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js', 'axis_panel.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +odds_status(view)+('' if score_mode else course_html(view, cells))+panel_html(view, cells, race_key)+lineup_html(view, projection=(schema,cells))
+            +odds_status(view)+('' if score_mode else course_html(view, cells))+lineup_html(view, race_key=race_key, projection=(schema,cells))
             +'<details class="basic-detail-panel" id="additional-evidence"><summary>追加の実績・展開資料（参考）</summary>'
             +class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)+'</details>'
             +(review_html(view, postrace) if postrace else '')
