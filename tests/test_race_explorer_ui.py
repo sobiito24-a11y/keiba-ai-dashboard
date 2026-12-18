@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.18-axis-panel-2" in lineup.select_one(".comparison-release").text
+    assert "2026.12.18-axis-panel-3" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1871,3 +1871,39 @@ def test_axis_legacy_jra_date_requires_agreement():
     assert confirmed_jra_gap(dict(source, _days_since_last=109), ctx) is None
     for bad in (dict(position='取消'), dict(racecourse='東京'), dict(previous_date='')):
         assert confirmed_jra_gap(dict(source, _past_runs=[dict(run, **bad)]), ctx) is None
+
+
+def test_four_axis_condition_evidence_is_not_a_score():
+    from core.axis_panel import evidence
+    row = dict(record_venue_distance="0-1-1-0（通算）", corner=4,
+               running_late_count=2, running_late_n=2)
+    assert evidence(row, 0)['match'] is True
+    assert evidence(dict(row, running_late_count=1),0)['match'] is True
+    assert evidence(dict(row, running_late_count=None),0)['match'] is None
+    assert evidence(dict(row, corner=None),0)['match'] is None
+    assert evidence(dict(row, record_venue_distance="0-1-1-0（一部）"),0)['match'] is None
+    assert evidence(dict(row, record_venue_distance="1-0-0-0（通算）"),0)['match'] is False
+    assert evidence(dict(row, corner=5),0)['match'] is False
+    assert evidence(dict(row, running_late_count=0),0)['match'] is False
+    assert '★同条件2位' in evidence(dict(row,star=13,star_rank=2),4)['materials']
+
+
+def test_layered_rank_rejects_wrong_roster_and_bad_checksum():
+    from core.axis_model.display import attach, digest, for_display, identity, KEY
+    race = dict(race_id='202650121701', date='2026-12-17', race_mode='nar')
+    view = [dict(no='1',name='馬A'),dict(no='2',name='馬B')]
+    packet = dict(**identity(race), kind='new_reference', rows=[['1','馬A',2],['2','馬B',1]])
+    packet['sha256'] = digest(packet)
+    race[KEY] = packet
+    assert attach(view,for_display(race,{}))[0]['axis_layer'] == 2
+    assert 'axis_layer' not in view[0]
+    packet['rows'][1][1] = '馬C'
+    assert for_display(race,{}) is None
+    assert attach(view,packet) is view
+
+
+def test_layered_lookup_only_after_history_cutoff():
+    from core.axis_model.inputs import agari_lookup, ts
+    with pytest.raises(ValueError):
+        agari_lookup(ts("2026-11-25"),"2026-12-02")
+    assert agari_lookup(ts("2026-12-16"),"2026-12-17").get(("0","未登録")) is None

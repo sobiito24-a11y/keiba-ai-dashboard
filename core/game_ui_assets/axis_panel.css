@@ -2,7 +2,7 @@
 #axis-panel summary{cursor:pointer;font-weight:700}
 #axis-panel>summary span,#axis-panel small,#axis-panel p{font-size:12px;font-weight:400;color:#4e687a}
 #axis-panel small,#axis-panel b{display:block}
-#axis-panel .ax-filters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+#axis-panel .ax-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0}
 #axis-panel button,#axis-panel select{font:inherit;cursor:pointer;border:1px solid #c7d7e1;border-radius:6px;background:white;color:inherit;text-align:left;padding:6px 10px}
 #axis-panel button:disabled{cursor:default;opacity:.8}
 #axis-panel button[aria-pressed=true]{background:#effaff;border-color:#13768e}
@@ -49,3 +49,8 @@
 #axis-launch[aria-expanded=true]{background:#106b60;color:#fff}
 #axis-launch:focus-visible{outline:2px solid #2874b8;outline-offset:2px}
 #axis-panel:not([open]){display:none}
+
+#axis-panel .ax-c4{--tone:#d6f4ff;--ink:#005975}
+#axis-panel .ax-note{--tone:#edf4f7;--ink:#304f65}
+#axis-panel .ax-cover{margin:4px 0 8px}
+@media(max-width:980px){#axis-panel .ax-filters button:last-child{grid-column:1/-1}}

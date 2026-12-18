@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.18-axis-panel-2"
+RESUME_RELEASE = "2026.12.18-axis-panel-3"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -137,7 +137,8 @@ def _render_new_prediction() -> None:
     st.session_state.pop('_nar_hybrid_graph_cache', None)
     st.session_state.pop('_compact_lineup_document_195', None)
     from .unified_ai_score import freeze_event
-    st.session_state.dashboard_event_snapshot = freeze_event(report.event_snapshot, origin="new_prediction")
+    from .axis_model.display import freeze_new
+    st.session_state.dashboard_event_snapshot = freeze_new(freeze_event(report.event_snapshot, origin="new_prediction"))
     st.session_state.dashboard_batch_report = report
     st.session_state.dashboard_selected_race_id = ""
     st.session_state.dashboard_rendered_race_id = ""
@@ -414,6 +415,8 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         event = freeze_event(event, race_id=race_id)
         selected = next(r for r in event["races"] if str(r["race_id"]) == race_id)
         result._unified_score_display = current_display_packet(selected)
+        from .axis_model.display import for_display
+        result._axis_layer_display = for_display(selected, event)
     render_mobile_result(result)
     if not practice:
         import json
