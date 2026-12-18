@@ -47,7 +47,18 @@
     label.append(document.createTextNode(r.name));
   }
   const pickOnly = find('[data-pick-only]');
-  const labels = ['軸候補','相手候補','注目候補','穴候補'];
+  const labels = ['軸候補','相手候補','注目候補','穴候補','実力再注目馬','斤量減・距離上位'];
+  const shortLabels=['軸','相手','注目','穴','再注目','斤量減'];
+  const fields={ability:'純能力',gain:'上昇幅',jockey_place_rate:'騎手複勝率',distance:'距離指数',course:'コース指数',star:'同場同距離'};
+  function review(r,rank) {
+    const top=r.leaders, count=Object.keys(top).length;
+    const ability=rank>=4 && top.ability && (top.star || count>=3);
+    const lighter=top.distance && Number.isFinite(r.delta) && r.delta<=-2;
+    const reasons=[];
+    if(ability) reasons.push('上位'+count+'項目',...Object.entries(top).map(([k,v])=>fields[k]+v+'位'));
+    if(lighter) reasons.push('距離指数'+top.distance+'位','前走比 斤量'+r.delta+'kg');
+    return {group:ability?4:lighter?5:null,reasons};
+  }
   const pct = (x,n) => n ? (100*x/n).toFixed(1)+'%（'+x+'/'+n+'）' : '未確認';
   function classify(r) {
     const rank=ai(r), p=r.pick;
@@ -57,16 +68,38 @@
     if(high(p.star)) evidence.push('★同条件'+p.star+'位');
     if(p.last) evidence.push('前走'+p.last);
     if(p.corner>=1 && p.corner<=4) evidence.push('想定4角'+p.corner+'番手');
+    const extra=review(r,rank);
     let group;
     if(evidence.length>=2 && rank<=3) group=rank===1?0:1;
     else if(evidence.length>=2 && rank<=6 && high(layer(r))) group=2;
     else if(rank>=4 && r.match===true) group=3;
+    else if(extra.group!==null) group=extra.group;
     else return null;
-    const notes = r.match && rank>=4 ? [...new Set([...evidence,...r.materials])] : evidence;
+    const notes=[...new Set([...evidence.filter(t=>!(extra.group===4 && t.startsWith('★同条件'))),
+      ...(r.match && rank>=4?r.materials:[]),...extra.reasons])];
+    if(group>=4 && p.corner>4) notes.push('想定4角'+p.corner+'番手');
     return {r,group,notes};
   }
-  function renderPicks() {
+  function syncLeaders(picks) {
+    const groups=new Map(picks.map(({r,group})=>[r.no,group]));
+    const byNo=new Map(rows.map(r=>[r.no,r]));
+    document.querySelectorAll('.flow-stat button[data-flow-no]').forEach(btn=>{
+      btn.querySelector('.flow-rating')?.remove();
+      const r=byNo.get(btn.dataset.flowNo);
+      if(!r) return;
+      const group=groups.get(r.no), top=high(layer(r));
+      if(group===undefined && !top) return;
+      const text=[shortLabels[group],top?'3層'+layer(r)+'位':''].filter(Boolean).join('・');
+      const badge=node(btn,'em',text,'flow-rating');
+      badge.dataset.role=group??'layer';
+      badge.title=(labels[group]||'')+(group>=3?'（参考）':'')+'　3層AI '+(layer(r)||'未確認');
+      btn.insertBefore(badge,btn.querySelector('small'));
+    });
+  }
+  function renderPicks(key) {
     const picks=rows.map(classify).filter(Boolean).sort((a,b)=>a.group-b.group || ai(a.r)-ai(b.r));
+    if(only.checked) picks.sort((a,b)=>key(a.r)-key(b.r)||a.r.no-b.r.no);
+    syncLeaders(picks);
     const cards=find('.ax-pick-cards'), stats=find('.ax-pick-stats');
     cards.replaceChildren();
     stats.replaceChildren();
@@ -90,7 +123,7 @@
     for (const {r,group,notes} of picks) {
       const card=node(cards,'div',null,'ax-pick ax-c'+group);
       const title=node(card,'div');
-      node(title,'span',labels[group]+(group===3?'・参考':''));
+      node(title,'span',labels[group]+(group>=3?'・参考':''));
       horseLabel(title,r);
       node(card,'small','AI '+ai(r)+'位　3層AI '+(layer(r)?layer(r)+'位':'未確認'));
       node(card,'div',notes.join(' ／ '),'ax-pick-notes');
@@ -100,13 +133,14 @@
       if(!layer(r)) caveats.push('3層未確認');
       if(caveats.length) node(card,'small','確認点　'+caveats.join('・'),'ax-caution');
       const h=data.history[labels[group]];
-      node(card,'small',h?'過去3着内 '+pct(h.hit,h.n):'末脚の履歴不足・精度未検証','ax-pick-rate');
+      node(card,'small',h?'過去3着内 '+pct(h.hit,h.n):group===3?'末脚の履歴不足・精度未検証':'参考条件・優位性未確認','ax-pick-rate');
     }
     return picks.map(x=>x.r);
   }
   pickOnly.onclick=()=>only.click();
   function draw() {
-    const picked=renderPicks();
+    const key = r => Number(({ai:ai(r),pure:r.pure,no:r.no,layer:layer(r)})[sort.value] ?? 999);
+    const picked=renderPicks(key);
     filters.replaceChildren();
     conditions.forEach(([label, hint, test],i) => {
       const hits = rows.filter(test);
@@ -131,7 +165,6 @@
     find('.ax-cover').textContent=pool.length ?
       '適性・展開　AI4位以下 '+pool.length+'頭中 '+unknown+'頭は判定保留'+
       (unknown ? '（同条件・末脚などが未取得。馬一覧の一括更新で補完）':'') : '適性・展開　AI4位以下の対象なし／順位未取得';
-    const key = r => Number(({ai:ai(r),pure:r.pure,no:r.no,layer:layer(r)})[sort.value] ?? 999);
     const shown = only.checked ? picked : selected>=0 ? rows.filter(conditions[selected][2]) : rows.slice();
     shown.sort((a,b)=>key(a)-key(b)||a.no-b.no);
     find('.ax-tools strong').textContent = (ranks ? ranks.kind+'・CSV順位　':data.layerKind==='replay'?'3層AI 再計算（参考）　':
@@ -153,6 +186,11 @@
         lines.forEach((s,j)=>node(cell,j?'small':'b',s));
       });
       const badges=node(grid,'div');
+      const pick=classify(r);
+      if(pick) {
+        node(badges,'span',labels[pick.group]+(pick.group>=3?'（参考）':''),pick.group===4?'ax-c4-review':'ax-c'+pick.group);
+        review(r,ai(r)).reasons.forEach(t=>node(badges,'span',t,'ax-note'));
+      }
       conditions.forEach((c,i)=>{ if(c[2](r)) node(badges,'span',c[3](r),'ax-c'+i); });
       if (badges.childElementCount) {
         if (high(layer(r)) && !conditions[3][2](r)) node(badges,'span','3層AI '+layer(r)+'位','ax-c3');
@@ -230,5 +268,6 @@
   find('[data-reset]').onclick=reset;
   only.onchange=()=>{selected=-1;draw();};
   sort.onchange=draw;
+  syncLeaders(rows.map(classify).filter(Boolean));
   root.addEventListener('toggle',()=>{if(root.open && !list.children.length) draw();});
 })();

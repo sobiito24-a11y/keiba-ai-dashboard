@@ -250,7 +250,7 @@ assert.deepEqual(order('asc'),[5,4,1,2,3]);
 
 def test_axis_checkbox_uses_pickup_rows_even_if_condition_hits_differ():
     js = JS.with_name("axis_panel.js").read_text(encoding="utf-8")
-    selection = js[js.index("    const key = r => Number"):js.index("    find('.ax-tools strong')")]
+    selection = js[js.index("    const key = r => Number"):js.index("    const picked=renderPicks")] + js[js.index("    const shown = only.checked"):js.index("    find('.ax-tools strong')")]
     node_check("""
 const rows=[3,10,6,9].map((no,i)=>({no,ai:[1,2,5,9][i]}));
 const picked=rows.slice(0,3), only={checked:true}, sort={value:'ai'};
@@ -266,4 +266,24 @@ assert.deepEqual(view(),[3,6,10]);
 only.checked=false;
 assert.deepEqual(view(0),[6,9]);
 assert.deepEqual(view(),[3,6,9,10]);
+""")
+
+
+def test_axis_review_keeps_original_group_and_requires_known_weight():
+    js = JS.with_name("axis_panel.js").read_text(encoding="utf-8")
+    node_check("""
+const ai=r=>r.ai, layer=r=>r.layer, high=n=>n>=1 && n<=3;
+""" + js[js.index("  const fields={ability:"):js.index("  function syncLeaders")] + """
+const r={ai:3,leaders:{distance:3},pick:{last:"2着",corner:11},delta:-3};
+assert.equal(classify(r).group,5);
+assert.equal(classify({...r,delta:null}),null);
+assert.equal(classify({...r,delta:-1}),null);
+assert.equal(classify({...r,leaders:{}}),null);
+const promoted=classify({...r,pure:2});
+assert.equal(promoted.group,1);
+assert(promoted.notes.includes('前走比 斤量-3kg'));
+const ninth={ai:9,pure:1,pick:{corner:14,star:2},leaders:{ability:1,course:3,star:2}};
+assert.equal(classify(ninth).group,4);
+assert.equal(classify({...ninth,leaders:{ability:1}}),null);
+assert.equal(classify({...ninth,ai:5,layer:2}).group,2);
 """)
