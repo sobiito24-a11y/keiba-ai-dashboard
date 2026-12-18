@@ -246,3 +246,24 @@ const order=d=>horses.slice().sort((a,b)=>rules.compareHorses(a,b,'running_late_
 assert.deepEqual(order('desc'),[2,4,1,5,3]);
 assert.deepEqual(order('asc'),[5,4,1,2,3]);
 """)
+
+
+def test_axis_checkbox_uses_pickup_rows_even_if_condition_hits_differ():
+    js = JS.with_name("axis_panel.js").read_text(encoding="utf-8")
+    selection = js[js.index("    const key = r => Number"):js.index("    find('.ax-tools strong')")]
+    node_check("""
+const rows=[3,10,6,9].map((no,i)=>({no,ai:[1,2,5,9][i]}));
+const picked=rows.slice(0,3), only={checked:true}, sort={value:'ai'};
+const ai=r=>r.ai, layer=r=>null;
+const conditions=[['','',r=>[6,9].includes(r.no)]];
+function view(selected=-1){
+""" + selection + """
+  return shown.map(r=>r.no);
+}
+assert.deepEqual(view(),[3,10,6]);
+sort.value='no';
+assert.deepEqual(view(),[3,6,10]);
+only.checked=false;
+assert.deepEqual(view(0),[6,9]);
+assert.deepEqual(view(),[3,6,9,10]);
+""")
