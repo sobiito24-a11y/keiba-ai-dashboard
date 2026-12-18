@@ -674,7 +674,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.18-axis-panel-3" in lineup.select_one(".comparison-release").text
+    assert "2026.12.18-axis-panel-4" in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
@@ -1907,3 +1907,19 @@ def test_layered_lookup_only_after_history_cutoff():
     with pytest.raises(ValueError):
         agari_lookup(ts("2026-11-25"),"2026-12-02")
     assert agari_lookup(ts("2026-12-16"),"2026-12-17").get(("0","未登録")) is None
+
+
+def test_pickup_facts_thresholds_and_missing_data():
+    from core.axis_panel import pickup_facts
+
+    row = dict(star=0, star_rank=2, corner=4, run_latest_finish="3着",
+               running_late_n=2, rest_days=69, nar_body_weight=514,
+               nar_body_weight_min=470, nar_body_weight_max=500,
+               nar_body_weight_paired_count=2)
+    assert pickup_facts(row, 3)["star"] is None
+    assert pickup_facts(row, 4) == dict(star=2, corner=4, last="3着", checks=[])
+    row.update(rest_days=70, nar_body_weight=515, run_latest_finish="13着")
+    facts = pickup_facts(row, 4)
+    assert facts["last"] is None
+    assert facts["checks"] == ["休み明け 70日", "連対時の範囲から15kg外"]
+    assert pickup_facts({}, 0)["corner"] is None

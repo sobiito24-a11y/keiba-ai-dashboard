@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.18-axis-panel-3"
+RESUME_RELEASE = "2026.12.18-axis-panel-4"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 

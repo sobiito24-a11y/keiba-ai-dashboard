@@ -54,3 +54,17 @@
 #axis-panel .ax-note{--tone:#edf4f7;--ink:#304f65}
 #axis-panel .ax-cover{margin:4px 0 8px}
 @media(max-width:980px){#axis-panel .ax-filters button:last-child{grid-column:1/-1}}
+#axis-panel .ax-picks{padding:10px 0;margin:0;background:transparent;border:none}
+#axis-panel .ax-pick-heading,#axis-panel .ax-pick>div:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#axis-panel .ax-pick-heading strong{font-size:17px;color:#183b57}
+#axis-panel .ax-pick-count{color:#51697d;font-size:12px}
+#axis-panel [data-pick-only]{margin-left:auto;font-size:12px;color:#125f59;border-color:#73aea9}
+#axis-panel .ax-pick-cards,#axis-panel .ax-pick-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr));gap:8px;margin:8px 0}
+#axis-panel .ax-pick{padding:10px 12px;border:1px solid #d9e4ed;border-top:3px solid var(--ink);border-radius:7px;background:#fff;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
+#axis-panel .ax-pick strong{color:#14354e;font-size:15px}
+#axis-panel .ax-pick span{padding:2px 7px;border-radius:4px;background:var(--tone);color:var(--ink);font-size:12px;font-weight:700}
+#axis-panel .ax-pick-notes{font-size:13px;font-weight:600;color:#213d53}
+#axis-panel .ax-pick small.ax-caution{color:#835624}
+#axis-panel .ax-pick small.ax-pick-rate{margin-top:auto;padding-top:6px;border-top:1px solid #e3ebf0;color:var(--ink);font-weight:700}
+#axis-panel .ax-pick-help summary{font-size:13px;color:#225476}
+#axis-panel .ax-pick-stats>div{background:#f2f6fa;border-radius:6px;padding:9px}
