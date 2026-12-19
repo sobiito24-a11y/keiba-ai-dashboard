@@ -138,3 +138,30 @@ def test_zero_weight_official_then_sportsnavi_recovers_with_verified_history():
     assert result["rows"][1]["change_kg"] == 14
     assert result["rows"][0]["paired_min_kg"] == 440
     assert result["rows"][1]["paired_min_kg"] is None
+
+
+def test_linked_names_before_sex_paragraph_18_runners():
+    import re
+    race = dict(RACE, horses=[dict(horse_no=i, name=f"保存馬{i}") for i in range(1, 19)])
+    body = "".join(
+        f'<tr><td>1</td><td>{i}</td><td><a href="/keiba/directory/horse/{2023000000+i}">'
+        f'保存馬{i}</a><p>牝3/黒鹿毛</p></td><td></td><td></td><td></td>'
+        f'<td>{440+i}kg<small>（−２）</small></td><td></td></tr>' for i in range(1, 19))
+    html = re.sub("<tbody>.*?</tbody>", f"<tbody>{body}</tbody>", sports_html())
+    url = alt.sources(race, INFO)[0][1]
+    rows = alt.parse_card(html, url, "sportsnavi", race, INFO)
+    assert [(r["current_kg"], r["change_kg"]) for r in rows] == [(440+i, -2) for i in range(1, 19)]
+    with pytest.raises(ValueError):
+        alt.parse_card(html.replace("保存馬18", "別馬"), url, "sportsnavi", race, INFO)
+
+
+def test_missing_mass_has_provider_diagnostics():
+    class Response:
+        status_code = 200
+        content = sports_html(missing=True).encode()
+    result = asyncio.run(official.fetch_once(
+        RACE, INFO, now=datetime(2026, 11, 28, 13, 19, tzinfo=official.JST),
+        request_get=lambda *a, **kw: Response(), browser_fallback=False))
+    assert result["current_count"] == 0
+    assert result["weight_checks"]["スポーツナビ"] == "0/2頭"
+    assert "照合" in result["weight_checks"]["JRA公式"]

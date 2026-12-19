@@ -19,7 +19,7 @@ HOSTS = {
     "sportsnavi": "sports.yahoo.co.jp",
     "netkeiba": "race.netkeiba.com",
 }
-CURRENT = re.compile(r"^(\d{3})\(([+-]?\d{1,2}|±0|初出走|[-—―]+)\)$")
+CURRENT = re.compile(r"^(\d{3})(?:kg)?\(([+-]?\d{1,2}|±0|初出走|[-—―]+)\)$")
 
 
 def _norm(value):
@@ -86,6 +86,11 @@ def _headings(table):
 
 
 def _name(cell):
+    # Horse links often precede a paragraph containing only sex and coat.
+    links = {_norm(a.get_text(" ", strip=True)) for a in cell.select("a")}
+    links.discard("")
+    if links:
+        return next(iter(links)) if len(links) == 1 else ""
     direct = _norm(" ".join(str(n) for n in cell.contents if isinstance(n, NavigableString)))
     if direct:
         return direct
@@ -138,7 +143,7 @@ def parse_card(html, url, origin, identity, info):
             if name != saved[no] or no in selected:
                 raise ValueError(f"馬番{no}の馬名不一致または重複")
             raw_weight = _norm(cells[indices["馬体重"]].get_text(" ", strip=True))
-            m = CURRENT.fullmatch(raw_weight)
+            m = CURRENT.fullmatch(raw_weight.replace("−", "-"))
             kg = int(m.group(1)) if m else None
             if kg is not None and not 250 <= kg <= 750:
                 raise ValueError("馬体重が想定範囲外です")

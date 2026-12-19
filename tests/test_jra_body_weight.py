@@ -378,3 +378,9 @@ def test_zero_weights_on_both_http_hosts_triggers_browser_verification(monkeypat
     assert result["verified_by"] == "browser"
     assert result["current_count"] == 3
     assert result["publication_uncertain"] is False
+
+
+def test_split_current_weight_and_unicode_delta():
+    html = page().replace("<p>468kg(-2)</p>", "<div>４６８㎏<span>（−２）</span></div>")
+    rows = bw.parse_card(html, URL, identity(), INFO)
+    assert (rows[1]["current_kg"], rows[1]["change_kg"]) == (468, -2)
