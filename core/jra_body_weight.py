@@ -134,9 +134,9 @@ def parse_card(html, source_url, identity, info):
         name = _horse_name(cells[2])
         if name != saved[no] or no in found:
             raise ValueError("JRA出馬表の馬番・馬名が不一致または重複しています")
-        candidate_weights = [WEIGHT.search(p.get_text(" ", strip=True))
-                             for p in cells[2].find_all("p")]
-        body_match = next((m for m in candidate_weights if m is not None), None)
+        # Only the current horse cell, never the four previous races.
+        current = unicodedata.normalize("NFKC", cells[2].get_text(" ", strip=True))
+        body_match = WEIGHT.search(current.replace("−", "-"))
         kg = int(body_match.group(1)) if body_match else None
         if kg is not None and not 250 <= kg <= 750:
             raise ValueError("JRA馬体重が想定範囲外です")
@@ -247,10 +247,21 @@ async def fetch_once(identity, info, *, now=None, request_get=None,
     candidates = _official_variants(official_card_url(identity, info))
     errors = []
     best = None
+    labels = {"http": "JRA公式", "browser": "JRAブラウザ",
+              "sportsnavi": "スポーツナビ", "netkeiba": "netkeiba"}
+    checks = {}
+
+    def failed(channel, exc):
+        reason = "照合不可" if isinstance(exc, ValueError) else "通信失敗"
+        if re.fullmatch(r"HTTP [0-9]{3}", str(exc)):
+            reason = str(exc)
+        checks.setdefault(labels[channel], reason)
+
 
     def consider(url, rows, channel):
         nonlocal best
         count = _published_count(rows)
+        checks[labels[channel]] = f"{count}/{len(rows)}頭"
         if best is None or count > best[2]:
             best = (url, rows, count, channel)
         return count
@@ -275,6 +286,7 @@ async def fetch_once(identity, info, *, now=None, request_get=None,
                 # Every declared horse has a measured current weight.
                 break
         except (ValueError, TypeError, OSError, TimeoutError, requests.RequestException) as exc:
+            failed("http", exc)
             errors.append(f"{urlsplit(url).hostname}: {str(exc)[:85]}")
 
     if best is None or best[2] < len(best[1]) * 0.70:
@@ -312,6 +324,7 @@ async def fetch_once(identity, info, *, now=None, request_get=None,
                 if count == len(extra):
                     break
             except (ValueError, TypeError, OSError, TimeoutError, requests.RequestException) as exc:
+                failed(provider, exc)
                 errors.append(f"{provider}: {str(exc)[:85]}")
 
     if (best is None or best[2] == 0) and browser_fallback:
@@ -376,6 +389,7 @@ async def fetch_once(identity, info, *, now=None, request_get=None,
                 paired_career_total=len(rows),
                 paired_career_error=career_error,
                 # Zero may mean unannounced weights OR a stale provider cache.
+                weight_checks=checks,
                 publication_uncertain=(count == 0),
                 rows=rows)
 

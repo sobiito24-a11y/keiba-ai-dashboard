@@ -89,11 +89,17 @@ def render(result, view, *, compact=False, update_requested=None):
                     "browser": "JRA公式（ブラウザ）",
                 }.get(observed.get("verified_by"), "取得元")
                 if observed["publication_status"] == "unpublished":
+                    checks = " ／ ".join(f"{key} {value}" for key, value in
+                                         observed.get("weight_checks", {}).items())
+                    start = race_odds.start_from_result(result)
+                    clock = datetime.fromisoformat(start).astimezone(race_odds.JST) if start else None
+                    timing = f"発走予定 {clock:%H:%M}。 " if clock else ""
+                    if prior_count:
+                        timing += f"取得済みの{prior_count}頭分は保持しています。"
                     st.session_state[note_key] = (
-                        "warning", f"JRA公式・補助サイトを確認しましたが、取得結果に当日馬体重がありません（0/{total}頭）。"
-                        "公式で既に発表されていても、取得元のキャッシュ・配信遅延の可能性があります。"
-                        "発走約60分前以降なら30秒以上空けて再更新してください。"
-                        + history_note)
+                        "warning", f"今回の更新で当日馬体重を取得できませんでした（0/{total}頭）。"
+                        + timing + checks + "。JRA出馬表の「馬体重」が発表済みなら、"
+                        "30秒以上空けて簡易更新してください。" + history_note)
                 elif available < total:
                     st.session_state[note_key] = (
                         "warning", f"{provider}で{available}/{total}頭の当日馬体重を取得しました。"
