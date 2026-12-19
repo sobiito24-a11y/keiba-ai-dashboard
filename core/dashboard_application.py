@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.19-jra-weight-1"
+RESUME_RELEASE = "2026.12.19-prestart-win-date-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -155,6 +155,9 @@ def _render_last_batch_report() -> None:
         f"認識 {report.recognized_file_count}件 / 予想 {report.predicted_race_count}R / "
         f"スキップ {report.skipped_race_count}R"
     )
+    trial_ready = sum((r.get("five_way_prestart_v1") or {}).get("status") == "ready"
+                      for r in (getattr(report, "event_snapshot", None) or {}).get("races", []))
+    st.caption(f"5方式発走前生成：{trial_ready}/{report.predicted_race_count}R（.keibaに保存されます。未確認は集計対象外）")
     if report.skipped_race_count:
         st.warning(
             f"{report.skipped_race_count}Rは予想作成できませんでした。"

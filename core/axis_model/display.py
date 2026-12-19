@@ -64,7 +64,19 @@ def freeze_new(event):
     for race in event["races"]:
         if KEY not in race:
             try:
-                race = dict(race, **{KEY:compute(race,event,new=True)})
+                from .five_way import KEY as trial_key, validated
+                trial = race.get(trial_key)
+                if validated(trial):
+                    # Avoid repeating feature extraction/scoring. The layered
+                    # ranking is already in the immutable five-way packet.
+                    packet = dict(**identity(race), rows=[
+                        [str(h["no"]), h["name"], h["layered_rank"]]
+                        for h in sorted(trial["rows"], key=lambda h:h["layered_rank"])],
+                        generated_at=trial["generated_at"], scheduled=trial["scheduled"],
+                        input_sha256=trial["input_sha256"], kind="new_reference")
+                    race = dict(race, **{KEY:dict(packet, sha256=digest(packet))})
+                else:
+                    race = dict(race, **{KEY:compute(race,event,new=True)})
             except Exception:
                 logging.getLogger(__name__).info("Layer unavailable for %s", race.get("race_id"), exc_info=True)
         races.append(race)

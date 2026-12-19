@@ -23,6 +23,8 @@ def history_date(run):
     """
     if not isinstance(run, Mapping):
         return None
+    if run.get("date_conflict") or run.get("race_date_source") == "conflict":
+        return None
     keys = ("race_date", "date", "previous_date", "日付")
     raw = next((run[k] for k in keys if run.get(k) is not None and str(run[k]).strip() not in ("","nan","None","未取得","—","-")), None)
     rid = str(run.get("race_id") or "")
@@ -56,6 +58,6 @@ def history_date(run):
             return None
         return actual.isoformat()
     # A date identical to the erroneous ID decoding is not independent evidence.
-    if not full or len(set(full)) != 1 or full[0] == legacy or full[0].year != year:
+    if not full or len(set(full)) != 1 or (full[0] == legacy and not (run.get("date_verified") is True and run.get("race_date_source") == "race_detail")) or full[0].year != year:
         return None
     return full[0].isoformat()

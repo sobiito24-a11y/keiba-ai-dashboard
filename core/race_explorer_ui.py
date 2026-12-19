@@ -8,6 +8,7 @@ from .race_explorer_common import comparison_index_html, number_badge, plain, va
 from .race_explorer_cards import detail_html, pickup_html, run_review_flags, four_ability_facts, _four_groups, _definition_list
 from .four_ability_trial import evaluate as evaluate_four_trial
 from .race_explorer_columns import columns, records
+from .prestart_display import win_line, win_legend, review_html, KEY as WIN_REFERENCE_KEY
 from .class_margin_comparison import panel_html as class_margin_html
 from .course_evidence_comparison import course_html, live_projection, evidence_cell, evidence_tabs, horse_evidence_html
 from .race_explorer_visuals import ability_html, development_html, ai_score_html
@@ -82,7 +83,7 @@ def _cell(horse, cells, key):
         mark = forecast.get("mark")
         mark_html = ('<span class="unified-forecast-mark" style="font-size:17px;font-weight:800;margin-right:4px;display:inline-block" title="'+plain(forecast.get("reason") or "")+'" aria-label="予想印 '+plain(mark)+'">'+plain(mark)+'</span>'
                      if forecast.get("status") == "ready" and mark in ("◎","○","▲","△","☆") and not cells.get("withdrawn") else "")
-        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+mark_html+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+cells.get('_ability_gauge_html','')+observed+'</button>'
+        return '<button type="button" class="horse-select" data-horse-open="'+no+'" aria-expanded="false" aria-controls="horse-detail-'+no+'"><span class="horse-name-age"><strong>'+mark_html+value(item)+'</strong><span class="horse-age'+age_class(cells.get('age'))+'" title="性齢（識別色）">'+value(cells.get('age'), '―')+'</span>'+tag+'</span>'+cells.get('_ability_gauge_html','')+win_line(horse, bool(cells.get('withdrawn')))+observed+'</button>'
     if key in ('score', 'nar_hybrid_score', 'ability', 'distance', 'course', 'star', 'away'):
         rank_key = 'rank' if key == 'score' else key + '_rank'
         return comparison_index_html(item, cells.get(rank_key))
@@ -284,7 +285,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.19-jra-weight-1"
+COMPARISON_UI_RELEASE = "2026.12.19-prestart-win-date-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -577,6 +578,8 @@ def lineup_html(view, *, projection=None, race_key=""):
         schema, cells = live_projection(view, columns(view), records(view, career=True))
     else:
         schema, cells = projection
+    if any(row.get("withdrawn") for row in cells.values()):
+        view = [dict(h, **{WIN_REFERENCE_KEY: None}) if WIN_REFERENCE_KEY in h else h for h in view]
     from .position_lanes import lanes_html
     from .lineup_four_axes import compare
     field_summary, axis_notes = compare(cells)
@@ -717,7 +720,7 @@ def lineup_html(view, *, projection=None, race_key=""):
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認。左・右回りの数値に付く「※」は確認できた出走分のみを示します。<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
-            +gauge_legend+
+            +gauge_legend+win_legend(view)+review_html(view, basis="unified")+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+

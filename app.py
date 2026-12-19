@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.19-jra-weight-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.19-prestart-win-date-1"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1780,7 +1780,7 @@ def render_game_prediction(result, *, show_header=False):
     from core import race_explorer_ui as comparison_ui
     release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
-        for name in ("past_clock_evidence", "nar_past_class_display", "game_ui_frames", "race_explorer_facts",
+        for name in ("prestart_display", "past_clock_evidence", "nar_past_class_display", "game_ui_frames", "race_explorer_facts",
                      "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
@@ -1976,6 +1976,8 @@ def render_game_prediction(result, *, show_header=False):
                 st.caption("学習・評価期間内の参考計算。事前検証の成績には含めません。")
     from core.axis_model.display import attach as attach_axis_layer
     view = attach_axis_layer(view, getattr(result, "_axis_layer_display", None))
+    from core.prestart_display import attach as attach_win_reference
+    view = attach_win_reference(view, (result.debug_info or {}).get("independent_ai_v3"), race_id=rid)
     result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
