@@ -356,7 +356,12 @@ def replace_race_result(
         if _text(race.get("race_id")) != _text(race_id):
             continue
         source = ((race.get("input_summary") or {}).get("file_names") or {})
-        event["races"][index] = race_snapshot_from_result(result, source_files=source)
+        replacement = race_snapshot_from_result(result, source_files=source)
+        # Original pre-start evidence is immutable even if UI state is updated.
+        for key in ("five_way_prestart_v1", "axis_layer_reference_v1"):
+            if key in race:
+                replacement[key] = copy.deepcopy(race[key])
+        event["races"][index] = replacement
         found = True
         break
     if not found:

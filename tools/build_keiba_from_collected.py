@@ -60,12 +60,18 @@ def build_keiba_from_collected(
     def progress(index: int, total: int, label: str) -> None:
         print(f"[{index}/{total}] {label}")
 
+    def save_trial(packet):
+        from core.axis_model.five_way import persist
+        status = persist(packet, output.parent / "five_way_trial")
+        print(f"5方式発走前保存 {packet['race_id']}: {status}")
+
     report = predict_html_sources(
         sources,
         prediction_logic_version="market",
         progress=progress,
         race_date=race_date,
         race_mode="" if selected_mode == "all" else selected_mode,
+        trial_sink=save_trial,
     )
     diagnostics_log_path = write_diagnostics_log(
         report,

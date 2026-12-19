@@ -15,6 +15,8 @@ import requests
 from bs4 import BeautifulSoup
 
 from .audit_features import add_audit_evaluation_columns
+from .nar_past_date_input import id_date, detail_date, validate_order, last_days
+from .past_race_date import VENUES as JRA_TRACK_CODES
 from .condition_fit import extract_condition_fit_sources
 from .nar_newspaper_parser import parse_nar_newspaper_html as parse_uploaded_nar_newspaper_html
 from .star_index import build_star_max_result, star_match_level
@@ -370,11 +372,8 @@ def parse_race_date_from_race_id(text):
     match = re.search(r"race_id=(\d{12})", text or "") or re.search(r"\b(\d{12})\b", text or "")
     if not match:
         return None
-    race_id = match.group(1)
-    try:
-        return date(int(race_id[:4]), int(race_id[6:8]), int(race_id[8:10]))
-    except ValueError:
-        return None
+    # JRA uses meeting number/day, not month/day. Only NAR IDs encode dates.
+    return id_date(match.group(1))
 
 
 def parse_race_id_from_text(text):
@@ -396,7 +395,7 @@ def days_between(current_date, past_date):
     if not current_date or not past_date:
         return None
     days = (current_date - past_date).days
-    return days if days >= 0 else None
+    return days if days > 0 else None
 
 
 def format_interval_from_days(days):
@@ -1056,7 +1055,7 @@ def parse_nar_newspaper_feature_html(html):
         current_jockey = norm_text(str(item.get("jockey") or ""))
         previous_jockey = norm_text(str(item.get("previous_jockey") or item.get("前走騎手") or ""))
         newspaper_past_runs = _nar_newspaper_past_runs(item, current_race_date)
-        previous_run = newspaper_past_runs[0] if newspaper_past_runs else {}
+        previous_run = next((r for r in newspaper_past_runs if r.get("label") == "前走"), {})
         previous_class_rank = previous_run.get("class_rank")
         previous_class_label = norm_text(str(previous_run.get("class_label") or ""))
         ranked_runs = [
@@ -1148,7 +1147,7 @@ def _nar_newspaper_past_runs(item, current_race_date):
             }
         )
         result.append(run)
-    return result
+    return validate_order(result, current_race_date)
 
 
 def _nar_newspaper_date(value, current_race_date):
@@ -1230,7 +1229,12 @@ def apply_nar_newspaper_html_features(df, race_info, newspaper_html):
 
     if not newspaper_df.empty:
         result = result.merge(
-            newspaper_df.drop(columns=["_newspaper_horse_name"], errors="ignore"),
+            newspaper_df.loc[newspaper_df.apply(
+                lambda r: any(compact_name(str(h.get("馬名") or "")) ==
+                              compact_name(str(r.get("_newspaper_horse_name") or "")) != ""
+                              for h in result.loc[result["馬番"] == r["馬番"]].to_dict("records")),
+                axis=1,
+            )].drop(columns=["_newspaper_horse_name"], errors="ignore"),
             on="馬番",
             how="left",
             suffixes=("", "_newspaper"),
@@ -1265,9 +1269,14 @@ def apply_nar_newspaper_html_features(df, race_info, newspaper_html):
                 lambda row: _merge_nar_past_run_evidence(
                     row.get("_past_runs"),
                     row.get("_newspaper_past_runs"),
+                    current_date=race_info.get("race_date"),
                 ),
                 axis=1,
             )
+            # One verified previous date drives all rest/layoff fields.
+            result["_days_since_last"] = result["_past_runs"].map(lambda runs: last_days(runs, race_info.get("race_date")))
+            result["_is_layoff"] = result["_days_since_last"].map(lambda v: bool(pd.notna(v) and v >= 60))
+            result["間隔"] = result["_days_since_last"].map(format_interval_from_days)
             result = result.drop(columns=["_newspaper_past_runs"])
 
         newspaper_info["body_count"] = int(result["馬体重"].astype(str).str.len().gt(0).sum())
@@ -1286,7 +1295,7 @@ def apply_nar_newspaper_html_features(df, race_info, newspaper_html):
     return result, race_info, newspaper_info
 
 
-def _merge_nar_past_run_evidence(existing, newspaper):
+def _merge_nar_past_run_evidence(existing, newspaper, current_date=None):
     """Supplement speed-index runs with saved-newspaper facts by run role."""
 
     base = [dict(run) for run in existing if isinstance(run, dict)] if isinstance(existing, list) else []
@@ -1300,11 +1309,18 @@ def _merge_nar_past_run_evidence(existing, newspaper):
             if role:
                 by_role[role] = run
             continue
+        # Never join a conflicting linked race with a newspaper run.
+        if target.get("race_id") and run.get("race_id") and str(target["race_id"]) != str(run["race_id"]):
+            target["date_conflict"] = True
+            continue
         for key, value in run.items():
+            if key in ("race_date", "race_date_source", "date_verified", "date_conflict", "race_date_original") and current_date is not None:
+                continue
             if value not in (None, "", []) and target.get(key) in (None, "", []):
                 target[key] = value
     order = {"3走前": 0, "2走前": 1, "前走": 2}
-    return sorted(base, key=lambda run: order.get(_nar_past_run_role(run), 9))
+    result = sorted(base, key=lambda run: order.get(_nar_past_run_role(run), 9))
+    return validate_order(result, current_date) if current_date is not None else result
 
 
 def _nar_past_run_role(run):
@@ -1347,8 +1363,9 @@ def parse_nar_speed_table(html, session, fetch_past_detail=True, sleep_sec=0.35)
             class_rank, class_label = race_class_info_from_soup(past_soup, info.get("race_name", ""), detail_text, past_meta, past_title)
             info["class_rank"] = class_rank
             info["class_label"] = class_label
-            info["racecourse"] = parse_racecourse_from_text(url, detail_text, info["race_name"], past_meta, past_title)
-            info["race_date"] = parse_race_date_from_race_id(url) or parse_race_date_from_text(detail_text)
+            info["racecourse"] = (JRA_TRACK_CODES.get(info["race_id"][4:6])
+                                  or parse_racecourse_from_text(url, detail_text, info["race_name"], past_meta, past_title))
+            info["race_date"], info["race_date_source"] = detail_date(info["race_id"], detail_text, past_meta, past_title)
             info["jockey"] = extract_jockey_from_past_race(past_soup, horse_name, horse_id)
             info["results"] = extract_past_race_results(past_soup)
             return info
@@ -1443,8 +1460,6 @@ def parse_nar_speed_table(html, session, fetch_past_detail=True, sleep_sec=0.35)
             if label == "前走":
                 previous_jockey = past_info.get("jockey", "")
                 previous_load_weight = result_entry.get("load_weight")
-                past_race_date = past_info.get("race_date") or cell_info.get("race_date")
-                days_since_last = days_between(current.get("race_date"), past_race_date)
                 previous_class_rank = past_info.get("class_rank")
                 previous_class_label = past_info.get("class_label", "")
             past_runs.append({
@@ -1453,7 +1468,8 @@ def parse_nar_speed_table(html, session, fetch_past_detail=True, sleep_sec=0.35)
                 "race_id": past_info.get("race_id") or parse_race_id_from_text(cell_info.get("url", "")),
                 "race_name": past_info.get("race_name", ""),
                 "race_date": past_info.get("race_date") or cell_info.get("race_date"),
-                "racecourse": past_info.get("racecourse", ""),
+                "race_date_source": past_info.get("race_date_source") or ("nar_race_id" if cell_info.get("race_date") else "unverified"),
+                "racecourse": past_info.get("racecourse") or JRA_TRACK_CODES.get(parse_race_id_from_text(cell_info.get("url", ""))[4:6], ""),
                 "course_label": past_info.get("label", ""),
                 "surface": past_info.get("surface", ""),
                 "distance": past_info.get("distance"),
@@ -1474,6 +1490,8 @@ def parse_nar_speed_table(html, session, fetch_past_detail=True, sleep_sec=0.35)
                 "direction": past_condition.get("direction", ""),
             })
 
+        past_runs = validate_order(past_runs, current.get("race_date"))
+        days_since_last = last_days(past_runs, current.get("race_date"))
         valid_prev = [v for v in prev_values if v is not None]
         avg3 = round(sum(valid_prev) / len(valid_prev), 1) if valid_prev else None
         trend = None

@@ -153,7 +153,13 @@ def expanded_features(r,g):
    if len(cs)>=2 and all(1<=i<=pn for i in cs):
     hist_front.append(1-(cs[0]-1)/(pn-1));hist_corner.append(1-(cs[-1]-1)/(pn-1))
     late_gain.append((cs[-1]-fin)/(pn-1))
-  if past:
+  if any('date_verified' in p for p in pastslots(q)):
+   # New date-provenance input: if the actual previous run date is unknown,
+   # do not misread the second/third previous run as the latest start.
+   last=[(p,pdte) for p,pdte,_,label in past if label=='前走'
+         and (p.get('date_verified') is True or p.get('race_date_source')=='newspaper_calendar_inferred')]
+   days=(pd.Timestamp(day)-last[0][1]).days if len(last)==1 else np.nan
+  elif past:
    computed=(pd.Timestamp(day)-max(a[1] for a in past)).days
    if not np.isfinite(days) or abs(days-computed)>1:days=computed
   if not 1<=days<=1000:days=np.nan

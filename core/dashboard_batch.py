@@ -84,6 +84,7 @@ def predict_html_sources(
     progress: ProgressCallback | None = None,
     race_date: str = "",
     race_mode: str = "",
+    trial_sink: Callable[[Mapping], None] | None = None,
 ) -> BatchPredictionReport:
     """Predict race snapshots from HTML/ZIP sources using the Dashboard batch path."""
 
@@ -151,6 +152,19 @@ def predict_html_sources(
                 message = f"{race_id}: 対象日不一致: expected={requested_date}, actual={snapshot_date or 'unknown'}"
                 prediction_errors.append(message)
                 continue
+        # Capture the five model predictions at per-race prediction completion,
+        # not when the user later opens the archive or results are published.
+        try:
+            from .axis_model.five_way import KEY as trial_key, freeze as freeze_trial
+            snapshot = freeze_trial(snapshot)
+            packet = snapshot.get(trial_key, {})
+            if packet.get("status") == "ready":
+                if trial_sink is not None:
+                    trial_sink(packet)
+            elif packet.get("reason"):
+                prediction_warnings.append(f"{race_id}: 5方式発走前保存対象外: {packet['reason']}")
+        except Exception as exc:
+            prediction_warnings.append(f"{race_id}: 5方式記録失敗: {type(exc).__name__}: {exc}")
         race_snapshots.append(snapshot)
     if not race_snapshots:
         details = (classification_errors + prediction_errors)[:5]
