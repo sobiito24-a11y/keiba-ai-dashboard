@@ -1813,6 +1813,8 @@ def render_game_prediction(result, *, show_header=False):
     view = build_view(rows, records, sources, result.race_mode, result.race_info, saved_materials(result), frames)
     from core.class_margin_newspaper import overlay as overlay_class_margin
     view = overlay_class_margin(view, result, rid)
+    from core.pedigree_reference import render as render_pedigree
+    render_pedigree(st, result, view, rid)
     # Old experimental overlays are archived, not run in normal prediction.
     event = st.session_state.get("dashboard_event_snapshot")
     archived = (event.get("races") or []) if isinstance(event, Mapping) else []
