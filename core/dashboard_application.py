@@ -158,6 +158,9 @@ def _render_last_batch_report() -> None:
     trial_ready = sum((r.get("five_way_prestart_v1") or {}).get("status") == "ready"
                       for r in (getattr(report, "event_snapshot", None) or {}).get("races", []))
     st.caption(f"5方式発走前生成：{trial_ready}/{report.predicted_race_count}R（.keibaに保存されます。未確認は集計対象外）")
+    win_ready = sum((r.get("win_evidence_shadow_v1") or {}).get("status") == "ready"
+                    for r in report.event_snapshot.get("races", []))
+    st.caption(f"勝率・3着内率7方式（研究）：{win_ready}/{report.predicted_race_count}R発走前生成。.keiba保存対象・現行勝率は変更しません。")
     if report.skipped_race_count:
         st.warning(
             f"{report.skipped_race_count}Rは予想作成できませんでした。"

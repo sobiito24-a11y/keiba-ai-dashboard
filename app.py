@@ -1978,6 +1978,17 @@ def render_game_prediction(result, *, show_header=False):
     view = attach_axis_layer(view, getattr(result, "_axis_layer_display", None))
     from core.prestart_display import attach as attach_win_reference
     view = attach_win_reference(view, (result.debug_info or {}).get("independent_ai_v3"), race_id=rid)
+    # Store the first pre-start UI projection separately from the fixed 7-way trial.
+    try:
+        from core.win_evidence.capture import DISPLAY_KEY, KEY as WIN_TRIAL_KEY, display_observation
+        original = same_race[0] if len(same_race) == 1 else {}
+        if (not getattr(result, "_prediction_practice_context", None)
+                and (original.get(WIN_TRIAL_KEY) or {}).get("status") == "ready"
+                and DISPLAY_KEY not in original):
+            result._win_evidence_display = display_observation(
+                view, (result.debug_info or {}).get("independent_ai_v3") or {}, rid, surface="dashboard")
+    except Exception:
+        pass
     result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))

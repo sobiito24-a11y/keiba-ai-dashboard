@@ -312,7 +312,9 @@ def update_material_reference(event_snapshot, race_id, result):
     from .race_reference_archive import update_event
     event_snapshot, reference_changed = update_event(event_snapshot, race_id, result)
     result._reference_archive_changed = reference_changed
-    if not additions and not observations:
+    from .win_evidence.capture import DISPLAY_KEY, KEY as win_key, matches_observation
+    observation = getattr(result, "_win_evidence_display", None)
+    if not additions and not observations and not observation:
         return event_snapshot
     for original in event_snapshot.get('races',[]):
         if str(original.get('race_id')) != str(race_id):
@@ -320,9 +322,16 @@ def update_material_reference(event_snapshot, race_id, result):
         existing=(original.get('prediction_result') or {}).get('debug_info') or {}
         pending={k:v for k,v in additions.items() if not
                  (isinstance(existing.get(k),dict) and existing[k].get('horses'))}
-        if not pending and not observations:
+        candidate_observation = (
+            DISPLAY_KEY not in original
+            and (original.get(win_key) or {}).get("status") == "ready"
+            and matches_observation(observation, (original.get("mobile_snapshot") or {}).get("independent_ai_v3") or {}, race_id)
+        )
+        if not pending and not observations and not candidate_observation:
             return event_snapshot
         race=dict(original)
+        if candidate_observation:
+            race[DISPLAY_KEY] = copy.deepcopy(observation)
         if observations:
             from .display_evidence_snapshot import KEY as display_key, append as append_display
             race[display_key] = _json_ready(append_display(original, result, observations))
@@ -358,7 +367,7 @@ def replace_race_result(
         source = ((race.get("input_summary") or {}).get("file_names") or {})
         replacement = race_snapshot_from_result(result, source_files=source)
         # Original pre-start evidence is immutable even if UI state is updated.
-        for key in ("five_way_prestart_v1", "axis_layer_reference_v1"):
+        for key in ("five_way_prestart_v1", "axis_layer_reference_v1", "win_evidence_shadow_v1", "win_evidence_display_v1"):
             if key in race:
                 replacement[key] = copy.deepcopy(race[key])
         event["races"][index] = replacement
