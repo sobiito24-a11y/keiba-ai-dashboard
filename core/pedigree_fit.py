@@ -126,6 +126,59 @@ def profile(db, info, horse, past):
     return out, move
 
 
+LARGE_CHANGE_M = 400
+
+
+def focus_reasons(info, past):
+    """Use only dated pre-race history. A short list alone never proves debut."""
+    cutoff = day(info.get("race_date") or info.get("date") or info.get("開催日"))
+    turf = surface(info.get("surface"))
+    dist = distance(info.get("distance"))
+    if not cutoff or not turf or not dist:
+        return []
+    reasons = []
+    label = norm(info.get("class_label"))
+    title = norm(info.get("race_name"))
+    for race_type in ("新馬", "未勝利"):
+        if label == race_type or re.fullmatch(r"(?:[2-9]歳(?:以上)?)?" + race_type, title):
+            reasons.append(race_type)
+            break
+    going = norm(info.get("going"))
+    if going in ("重","不良"):
+        reasons.append(going+"馬場")
+
+    labels = ("前走","2走前","3走前")
+    groups = defaultdict(list)
+    for p in past or []:
+        if isinstance(p,dict) and p.get("label") in labels:
+            groups[p["label"]].append(p)
+    if len(groups["前走"]) == 1:
+        latest = groups["前走"][0]
+        prev = distance(latest.get("distance"))
+        if (prev and "" < day(latest.get("race_date")) < cutoff
+                and abs(dist-prev) >= LARGE_CHANGE_M):
+            reasons.append(f"{abs(dist-prev)}m{change(dist-prev)}")
+    # Only a contiguous sequence ending at the actual debut certifies career length.
+    ordered = []
+    last = cutoff
+    for key in labels:
+        if len(groups[key]) != 1:
+            break
+        run = groups[key][0]
+        when = day(run.get("race_date"))
+        if not ("" < when < last):
+            break
+        last = when
+        ordered.append(run)
+        if re.fullmatch(r"(?:[2-9]歳)?新馬", norm(run.get("race_name"))):
+            if len(ordered) == len(groups) and "新馬" not in reasons:
+                reasons.append(f"通算{len(ordered)}戦")
+                if all(surface(x.get("surface")) not in ("",turf) for x in ordered):
+                    reasons.append("初芝" if turf == "芝" else "初ダート")
+            break
+    return reasons
+
+
 def show(st, packet, info, past, current):
     cutoff = day(info.get("race_date") or info.get("date") or info.get("開催日"))
     venue = norm(info.get("racecourse") or info.get("venue"))
@@ -133,7 +186,13 @@ def show(st, packet, info, past, current):
     if not cutoff or not turf or not dist or venue_mode(venue) != packet.get("mode"):
         st.caption("血統適性は開催日・競馬場・芝ダート・距離の確認が必要です。")
         return
-    st.markdown("**血統適性（参考）**")
+    focus = {n: why for n in packet["horses"]
+             if (why := focus_reasons(info, past.get(n)))}
+    st.markdown(f"**血統適性（参考）　対象 {len(focus)}/{len(packet['horses'])}頭**")
+    st.caption(f"新馬・未勝利、通算3戦以内、初芝・初ダート、前走比{LARGE_CHANGE_M}m以上の距離変更、重・不良馬場のいずれか。通算と初芝・初ダートは新馬戦まで連続して確認できた場合のみ。")
+    if not focus:
+        st.caption("保存情報で条件に該当する馬はいません。")
+        return
     file = st.file_uploader("過去の血統実績を追加（任意・JSON）", type=["json"], key="family_history")
     extra = (current or {}).get("family_runs_v1", [])
     if file:
@@ -172,9 +231,11 @@ def show(st, packet, info, past, current):
         return f"{flag} ({hits}/{n}走・{breadth}頭)"
     result = []
     for n,h in sorted(packet["horses"].items(),key=lambda p:int(p[0])):
+        if n not in focus:
+            continue
         stats, move = profile(db,info,h,past.get(n))
         for role, key in (("父","sire"),("母父","damsire")):
-            result.append({"馬番":int(n),"馬名":h["name"],"系統":role,"種牡馬":h[key],
+            result.append({"馬番":int(n),"馬名":h["name"],"対象理由":"・".join(focus[n]),"系統":role,"種牡馬":h[key],
                            turf+"全距離":cell(stats.get((role,"全距離"))),
                            f"{turf}{dist}m":cell(stats.get((role,"距離"+str(dist)))),
                            venue+turf:cell(stats.get((role,"場"+venue))),

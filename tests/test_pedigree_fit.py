@@ -30,3 +30,26 @@ def test_collect_excludes_unverified_positions_and_dates():
     r = dict(race_id="202606050103",race_date="2026-12-01",position=3,
              racecourse="中山",surface="芝",distance=1600)
     assert len(list(collect(INFO,p,{"1":[r,dict(r,position=None),dict(r,race_date="2026-12-20")]}))) == 1
+
+
+def test_focus_only_with_evidence():
+    from core.pedigree_fit import focus_reasons as why
+    assert why(INFO,[]) == []
+    assert why(dict(INFO,race_name="2歳新馬"),[]) == ["新馬"]
+    assert why(dict(INFO,class_label="未勝利"),[]) == ["未勝利"]
+    assert why(dict(INFO,going="稍重"),[]) == []
+    assert why(dict(INFO,going="重"),[]) == ["重馬場"]
+    assert why(dict(INFO,going="不良"),[]) == ["不良馬場"]
+    prev = dict(label="前走",race_date="2026-12-12",surface="ダ",distance=1400)
+    assert not why(INFO,[prev])
+    assert why(INFO,[dict(prev,distance=1200)]) == ["400m延長"]
+    assert why(INFO,[dict(prev,distance=2000)]) == ["400m短縮"]
+    assert not why(INFO,[dict(prev,distance=1200,race_date="2026-12-20")])
+    debut = dict(prev,label="2走前",race_name="2歳新馬",race_date="2026-11-12")
+    assert why(INFO,[debut,prev]) == ["通算2戦","初芝"]
+    assert why(INFO,[dict(debut,surface=""),prev]) == ["通算2戦"]
+    assert why(dict(INFO,surface="ダ"),[dict(prev,surface="芝",race_name="新馬")]) == ["通算1戦","初ダート"]
+    assert not why(INFO,[dict(debut,label="3走前"),prev])
+    assert not why(INFO,[prev,prev,debut])
+    assert not why(INFO,[prev,dict(debut,race_date="2026-12-13")])
+    assert not why(INFO,[prev,dict(debut,race_name="1勝"),dict(debut,label="3走前",race_name="1勝",race_date="2026-11-01")])
