@@ -65,6 +65,11 @@ def build_keiba_from_collected(
         status = persist(packet, output.parent / "five_way_trial")
         print(f"5方式発走前保存 {packet['race_id']}: {status}")
 
+    def save_win_trial(packet):
+        from core.win_evidence.capture import persist
+        status = persist(packet, output.parent / "win_evidence_trial")
+        print(f"7方式発走前保存 {packet['race_id']}: {status}")
+
     report = predict_html_sources(
         sources,
         prediction_logic_version="market",
@@ -72,6 +77,7 @@ def build_keiba_from_collected(
         race_date=race_date,
         race_mode="" if selected_mode == "all" else selected_mode,
         trial_sink=save_trial,
+        win_trial_sink=save_win_trial,
     )
     diagnostics_log_path = write_diagnostics_log(
         report,
