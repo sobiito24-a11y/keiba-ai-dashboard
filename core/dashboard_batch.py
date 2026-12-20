@@ -85,6 +85,7 @@ def predict_html_sources(
     race_date: str = "",
     race_mode: str = "",
     trial_sink: Callable[[Mapping], None] | None = None,
+    win_trial_sink: Callable[[Mapping], None] | None = None,
 ) -> BatchPredictionReport:
     """Predict race snapshots from HTML/ZIP sources using the Dashboard batch path."""
 
@@ -165,6 +166,18 @@ def predict_html_sources(
                 prediction_warnings.append(f"{race_id}: 5方式発走前保存対象外: {packet['reason']}")
         except Exception as exc:
             prediction_warnings.append(f"{race_id}: 5方式記録失敗: {type(exc).__name__}: {exc}")
+        # Separate seven-way probability trial; never feed the official model.
+        try:
+            from .win_evidence.capture import KEY as win_key, freeze as freeze_win
+            snapshot = freeze_win(snapshot)
+            win_packet = snapshot[win_key]
+            if win_packet.get("status") == "ready":
+                if win_trial_sink is not None:
+                    win_trial_sink(win_packet)
+            elif win_packet.get("reason"):
+                prediction_warnings.append(f"{race_id}: 7方式発走前保存対象外: {win_packet['reason']}")
+        except Exception as exc:
+            prediction_warnings.append(f"{race_id}: 7方式記録失敗: {type(exc).__name__}: {exc}")
         race_snapshots.append(snapshot)
     if not race_snapshots:
         details = (classification_errors + prediction_errors)[:5]
