@@ -32,3 +32,36 @@ def test_sports_card():
     assert not capture(raw, rid, "nar", names, sports=True)
     assert not capture(raw.replace("母父","母母"), rid, "jra", names, sports=True)
     assert not capture(raw, rid, "jra", {"3":"テスト"}, sports=True)
+
+
+def test_pedigree_missing_and_practice():
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from core.pedigree_reference import display_view, comparison_panel
+    st = SimpleNamespace(session_state={}, expander=lambda *a, **kw: nullcontext(),
+                         caption=lambda *a: None, button=lambda *a, **kw: False,
+                         file_uploader=lambda *a, **kw: None)
+    result = SimpleNamespace(race_mode="nar", debug_info={})
+    view = [dict(mode="nar", no="1", name="テスト")]
+    assert "未取得" in comparison_panel(display_view(st, result, view, RID))
+    assert "照合不可" in comparison_panel(display_view(st, result, view, ""))
+    assert not comparison_panel(view)
+    result._prediction_practice_context = {"practice": True}
+    assert display_view(st, result, view, RID) is view
+    assert not comparison_panel(display_view(st, result, view, RID))
+
+
+def test_uploaded_newspaper_pedigree():
+    from types import SimpleNamespace
+    from core.game_ui_uploads import uploaded_frames
+    from core.pedigree_reference import comparison_panel
+    raw = ('<meta charset="utf-8">' + CARD).encode()
+    source = SimpleNamespace(name="race.html", getvalue=lambda: raw)
+    packet = {}
+    state = {"dashboard_batch_uploads": [source]}
+    uploaded_frames(state, RID, {"1":"別馬"}, pedigree=packet)
+    assert not packet
+    uploaded_frames(state, RID, {"1":"テスト"}, pedigree=packet)
+    assert valid(packet, RID, "nar", {"1":"テスト"})
+    markup = comparison_panel([dict(mode="nar", _nar_pedigree_display=("照合済み", ["<script>父</script>"]))])
+    assert "&lt;script&gt;" in markup and "<script>" not in markup

@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.19-prestart-win-date-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.21-nar-pedigree-1"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1780,7 +1780,7 @@ def render_game_prediction(result, *, show_header=False):
     from core import race_explorer_ui as comparison_ui
     release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
-        for name in ("prestart_display", "past_clock_evidence", "nar_past_class_display", "game_ui_frames", "race_explorer_facts",
+        for name in ("prestart_display", "pedigree_fit", "nar_blood", "pedigree_reference", "past_clock_evidence", "nar_past_class_display", "game_ui_frames", "game_ui_uploads", "race_explorer_facts",
                      "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
@@ -1799,7 +1799,9 @@ def render_game_prediction(result, *, show_header=False):
     sources = result.overall_table.to_dict("records") if result.overall_table is not None else []
     rid = race_id(result)
     names = {r['馬番 / 馬名'].partition(' ')[0]: r['馬番 / 馬名'].partition(' ')[2] for r in records}
-    frames, audit = uploaded_frames(st.session_state, rid, names)
+    newspaper_pedigree = ({} if result.race_mode == "nar" and not
+                          getattr(result, "_prediction_practice_context", None) else None)
+    frames, audit = uploaded_frames(st.session_state, rid, names, pedigree=newspaper_pedigree)
     if st.session_state.get("game_ui_debug", False) and rows and any(frame_number(h) is None for h in rows):
         with st.expander("枠番の新聞HTML照合", expanded=False):
             st.caption("保存データに枠番がない場合、同じレースの競馬新聞HTMLを照合します。予想と保存データは変更しません。")
@@ -1989,15 +1991,11 @@ def render_game_prediction(result, *, show_header=False):
                 view, (result.debug_info or {}).get("independent_ai_v3") or {}, rid, surface="dashboard")
     except Exception:
         pass
-    result._practice_submission = render_component(view, rid, None,
+    from core.pedigree_reference import display_view
+    comparison_view = display_view(st, result, view, rid, newspaper_pedigree)
+    result._practice_submission = render_component(comparison_view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
-    if not getattr(result, "_prediction_practice_context", None):
-        try:
-            from core.pedigree_reference import render as render_pedigree
-            render_pedigree(st, result, view, rid)
-        except Exception:
-            st.warning("血統欄を表示できません。通常の予想はそのまま利用できます。")
     if (getattr(result, "_prediction_practice_context", None)
             and isinstance(result._practice_submission, dict)
             and result._practice_submission.get("practice")):

@@ -4,7 +4,7 @@ from zipfile import ZipFile, BadZipFile
 from .game_ui_frames import newspaper_frames
 
 
-def uploaded_frames(state, race_id, names):
+def uploaded_frames(state, race_id, names, *, pedigree=None):
     if not race_id:
         return {}, []
     result, audit = {}, []
@@ -32,6 +32,9 @@ def uploaded_frames(state, race_id, names):
             for html in entries:
                 if str(race_id).encode('ascii') not in html: continue
                 frames, messages = newspaper_frames(html, race_id, names)
+                if pedigree is not None and not pedigree and b"Horse01" in html:
+                    from .pedigree_reference import capture, field_names
+                    pedigree.update(capture(html, race_id, "nar", field_names(names.items())))
                 for no, frame in frames.items():
                     if no in result and result[no]['frame'] != frame['frame']:
                         audit.append(f'{no}番：複数新聞間で枠番が競合')

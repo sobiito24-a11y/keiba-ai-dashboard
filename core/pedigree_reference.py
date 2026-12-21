@@ -115,24 +115,69 @@ def valid(packet, rid, mode, names):
                     for n, v in rows.items()))
 
 
-def render(st, result, view, rid):
-    if not view or not re.fullmatch(r"20\d{10}", str(rid)):
-        return
+def comparison_panel(view):
+    """Render only text from a verified display projection, never raw markup."""
+    from html import escape
+    data = view[0].get("_nar_pedigree_display") if view else None
+    if not data or view[0].get("mode") != "nar":
+        return ""
+    status, lines = data
+    return ('<details class="basic-detail-panel" id="nar-pedigree" data-persist-panel>'
+            '<summary>血統 ｜ ' + escape(status) + '</summary>'
+            + ''.join('<p class="help">' + escape(line) + '</p>' for line in lines)
+            + '</details>')
+
+
+def display_view(st, result, view, rid, newspaper=None):
+    if not view or getattr(result, "_prediction_practice_context", None):
+        return view
+    try:
+        panel = render(st, result, view, str(rid), newspaper)
+        if result.race_mode == "nar" and panel:
+            return [dict(view[0], _nar_pedigree_display=panel), *view[1:]]
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Pedigree display unavailable")
+        st.warning("血統欄を表示できません。通常の予想はそのまま利用できます。")
+    return view
+
+
+def render(st, result, view, rid, newspaper=None):
     names = field_names((h.get("no"), h.get("name")) for h in view)
     mode = result.race_mode
-    if not names or mode not in ("nar", "jra"):
+    if mode not in ("nar", "jra"):
         return
+    if not names or not re.fullmatch(r"20\d{10}", rid):
+        reason = "馬番・馬名" if not names else "レースID"
+        message = reason + "を確認できないため血統を照合できません。"
+        st.caption("血統 ｜ " + message)
+        return "照合不可", [message]
     key = KEY + "_" + rid
     packet = (result.debug_info or {}).get(KEY)
     if not valid(packet, rid, mode, names):
         packet = st.session_state.get(key)
+    if not valid(packet, rid, mode, names) and valid(newspaper, rid, mode, names):
+        packet = newspaper
+        st.session_state[key] = packet
+        result._pedigree_import = packet
     ready = valid(packet, rid, mode, names)
-    with st.expander("血統 ｜ 父・母・母父と適性" + (f"　{len(names)}頭照合済み" if ready else "　未取得"), expanded=False):
+    title = "地方血統 ｜ 取得・AI補正" if mode == "nar" else "血統 ｜ 父・母・母父と適性"
+    missing = ("未取得", ["馬一覧の上の「地方血統」を開いて血統を取得してください。"])
+    with st.expander(title + (f"　{len(names)}頭照合済み" if ready else "　未取得"), expanded=False):
         if not ready:
             st.caption("馬番・馬名が全頭一致した血統欄だけを取り込みます。")
             upload = st.file_uploader("netkeiba 競馬新聞HTML（血統欄付き）",
                                       type=["html","htm"], key=key+"_file")
-            if upload is not None and st.button("新聞から血統を取り込む", key=key+"_import"):
+            if mode == "nar" and st.button("地方の競馬新聞から血統を取得", key=key+"_nar"):
+                import requests
+                try:
+                    url = "https://nar.netkeiba.com/race/newspaper.html?race_id=" + rid
+                    response = requests.get(url, timeout=(3, 8), allow_redirects=False)
+                    packet = (capture(response.content, rid, mode, names)
+                              if response.status_code == 200 else {})
+                except requests.RequestException:
+                    packet = {}
+            elif upload is not None and st.button("新聞から血統を取り込む", key=key+"_import"):
                 packet = capture(upload.getvalue(), rid, mode, names)
             elif mode == "jra" and st.button("スポーツナビ出馬表から血統を取得", key=key+"_sports"):
                 import requests
@@ -144,10 +189,10 @@ def render(st, result, view, rid):
                 except requests.RequestException:
                     packet = {}
             else:
-                return
+                return missing
             if not valid(packet, rid, mode, names):
-                st.warning("血統を全頭照合できませんでした。予想はそのまま表示します。")
-                return
+                st.warning("全頭照合できませんでした。同じレースの血統欄付き新聞HTMLを指定してください。")
+                return missing
             st.session_state[key] = packet
             result._pedigree_import = packet
         rows = packet["horses"]
@@ -164,8 +209,19 @@ def render(st, result, view, rid):
                 if isinstance(row.get("_past_runs"), (list,tuple))}
         if mode == "nar":
             from .nar_blood import render as compare_blood
-            compare_blood(st, result, view, packet, past, rid)
+            comparisons = compare_blood(st, result, view, packet, past, rid) or []
+            by_no = {r["馬番"]: r for r in comparisons}
+            lines = [] if comparisons else ["AI補正は馬一覧の上の「地方血統」で「公式3年分で比較する」を確認してください。"]
+            for n in sorted(rows, key=int):
+                h = rows[n]
+                line = f"{n} {names[n]} ｜ 父 {h['sire']} ・ 母 {h['dam']} ・ 母父 {h['damsire']}"
+                r = by_no.get(int(n))
+                if r:
+                    line += f" ｜ AI 3着内 {r['AI']} → {r['補正後']}（{r['対象理由']}）"
+                lines.append(line)
+            panel = (f"{len(rows)}頭照合済み" + (" ・ AI補正比較" if comparisons else ""), lines)
             if not st.checkbox("保存近走だけの適性も見る（別集計）", key=key+"_past"):
-                return
+                return panel
         show(st, packet, result.race_info or {}, past,
              st.session_state.get("dashboard_event_snapshot"))
+    return panel if mode == "nar" else None

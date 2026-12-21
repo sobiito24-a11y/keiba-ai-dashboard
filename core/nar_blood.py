@@ -229,11 +229,11 @@ def render(st, result, view, packet, past, rid):
     evidence_map = {n:evidence(db, info, h, past.get(n)) for n,h in packet["horses"].items()}
     count = sum(bool(why) and score is not None for score, why, _ in evidence_map.values())
     st.caption(f"補正可能 {count}/{len(evidence_map)}頭" if count else "対象なし、または実績不足のため補正なし")
+    rows = []
     if all(h.get(PLACE_KEY) is not None and h.get("mode") == "nar" for h in view):
         base, adjusted = project(view, result.debug_info["independent_ai_v3"], evidence_map)
         order = sorted(base, key=lambda n:(-base[n],int(n)))
         ranking = sorted(adjusted, key=lambda n:(-adjusted[n],int(n)))
-        rows = []
         for n in ranking:
             effect, reasons, _ = evidence_map[n]
             rows.append({"馬番":int(n),"馬名":packet["horses"][n]["name"],
@@ -249,3 +249,4 @@ def render(st, result, view, packet, past, rid):
     no = st.selectbox("馬別の根拠", sorted(names, key=int), format_func=lambda n:n+" "+names[n]["name"], key=key+"_horse")
     st.dataframe(evidence_map[no][2], hide_index=True, use_container_width=True)
     st.caption("他の産駒3頭・5走以上。条件別に他血統との3着内率の差を走数÷（走数＋20）で縮小し、平均の20%を加算。通算は新馬戦まで確認できた場合のみ。")
+    return rows
