@@ -65,3 +65,39 @@ def test_uploaded_newspaper_pedigree():
     assert valid(packet, RID, "nar", {"1":"テスト"})
     markup = comparison_panel([dict(mode="nar", _nar_pedigree_display=("照合済み", ["<script>父</script>"]))])
     assert "&lt;script&gt;" in markup and "<script>" not in markup
+
+
+def test_local_official_and_five_run_fallback():
+    from types import SimpleNamespace
+    from core.pedigree_reference import fetch_local
+    rid = "202655122101"
+    roster = {"1": "テスト"}
+    official = """<meta charset="utf-8"><h4>2026年12月21日（月）　佐　賀　第1競走　14:45発走</h4>
+    <table><tr><td class="horseNum">1</td><td><a class="horseName">テスト</a></td></tr>
+    <tr><td>牡2</td></tr><tr><td>父馬</td></tr><tr><td>母馬</td></tr>
+    <tr><td>（母の父）</td></tr></table><table><tr><td class="horseNum">馬番</td></tr></table>"""
+    past = f"""<meta charset="utf-8"><link rel="canonical" href="https://nar.netkeiba.com/race/shutuba_past.html?race_id={rid}">
+    <table><tr class="HorseList"><td class="Waku1">1</td><td class="Waku">1</td>
+    <td class="Horse_Info"><dl><dt class="Horse01 fc">父馬</dt><dt class="Horse02"><a>テスト</a></dt>
+    <dt class="Horse03">母馬</dt><dt class="Horse04">(母の父)</dt></dl></td></tr></table>"""
+
+    def get(url, **kw):
+        assert kw["allow_redirects"] is False
+        if "keiba.go.jp" in url:
+            assert "2026%2F12%2F21" in url and "k_babaCode=32" in url and "k_raceNo=1" in url
+            body = official
+        else:
+            body = past
+        return SimpleNamespace(status_code=200, content=body.encode())
+
+    packet, error = fetch_local(rid, "佐賀", roster, get)
+    assert not error and "keiba.go.jp" in packet["source"]
+    assert packet["horses"]["1"]["damsire"] == "母の父"
+    official = official.replace("第1競走", "第11競走")
+    second, error = fetch_local(rid, "佐賀", roster, get)
+    assert not error and "shutuba_past" in second["source"]
+    assert second["horses"] == packet["horses"]
+    assert not fetch_local(rid, "佐賀", {"1":"別馬"}, get)[0]
+    assert not capture(past.replace(rid, rid[:-1]+"2"), rid, "nar", roster)
+    assert not capture(past, rid, "nar", {"1":"テスト","2":"追加馬"})
+    assert not capture(official, rid, "nar", roster, official_venue="佐賀")
