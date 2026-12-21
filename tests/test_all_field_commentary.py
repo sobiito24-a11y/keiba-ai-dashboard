@@ -46,7 +46,8 @@ def test_new_commentary_is_before_lineup_and_legacy_is_separate():
     import app, inspect
     source=inspect.getsource(app.render_game_prediction)
     assert "render_full_field_commentary(result, view)" not in source
-    assert "render_component(view, rid" in source
+    assert "comparison_view = view" in source
+    assert "render_component(comparison_view, rid" in source
     outer=inspect.getsource(app.render_colab_style_result)
     assert "従来の展開・レース考察" not in outer
     assert "render_game_commentary(result)" not in outer
