@@ -209,7 +209,7 @@ def test_batch_class_refresh_before_frozen_marks_without_retired_rank():
     # Keep the evidence updates, but do not recalculate any alternate forecast.
     for source in ("view = render_prices(", "update_requested=update_all", "view = race_class_history_ui.render("):
         assert body.index(source) < body.index("view = annotate_view(view, score_packet)")
-    assert body.index("view = annotate_view(view, score_packet)") < body.index("render_component(view,")
+    assert body.index("view = annotate_view(view, score_packet)") < body.index("comparison_view = view") < body.index("render_component(comparison_view,")
     for retired in ("annotate_independent_sabcd(", "with_nar_hybrid_evaluation(", "annotate_current_eval_c(", "with_frozen_reviews(", "current_decision(result,", "render_single_decision(", "annotate_lineup("):
         assert retired not in body
 
