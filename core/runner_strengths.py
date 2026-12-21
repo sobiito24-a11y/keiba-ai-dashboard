@@ -8,9 +8,13 @@ LABELS = ("前走", "2走前", "3走前")
 TAGS = "能適先末"
 INFO = ("タイム指数の平均と最高", "同じ芝・ダートでの同距離または同場の成績",
         "前方確保と粘り", "上がり3Fの相対順位")
+# Render the secondary metric as an icon, distinct from the formal tip text.
+RING = ('<i aria-label="二重丸" style="display:inline-block;box-sizing:border-box;'
+        'width:11px;height:11px;border:4px double #007569;border-radius:50%;'
+        'vertical-align:middle"></i>')
 LEGEND = (
     '<details class="runner-strength-key" style="font-size:12px;margin:4px 0">'
-    '<summary>馬名下の4項目　★ 上位10%　◎ 次の20%　－ 資料不足</summary>'
+    '<summary>馬名下の4項目　★ 上位10%　' + RING + ' 次の20%　－ 資料不足</summary>'
     '近3走の参考情報。能＝タイム指数、適＝同じ芝・ダートでの同場または同距離の着順、'
     '先＝序盤と4角の位置＋先行粘り（序盤不明時は4角のみ）、末＝上がり順位。'
     '各項目5頭以上で比較し、同点は平均順位。空欄は強調なし。勝率やAI順位は変わりません。</details>'
@@ -115,10 +119,11 @@ def _badge(row, fields):
             desc += f"（4角前方から3着内 {row['kept']}/{row['checked']}走）"
         title = escape(desc + "・" + {"－": "資料不足", "": "強調なし"}.get(mark, mark))
         color = {"★": "#936100", "◎": "#007569"}.get(mark, "#526579")
+        icon = RING if mark == "◎" else mark
         parts.append(
             '<span style="min-width:0;text-align:center;background:#f3f6f8;border-radius:3px;'
             f'font:600 11px/13px sans-serif;color:#425060" title="{title}" aria-label="{title}">{key}'
-            f'<b style="display:block;height:14px;font:700 12px/14px sans-serif;color:{color}">{mark}</b></span>')
+            f'<b style="display:block;height:14px;font:700 12px/14px sans-serif;color:{color}">{icon}</b></span>')
     return ('<span class="runner-strengths" style="display:grid;grid-template-columns:repeat(4,1fr);'
             'width:min(100%,100px);gap:2px;margin:2px auto">' + "".join(parts) + '</span>')
 
