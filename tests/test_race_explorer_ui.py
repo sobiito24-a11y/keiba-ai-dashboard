@@ -674,7 +674,10 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     before = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert "2026.12.19-prestart-win-date-1" in lineup.select_one(".comparison-release").text
+    from core.race_explorer_ui import COMPARISON_UI_RELEASE
+    assert len(lineup.select(".runner-strengths")) == 4
+    assert all(len(row.select("b")) == 4 for row in lineup.select(".runner-strengths"))
+    assert COMPARISON_UI_RELEASE in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
     assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
