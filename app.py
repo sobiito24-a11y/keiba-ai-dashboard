@@ -1813,8 +1813,6 @@ def render_game_prediction(result, *, show_header=False):
     view = build_view(rows, records, sources, result.race_mode, result.race_info, saved_materials(result), frames)
     from core.class_margin_newspaper import overlay as overlay_class_margin
     view = overlay_class_margin(view, result, rid)
-    from core.pedigree_reference import render as render_pedigree
-    render_pedigree(st, result, view, rid)
     # Old experimental overlays are archived, not run in normal prediction.
     event = st.session_state.get("dashboard_event_snapshot")
     archived = (event.get("races") or []) if isinstance(event, Mapping) else []
@@ -1994,6 +1992,12 @@ def render_game_prediction(result, *, show_header=False):
     result._practice_submission = render_component(view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
+    if not getattr(result, "_prediction_practice_context", None):
+        try:
+            from core.pedigree_reference import render as render_pedigree
+            render_pedigree(st, result, view, rid)
+        except Exception:
+            st.warning("血統欄を表示できません。通常の予想はそのまま利用できます。")
     if (getattr(result, "_prediction_practice_context", None)
             and isinstance(result._practice_submission, dict)
             and result._practice_submission.get("practice")):

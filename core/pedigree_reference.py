@@ -127,7 +127,7 @@ def render(st, result, view, rid):
     if not valid(packet, rid, mode, names):
         packet = st.session_state.get(key)
     ready = valid(packet, rid, mode, names)
-    with st.expander("血統・適性（父・母・母父）" + (f"　{len(names)}頭照合済み" if ready else "　未取得"), expanded=False):
+    with st.expander("血統 ｜ 父・母・母父と適性" + (f"　{len(names)}頭照合済み" if ready else "　未取得"), expanded=False):
         if not ready:
             st.caption("馬番・馬名が全頭一致した血統欄だけを取り込みます。")
             upload = st.file_uploader("netkeiba 競馬新聞HTML（血統欄付き）",
@@ -155,12 +155,17 @@ def render(st, result, view, rid):
                        "母": rows[n]["dam"], "母父": rows[n]["damsire"]}
                       for n in sorted(names, key=int)], hide_index=True, use_container_width=True)
         st.caption("出典 " + str(packet.get("source", "")) + " ｜ 取込 " +
-                   str(packet.get("imported_at", "")) + " ｜ 発走前未確認・評価への加点なし")
+                   str(packet.get("imported_at", "")) + " ｜ 取得時刻は発走前未確認・通常評価は維持")
         from .pedigree_fit import show
         from .prediction_table_ui import horse_key
         table = getattr(result, "overall_table", None)
         records = table.to_dict("records") if table is not None else []
         past = {horse_key(row):row.get("_past_runs") for row in records
                 if isinstance(row.get("_past_runs"), (list,tuple))}
+        if mode == "nar":
+            from .nar_blood import render as compare_blood
+            compare_blood(st, result, view, packet, past, rid)
+            if not st.checkbox("保存近走だけの適性も見る（別集計）", key=key+"_past"):
+                return
         show(st, packet, result.race_info or {}, past,
              st.session_state.get("dashboard_event_snapshot"))
