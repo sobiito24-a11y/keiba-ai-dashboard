@@ -26,7 +26,51 @@ def field_names(pairs):
     return out
 
 
-def parse(raw, rid, mode, names, *, sports=False):
+VENUES = {"門別":30, "盛岡":10, "水沢":11, "浦和":18, "船橋":19, "大井":20, "川崎":21,
+          "金沢":22, "笠松":23, "名古屋":24, "園田":27, "姫路":28, "高知":31, "佐賀":32}
+
+
+def official_card(rid, venue):
+    from datetime import date
+    from urllib.parse import urlencode
+    if venue not in VENUES or not re.fullmatch(r"20\d{10}", rid):
+        return "", ""
+    try:
+        day = date(int(rid[:4]), int(rid[6:8]), int(rid[8:10]))
+    except ValueError:
+        return "", ""
+    number = int(rid[-2:])
+    query = urlencode(dict(k_raceDate=day.strftime("%Y/%m/%d"), k_raceNo=number, k_babaCode=VENUES[venue]))
+    title = rf"{day.year}年0?{day.month}月0?{day.day}日(?:\([月火水木金土日]\))?{venue}第0?{number}競走"
+    return "https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/DebaTable?" + query, title
+
+
+def fetch_local(rid, venue, names, get):
+    if not re.fullmatch(r"20\d{10}", rid):
+        return {}, "レースID不明"
+    official, _ = official_card(rid, venue)
+    failures = []
+    for label, url in (("地方競馬公式", official),
+                       ("馬柱（5走）", "https://nar.netkeiba.com/race/shutuba_past.html?race_id=" + rid)):
+        if not url:
+            failures.append(label + " 場名不明")
+            continue
+        try:
+            response = get(url, timeout=(7, 15), allow_redirects=False)
+        except OSError:
+            failures.append(label + " 通信失敗")
+            continue
+        if response.status_code != 200:
+            failures.append(f"{label} HTTP {response.status_code}")
+            continue
+        packet = capture(response.content, rid, "nar", names, official_venue=venue if url == official else "")
+        if valid(packet, rid, "nar", names):
+            return packet, ""
+        failures.append(label + " 出馬表・血統欄の照合不一致")
+    return {}, " ／ ".join(failures)
+
+
+def parse(raw, rid, mode, names, *, sports=False, official_venue=""):
     from lxml import html, etree
     if (not names or mode not in ("jra", "nar") or not re.fullmatch(r"20\d{10}", rid)
             or not raw or len(raw) > 12000000):
@@ -51,7 +95,23 @@ def parse(raw, rid, mode, names, *, sports=False):
         return clean(found[0].text_content()) if len(found) == 1 else ""
 
     urls = doc.xpath('//link[@rel="canonical"]/@href | //meta[@property="og:url"]/@content')
-    if sports:
+    if official_venue:
+        url, pattern = official_card(rid, official_venue)
+        if mode != "nar" or not url or not any(re.match(pattern, name(h.text_content())) for h in doc.xpath("//h4")):
+            return {}
+        for cell in doc.xpath('//td[contains(concat(" ", normalize-space(@class), " "), " horseNum ")]'):
+            if clean(cell.text_content()) == "馬番":
+                continue
+            horse = one(cell.getparent(), './/a[@class="horseName"]')
+            block = cell.getparent().xpath("following-sibling::tr[position() <= 4]")
+            if len(block) != 4 or any(row.xpath('./td[@class="horseNum"]') for row in block):
+                return {}
+            sire, dam, parent = [one(row, "./td[1]") for row in block[1:]]
+            match = re.fullmatch(r"\((.+)\)", parent)
+            if not match:
+                return {}
+            add(cell.text_content(), horse, sire, dam, match[1])
+    elif sports:
         url = "https://sports.yahoo.co.jp/keiba/race/denma/" + rid[2:]
         if mode != "jra" or any(u.split("?")[0] != url for u in urls):
             return {}
@@ -67,17 +127,22 @@ def parse(raw, rid, mode, names, *, sports=False):
         host = "race.netkeiba.com" if mode == "jra" else "nar.netkeiba.com"
         if not urls:
             return {}
+        path = urlsplit(urls[0]).path
+        past = mode == "nar" and path == "/race/shutuba_past.html"
+        if not past and path != "/race/newspaper.html":
+            return {}
         for url in urls:
             parts = urlsplit(url)
-            if (parts.hostname != host or parts.path != "/race/newspaper.html"
+            if (parts.hostname != host or parts.path != path
                     or parse_qs(parts.query).get("race_id") != [rid]):
                 return {}
-        url = f"https://{host}/race/newspaper.html?race_id={rid}"
-        for block in doc.xpath('//dl[contains(concat(" ",normalize-space(@class)," ")," HorseList ")]'):
-            no = one(block, './dt[contains(@class,"Waku_Horse")]')
+        url = f"https://{host}{path}?race_id={rid}"
+        tag = "tr" if past else "dl"
+        for block in doc.xpath(f'//{tag}[contains(concat(" ",normalize-space(@class)," ")," HorseList ")]'):
+            no = one(block, './td[@class="Waku"]' if past else './dt[contains(@class,"Waku_Horse")]')
             if not no:
                 continue
-            info = block.xpath('./dl[.//*[contains(@class,"Horse01")]] | ./dt[contains(@class,"Horse_Info")][.//*[contains(@class,"Horse01")]]')
+            info = block.xpath('./td[@class="Horse_Info"]/dl[.//*[contains(@class,"Horse01")]]' if past else './dl[.//*[contains(@class,"Horse01")]] | ./dt[contains(@class,"Horse_Info")][.//*[contains(@class,"Horse01")]]')
             if len(info) != 1:
                 continue
             def label(num, link=""):
@@ -123,7 +188,7 @@ def comparison_panel(view):
         return ""
     status, lines = data
     return ('<details class="basic-detail-panel" id="nar-pedigree" data-persist-panel>'
-            '<summary>血統 ｜ ' + escape(status) + '</summary>'
+            '<summary style="color:#1b4965;font-weight:700;cursor:pointer">血統 ｜ ' + escape(status) + '</summary>'
             + ''.join('<p class="help">' + escape(line) + '</p>' for line in lines)
             + '</details>')
 
@@ -163,20 +228,19 @@ def render(st, result, view, rid, newspaper=None):
     ready = valid(packet, rid, mode, names)
     title = "地方血統 ｜ 取得・AI補正" if mode == "nar" else "血統 ｜ 父・母・母父と適性"
     missing = ("未取得", ["馬一覧の上の「地方血統」を開いて血統を取得してください。"])
-    with st.expander(title + (f"　{len(names)}頭照合済み" if ready else "　未取得"), expanded=False):
+    with st.expander(title + (f"　{len(names)}頭照合済み" if ready else ""), expanded=False):
         if not ready:
             st.caption("馬番・馬名が全頭一致した血統欄だけを取り込みます。")
-            upload = st.file_uploader("netkeiba 競馬新聞HTML（血統欄付き）",
-                                      type=["html","htm"], key=key+"_file")
-            if mode == "nar" and st.button("地方の競馬新聞から血統を取得", key=key+"_nar"):
+            label = "netkeiba 馬柱（5走）または競馬新聞HTML" if mode == "nar" else "netkeiba 競馬新聞HTML（血統欄付き）"
+            upload = st.file_uploader(label, type=["html","htm"], key=key+"_file")
+            if mode == "nar" and st.button("地方血統を取得（公式出馬表・馬柱）", key=key+"_nar"):
                 import requests
-                try:
-                    url = "https://nar.netkeiba.com/race/newspaper.html?race_id=" + rid
-                    response = requests.get(url, timeout=(3, 8), allow_redirects=False)
-                    packet = (capture(response.content, rid, mode, names)
-                              if response.status_code == 200 else {})
-                except requests.RequestException:
-                    packet = {}
+                info = result.race_info or {}
+                venue = name(info.get("racecourse") or info.get("venue")).removesuffix("競馬場")
+                packet, error = fetch_local(rid, venue, names, requests.get)
+                if error:
+                    st.warning(error + "。同じレースの馬柱（5走）HTMLも利用できます。")
+                    return missing
             elif upload is not None and st.button("新聞から血統を取り込む", key=key+"_import"):
                 packet = capture(upload.getvalue(), rid, mode, names)
             elif mode == "jra" and st.button("スポーツナビ出馬表から血統を取得", key=key+"_sports"):
@@ -195,6 +259,7 @@ def render(st, result, view, rid, newspaper=None):
                 return missing
             st.session_state[key] = packet
             result._pedigree_import = packet
+            st.success(f"血統を{len(names)}頭分照合しました。")
         rows = packet["horses"]
         st.dataframe([{"馬番": int(n), "馬名": names[n], "父": rows[n]["sire"],
                        "母": rows[n]["dam"], "母父": rows[n]["damsire"]}
