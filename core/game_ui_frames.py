@@ -392,6 +392,16 @@ def attach_saved_frames(result, html_files):
     if not html or table is None or table.empty:return result
     rows=table.to_dict('records')
     names={horse_key(h):pick(h,'馬名','name') for h in rows}
+    from .pedigree_reference import KEY, capture, field_names, valid
+    rid = race_id(result)
+    mode = getattr(result, "race_mode", None)
+    roster = field_names((horse_key(h), pick(h, "馬名", "name")) for h in rows)
+    debug = getattr(result, "debug_info", None) or {}
+    if not valid(debug.get(KEY), rid, mode, roster):
+        pedigree = capture(html, rid, mode, roster)
+        if pedigree:
+            result = copy(result)
+            result.debug_info = {**debug, KEY: pedigree}
     frames,audit=newspaper_frames(html,race_id(result),names)
     if audit:
         import logging

@@ -314,7 +314,9 @@ def update_material_reference(event_snapshot, race_id, result):
     result._reference_archive_changed = reference_changed
     from .win_evidence.capture import DISPLAY_KEY, KEY as win_key, matches_observation
     observation = getattr(result, "_win_evidence_display", None)
-    if not additions and not observations and not observation:
+    from .pedigree_reference import KEY as pedigree_key, valid, field_names
+    pedigree = getattr(result, "_pedigree_import", None)
+    if not additions and not observations and not observation and not pedigree:
         return event_snapshot
     for original in event_snapshot.get('races',[]):
         if str(original.get('race_id')) != str(race_id):
@@ -322,6 +324,11 @@ def update_material_reference(event_snapshot, race_id, result):
         existing=(original.get('prediction_result') or {}).get('debug_info') or {}
         pending={k:v for k,v in additions.items() if not
                  (isinstance(existing.get(k),dict) and existing[k].get('horses'))}
+        if pedigree and pedigree_key not in existing:
+            saved = (original.get("mobile_snapshot") or {}).get("independent_ai_v3") or {}
+            roster = field_names((h.get("horse_no"), h.get("name")) for h in saved.get("horses") or [])
+            if valid(pedigree, str(race_id), original.get("race_mode"), roster):
+                pending[pedigree_key] = pedigree
         candidate_observation = (
             DISPLAY_KEY not in original
             and (original.get(win_key) or {}).get("status") == "ready"

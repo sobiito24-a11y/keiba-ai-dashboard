@@ -53,6 +53,8 @@ def _by_no(rows, no_key, name_key):
 def attach(view, prediction, *, race_id):
     """Use existing saved win-model probabilities only; never convert AI scores."""
     out = [dict(h, **{KEY: None}) for h in view]
+    for h in out:
+        h.pop(PLACE_KEY, None)
     try:
         if not isinstance(prediction, Mapping) or len(out) < 3:
             return out
@@ -87,7 +89,15 @@ def attach(view, prediction, *, race_id):
         probs = {k: _num(v[1]["win"]) for k, v in predicted.items()}
         if any(not 0 <= p <= 1 for p in probs.values()) or not math.isclose(math.fsum(probs.values()), 1, abs_tol=1e-6):
             return out
-        return [dict(h, **{KEY: probs[_no(h["no"])]}) for h in out]
+        result = [dict(h, **{KEY: probs[_no(h["no"])]}) for h in out]
+        try:
+            weights = {k: _num(v[1]["place"]) for k, v in predicted.items()}
+            units = top3_units(probs, weights)
+            for h in result:
+                h[PLACE_KEY] = units[_no(h["no"])]
+        except (KeyError, ValueError, TypeError, OverflowError):
+            pass  # Incomplete place estimates must not hide a valid win forecast.
+        return result
     except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
         return out
 
@@ -99,7 +109,7 @@ def win_line(horse, withdrawn=False):
     label = "—" if withdrawn or p is None else f"{p * 100:.1f}%"
     return ('<small class="horse-win-reference" style="display:block;font-size:11px;'
             'font-weight:700;white-space:normal" title="発走前の独立AI勝利モデルの参考推定。'
-            '未校正・AI評価順とは別。回収率改善未検証。">推定勝率 ' + label + '</small>')
+            '未校正・AI評価順とは別。回収率改善未検証。">推定勝率 ' + label + '</small>' + _place_line(horse, withdrawn))
 
 
 def _rank_value(v):
@@ -157,4 +167,76 @@ def review_html(view, *, basis):
 def win_legend(view):
     return ('<p class="help">推定勝率：保存された発走前の独立AI勝利モデル（参考・未校正）。'
             'AI評価順とは別物です。全頭照合できない場合・取消等は「—」。的中・回収を保証しません。</p>'
-            if any(KEY in h for h in view) else "")
+            if any(KEY in h for h in view) else "") + _field_note(view)
+
+# Tenths of a percentage point. This projection never enters model features.
+PLACE_KEY = "prestart_top3_tenths"
+
+
+def top3_units(wins, weights):
+    """Rescale the original positive estimates, respecting win <= top3 <= 1."""
+    if (len(wins) < 3 or wins.keys() != weights.keys()
+            or any(not 0 < p <= 1 for p in weights.values())
+            or any(not 0 <= p <= 1 for p in wins.values())
+            or not math.isclose(math.fsum(wins.values()), 1, abs_tol=1e-6)):
+        raise ValueError("incomplete field")
+    if len(wins) == 3:
+        return dict.fromkeys(wins, 1000)
+    # Find c such that sum(clip(c * place_i, win_i, 1)) == 3.
+    def project(scale):
+        return {k: min(1., max(wins[k], scale * p)) for k, p in weights.items()}
+
+    lo, hi = 0., 1.
+    for _ in range(60):
+        if math.fsum(project(hi).values()) >= 3:
+            break
+        hi *= 2
+    else:
+        raise ValueError("unstable scale")
+    for _ in range(52):
+        mid = (lo + hi) / 2
+        if math.fsum(project(mid).values()) < 3:
+            lo = mid
+        else:
+            hi = mid
+    exact = {k: p * 1000 for k, p in project(hi).items()}
+    floors = {k: round(round(w * 100, 1) * 10) for k, w in wins.items()}
+    units = {k: max(int(v), floors[k]) for k, v in exact.items()}
+    # Allocate rounding residual by largest deficit, breaking ties by number.
+    while sum(units.values()) < 3000:
+        k = max((k for k in units if units[k] < 1000),
+                key=lambda k: (exact[k] - units[k], -int(k)))
+        units[k] += 1
+    while sum(units.values()) > 3000:
+        k = max((k for k in units if units[k] > floors[k]),
+                key=lambda k: (units[k] - exact[k], -int(k)))
+        units[k] -= 1
+    return units
+
+
+def _place_line(h, withdrawn):
+    if withdrawn or h.get(KEY) is None or PLACE_KEY not in h:
+        return ""
+    return ('<small style="display:block;font-size:11px;color:#0f766e;font-weight:700">'
+            f'推定3着内 {h[PLACE_KEY]/10:.1f}%</small>')
+
+
+def _field_note(view):
+    if not view or any(h.get(KEY) is None or PLACE_KEY not in h for h in view):
+        return ""
+    peak = max(h[PLACE_KEY] for h in view)
+    leaders = [h for h in view if h[PLACE_KEY] == peak]
+    note = f"推定3着内の最高値 {peak/10:.1f}%"
+    if view[0]["mode"] == "jra" and peak <= 320:
+        note += " ｜ 混戦の目安（中央・最高32%以下）"
+    if (len(leaders) == 1 and all(h.get("axis_kind") == "new_reference" for h in view)
+            and {h.get("axis_layer") for h in view} == set(range(1, len(view)+1))):
+        leader = leaders[0]
+        layer = next(h for h in view if h["axis_layer"] == 1)
+        if leader is layer:
+            note += f' ｜ 軸候補参考：独立AIの3着内・3層AIともに{leader["no"]}番が1位'
+        else:
+            note += f' ｜ 独立AIの3着内1位 {leader["no"]}番・3層AI1位 {layer["no"]}番'
+    return ('<p><b>' + escape(note) + '</b></p>'
+            '<p class="help">推定3着内は独立AIの参考値を全頭合計300%に調整。'
+            '未校正・検証中。勝率、AI評価順、印への加点はありません。</p>')
