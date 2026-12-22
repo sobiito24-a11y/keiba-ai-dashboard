@@ -701,8 +701,8 @@ def test_compact_lineup_preserves_all_columns_and_exact_widths():
     widths, phone = lineup_widths()
     assert sum(widths[k] for k in ("user", "frame", "no", "name")) == 232
     assert sum(phone[k] for k in ("user", "frame", "no", "name")) == 164
-    assert sum(phone[k] for k in ("user", "no", "name", "odds", "jra_body_weight", "research_sabcd")) == 342
-    assert phone["jra_body_weight"] == phone["nar_body_weight"] == 78
+    assert sum(phone[k] for k in ("user", "no", "name", "odds", "jra_body_weight", "research_sabcd")) == 342 + 72
+    assert phone["jra_body_weight"] == phone["nar_body_weight"] == 78 + 72
     headers = lineup.select("thead th[data-column]")
     assert [h["data-column"] for h in headers] == [s["key"] for s in live_columns(view) if not s.get("table_hidden") and s["key"] not in ("record_venue","record_distance")]
     for h in headers:
@@ -1930,3 +1930,17 @@ def test_pickup_facts_thresholds_and_missing_data():
     assert pickup_facts({}, 0)["checks"] == []
     from core.axis_panel import evidence
     assert evidence({"corner": 2}, 0)["materials"] == []
+
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_strengths_share_side_cell_without_extending_horse_name(mode):
+    _, _, info, view = field(mode, 6)
+    before = deepcopy(view)
+    doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
+    rows = doc.select("#lineup-workspace .explorer-table tbody tr[data-horse]")
+    assert len(rows) == len(view)
+    anchor = mode + "_body_weight"
+    for row in rows:
+        assert not row.select(".col-name .runner-strengths")
+        assert len(row.select(f".col-{anchor} .runner-strengths-pair .runner-strengths b")) == 4
+    assert view == before
