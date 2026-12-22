@@ -326,9 +326,6 @@ def lineup_widths():
                  record_venue=76, record_distance=76, record_venue_distance=142, class_attention=78,
                  distance=66, course=66, average=64, maximum=64, rest_days=70, weight=64, weight_delta=60,
                  independent_ai_points=76, unified_trial_points=76)
-    for key in ("jra_body_weight", "nar_body_weight"):
-        widths[key] += 72
-        phone[key] += 72
     return widths, phone
 
 
@@ -638,8 +635,7 @@ def lineup_html(view, *, projection=None, race_key=""):
     basic_keys = frozenset(("user", "frame", "no", "name", "odds", "jockey", "style", "corner", "run_latest", "record_venue_distance"))
     basic_width = sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in basic_keys)
     basic_mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in basic_keys and spec['key'] != 'frame')
-    from .runner_strengths import badges, LEGEND, beside
-    strengths = badges(view, cells)
+    from .runner_strengths import notice
     headers = []
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
@@ -676,8 +672,6 @@ def lineup_html(view, *, projection=None, race_key=""):
                 cls += " "+cue
                 tooltip += "｜"+reason
             body = _stacked_condition_html(horse,row) if key == 'record_venue_distance' else _lineup_cell(horse,row,key)
-            if key in ("jra_body_weight", "nar_body_weight"):
-                body = beside(body, strengths.get(no, ""))
             if key == "ability":
                 body += axis_notes.get(no, "")
             content.append('<td class="'+cls+'" data-label="'+plain(spec['label'])+'" data-view-group="'+_view_groups(key)+'" style="'+cell_width(key)+'" title="'+plain(tooltip)+'">'+body+'</td>')
@@ -728,7 +722,7 @@ def lineup_html(view, *, projection=None, race_key=""):
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認。左・右回りの数値に付く「※」は確認できた出走分のみを示します。<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
             +gauge_legend+win_legend(view)+review_html(view, basis="unified")
-            +(LEGEND if strengths else '')+
+            +notice(view)+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +matrix_html(view)+

@@ -1965,11 +1965,11 @@ def render_game_prediction(result, *, show_header=False):
         with decision_area:
             st.caption("AI評価順は3着以内を目標とした内部評価のレース内順位です。人気・確率とは異なります。")
             if score_packet.get("version"):
-                st.caption("AI評価計算版："+str(score_packet["version"]))
+                st.caption("AI評価の基礎版："+str(score_packet["version"]))
             if score_packet.get("status") != "ready":
                 st.caption("AI評価未算出：保存された全頭のモデル入力を照合できませんでした。")
             elif score_packet.get("display_only"):
-                st.caption("AI評価順（v2）：保存入力から再計算した参考順位。元のAI点・予想記録は保持しています。")
+                st.caption("基礎評価（v2）：保存入力から再計算した参考順位。元のAI点・予想記録は保持しています。")
             elif score_packet.get("origin") == "legacy_recomputed":
                 st.caption("旧保存入力からAI評価順を再計算。当初予想とは区別して記録します。")
             elif not score_packet.get("prospective_candidate"):
@@ -1993,6 +1993,8 @@ def render_game_prediction(result, *, show_header=False):
     if result.race_mode == "jra":
         from core.pedigree_reference import display_view
         comparison_view = display_view(st, result, view, rid)
+        from core.runner_strengths import apply_e
+        comparison_view = apply_e(comparison_view)
     result._practice_submission = render_component(comparison_view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))
