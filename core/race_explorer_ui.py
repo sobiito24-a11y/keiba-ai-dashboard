@@ -285,7 +285,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.22-runner-strengths-1"
+COMPARISON_UI_RELEASE = "2026.12.22-lineup-recovery-2"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -568,7 +568,7 @@ def _four_trial_button(no, trial):
             +'" aria-label="4能力試験ランク '+plain(status+grade)+' の根拠を表示"><b>'
             +plain(status+grade)+'</b><small>根拠 ›</small></button>')
 
-def lineup_html(view, *, projection=None, race_key=""):
+def lineup_html(view, *, projection=None, race_key="", table_only=False):
     from .axis_panel import panel_html
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
@@ -635,7 +635,14 @@ def lineup_html(view, *, projection=None, race_key=""):
     basic_keys = frozenset(("user", "frame", "no", "name", "odds", "jockey", "style", "corner", "run_latest", "record_venue_distance"))
     basic_width = sum(widths.get(spec['key'], 88) for spec in shown_schema if spec['key'] in basic_keys)
     basic_mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in basic_keys and spec['key'] != 'frame')
-    from .runner_strengths import notice
+    # Never require the JRA-only notice module for a regional field.
+    central_note = ""
+    if view and view[0].get("mode") == "jra":
+        try:
+            from .runner_strengths import notice
+            central_note = notice(view)
+        except (ImportError, AttributeError, KeyError, TypeError, ValueError):
+            central_note = '<p class="help">中央の本命候補の案内を表示できません。</p>'
     headers = []
     for spec in shown_schema:
         key, label = spec['key'], spec['label']
@@ -708,9 +715,9 @@ def lineup_html(view, *, projection=None, race_key=""):
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
-            +panel_html(view, cells, race_key)+
+            +('' if table_only else panel_html(view, cells, race_key))+
             '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は連対時の上限・下限から15kg以上外れた場合）。灰色は未確認。AI評価は変わりません。</div>'
-            +lanes_html(view, cells)+
+            +('' if table_only else lanes_html(view, cells))+
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
             '<label>取得状況 <select id="filter-presence"><option value="all">すべて</option><option value="known">取得済み</option><option value="missing">未取得のみ</option></select></label>'
@@ -722,10 +729,10 @@ def lineup_html(view, *, projection=None, race_key=""):
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
             '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認。左・右回りの数値に付く「※」は確認できた出走分のみを示します。<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
             +gauge_legend+win_legend(view)+review_html(view, basis="unified")
-            +notice(view)+
+            +central_note+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
-            +matrix_html(view)+
+            +('' if table_only else matrix_html(view))+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +('' if score_mode else nar_help)+class_help+
@@ -754,7 +761,7 @@ def compact_horse_note(horse, cells):
     return ''.join(parts)
 
 
-def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
+def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False, table_only=False):
     from .postrace_review_ui import review_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, odds_status
     from .race_condition_index_display import restore_display_indices
@@ -773,16 +780,23 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
             sort['score'] = sort['final_score'] = formal_score(horse)
         horses.append(dict(no=horse['no'], rank=None if score_mode else cells[str(horse['no'])]['rank'], sort=sort, values=cells[str(horse['no'])]))
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
-                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])], score_only=score_mode) if compact else detail_html(h)) for h in view],
-                   tabs=comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
-    data = json.dumps(payload, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+                   names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[""] * len(view) if table_only else [(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])], score_only=score_mode) if compact else detail_html(h)) for h in view],
+                   tabs=[] if table_only else comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
+    # Convert scalar values restored from numeric data frames, without
+    # stringifying arbitrary objects or leaking their representations.
+    def scalar(value):
+        if type(value).__module__.split(".")[0] == "numpy" and getattr(value, "ndim", None) == 0:
+            return value.item()
+        raise TypeError("unsupported comparison value")
+    data = json.dumps(payload, ensure_ascii=False, default=scalar).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
     css = ''.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race.css', 'race_cards.css', 'race_comparison.css', 'race_development.css', 'axis_panel.css'))
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js', 'axis_panel.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
-            +odds_status(view)+('' if score_mode else course_html(view, cells))+lineup_html(view, race_key=race_key, projection=(schema,cells))
-            +'<details class="basic-detail-panel" id="additional-evidence"><summary>追加の実績・展開資料（参考）</summary>'
+            +('<p class="help">一部の追加資料を省略しました。馬一覧を再表示で再試行できます。</p>' if table_only else '')
+            +odds_status(view)+('' if score_mode else course_html(view, cells))+lineup_html(view, race_key=race_key, projection=(schema,cells), table_only=table_only)
+            +('' if table_only else '<details class="basic-detail-panel" id="additional-evidence"><summary>追加の実績・展開資料（参考）</summary>'
             +class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)+'</details>'
             +(review_html(view, postrace) if postrace else '')
-            +'<details class="detail-analysis" id="detail-analysis" data-persist-panel><summary>詳細分析・研究機能 <span>独立指標10項目</span></summary>'+comparison_html(view, view[0].get('mode', 'jra') if view else 'jra')+'</details>'
+            +'<details class="detail-analysis" id="detail-analysis" data-persist-panel><summary>詳細分析・研究機能 <span>独立指標10項目</span></summary>'+comparison_html(view, view[0].get('mode', 'jra') if view else 'jra')+'</details>')
             +'<section id="selected-section" hidden><div id="selected-card"></div></section><p id="selection-status" class="sr-only" role="status" aria-live="polite"></p>'
             +'<noscript>比較する馬の選択や詳細表示にはJavaScriptを有効にしてください。</noscript></main><script type="application/json" id="race-data">'+data+'</script><script>'+script+'</script></body></html>')

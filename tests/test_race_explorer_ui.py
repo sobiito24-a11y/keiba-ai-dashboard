@@ -1940,3 +1940,28 @@ def test_no_strength_badges_in_lineup(mode):
     assert len(rows) == len(view)
     assert not doc.select(".runner-strengths, .runner-strength-key, .runner-strengths-pair")
     assert view == before
+
+
+def test_regional_lineup_without_central_module(monkeypatch):
+    import sys
+    _, _, info, view = field("nar", 11)
+    monkeypatch.setitem(sys.modules, "core.runner_strengths", None)
+    doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
+    assert len(doc.select("#lineup-workspace .explorer-table tbody tr[data-horse]")) == 11
+    assert not doc.select(".runner-strengths")
+
+def test_regional_main_table_survives_secondary_panel_failure(monkeypatch):
+    from core import game_race_ui as ui
+    import core.race_explorer_ui as explorer
+    _, _, info, view = field("nar", 11)
+    view = [dict(h, unified_ai_score_display=dict(status="ready", score=50-i)) for i,h in enumerate(view)]
+    def broken(*args, **kwargs):
+        raise ValueError("unavailable secondary panel")
+    monkeypatch.setattr(explorer, "board_html", broken)
+    session = {}
+    html = ui.cached_lineup_document(session, view, info["race_id"], None, None, None, None)
+    doc = BeautifulSoup(html, "html.parser")
+    assert len(doc.select("#lineup-workspace .explorer-table tbody tr[data-horse]")) == 11
+    assert len(doc.select(".horse-ai-evaluation")) == 11
+    assert doc.select_one("#lineup-sort") and doc.select_one("#race-data")
+    assert "_compact_lineup_document_195" not in session
