@@ -1,24 +1,11 @@
-"""JRA/NAR display only. No odds, prediction fields or target-race results."""
+"""Pre-race evidence for the JRA comparison view."""
 import math
 import re
 from datetime import date
-from html import escape
+
 
 LABELS = ("前走", "2走前", "3走前")
 TAGS = "能適先末"
-INFO = ("タイム指数の平均と最高", "同じ芝・ダートでの同距離または同場の成績",
-        "前方確保と粘り", "上がり3Fの相対順位")
-# Render the secondary metric as an icon, distinct from the formal tip text.
-RING = ('<i aria-label="二重丸" style="display:inline-block;box-sizing:border-box;'
-        'width:11px;height:11px;border:4px double #007569;border-radius:50%;'
-        'vertical-align:middle"></i>')
-LEGEND = (
-    '<details class="runner-strength-key" style="font-size:12px;margin:4px 0">'
-    '<summary>馬体重横の4項目　★ 上位10%　' + RING + ' 次の20%　－ 資料不足</summary>'
-    '近3走の参考情報。能＝タイム指数、適＝同じ芝・ダートでの同場または同距離の着順、'
-    '先＝序盤と4角の位置＋先行粘り（序盤不明時は4角のみ）、末＝上がり順位。'
-    '各項目5頭以上で比較し、同点は平均順位。空欄は強調なし。勝率やAI順位は変わりません。</details>'
-)
 
 
 def _day(value):
@@ -104,43 +91,69 @@ def extract(horse):
                 末=_mean(late), kept=sum(hold), checked=len(hold))
 
 
-def _mark(value, field):
-    if value is None or len(field) < 5:
-        return "－"
-    q = (sum(x > value for x in field) + .5 * field.count(value)) / len(field)
-    return "★" if q < .1 else "◎" if q < .3 else ""
+# Frozen 2026-12-12 JRA flat-race fit. Never fit or calibrate on a displayed race.
+WEIGHTS = (-.006912194344640341, .4903945891414239, .423811271470379, .8165458311643201)
+KEY = "unified_ai_score_display"
 
 
-def _badge(row, fields):
-    parts = []
-    for key, desc in zip(TAGS, INFO):
-        mark = _mark(row[key], fields[key])
-        if key == "先" and row["checked"]:
-            desc += f"（4角前方から3着内 {row['kept']}/{row['checked']}走）"
-        title = escape(desc + "・" + {"－": "資料不足", "": "強調なし"}.get(mark, mark))
-        color = {"★": "#936100", "◎": "#007569"}.get(mark, "#526579")
-        icon = RING if mark == "◎" else mark
-        parts.append(
-            '<span style="min-width:0;text-align:center;background:#f3f6f8;border-radius:3px;'
-            f'font:600 11px/13px sans-serif;color:#425060" title="{title}" aria-label="{title}">{key}'
-            f'<b style="display:block;height:14px;font:700 12px/14px sans-serif;color:{color}">{icon}</b></span>')
-    return ('<span class="runner-strengths" style="display:grid;grid-template-columns:repeat(4,1fr);'
-            'width:min(100%,100px);gap:2px;margin:2px auto">' + "".join(parts) + '</span>')
+def e_scores(base, features):
+    """Return ranking indices, never probabilities. Missing evidence is neutral."""
+    if len(base) != len(features) or len(base) < 5:
+        return []
+    logits = []
+    for value in base:
+        if type(value) not in (float, int) or not 0 <= value <= 100:
+            return []
+        p = min(.999, max(.001, value / 100))
+        logits.append(-.37382055130595415 + .7321582604607692 * math.log(p / (1-p)))
+    used = False
+    for tag, weight in zip(TAGS, WEIGHTS):
+        values = [_num(f.get(tag)) for f in features]
+        field = [v for v in values if v is not None]
+        if len(field) < 5:
+            continue
+        used = True
+        for i, v in enumerate(values):
+            if v is not None:
+                q = (sum(x < v for x in field) + .5 * field.count(v)) / len(field)
+                logits[i] += weight * (q - .5)
+    return [100 / (1 + math.exp(-z)) for z in logits] if used else []
 
 
-def badges(view, cells):
-    if not view or view[0].get("mode") not in ("jra", "nar"):
-        return {}
-    rows = {str(h["no"]): extract(h) for h in view
-            if not cells.get(str(h.get("no")), {}).get("withdrawn") and not h.get("withdrawn")}
-    fields = {k: [r[k] for r in rows.values() if r[k] is not None] for k in TAGS}
-    return {no: _badge(r, fields) for no, r in rows.items()}
+def apply_e(view):
+    """Project the verified base onto a copy of the comparison view only."""
+    try:
+        if not view or any(h.get("mode") != "jra" or h.get("withdrawn")
+                           or h.get("odds") == "取消・除外"
+                           or h[KEY]["status"] != "ready" or h.get("e_rank") for h in view):
+            return view
+        numbers = [int(h["no"]) for h in view]
+        if len(set(numbers)) != len(view) or min(numbers) < 1:
+            return view
+        contexts = [h.get("race_context") or {} for h in view]
+        dates = {_day(c.get("race_date") or c.get("date") or c.get("開催日")) for c in contexts}
+        if None in dates or len(dates) != 1 or any("障" in str(c.get("surface")) for c in contexts):
+            return view
+        features = [extract(h) for h in view]
+        scores = e_scores([h[KEY]["score"] for h in view], features)
+        if not scores:
+            return view
+        order = sorted(range(len(view)), key=lambda i: (-scores[i], numbers[i]))
+        ranks = {i: r for r, i in enumerate(order, 1)}
+        full = all(sum(f[t] is not None for f in features) >= 5 for t in TAGS)
+        return [dict(h, e_rank=ranks[i], e_full=full,
+                     **{KEY: dict(h[KEY], score=scores[i], base_score=h[KEY]["score"])})
+                for i, h in enumerate(view)]
+    except (KeyError, TypeError, AttributeError, ValueError, OverflowError):
+        return view
 
 
-def beside(value_html, badge_html):
-    """Keep the original field and its sort key, sharing one horizontal row."""
-    if not badge_html:
-        return value_html
-    return ('<span class="runner-strengths-pair" style="display:grid;'
-            'grid-template-columns:minmax(0,1fr) 68px;gap:4px;align-items:center">'
-            '<span style="min-width:0">' + value_html + '</span>' + badge_html + '</span>')
+def notice(view):
+    if not view or view[0].get("mode") != "jra":
+        return ""
+    leader = next((h for h in view if h.get("e_rank") == 1), None)
+    if not leader:
+        return '<p class="help">中央E方式は照合・資料不足などで未適用。従来表示を維持しています。</p>'
+    detail = "" if leader["e_full"] else "（一部の指標は資料不足のため中立）"
+    return (f'<p class="help"><b>中央E方式　本命候補 {int(leader["no"])}番</b>{detail}'
+            '　AI評価順に反映。勝率・3着内率・保存予想は従来のままです。</p>')
