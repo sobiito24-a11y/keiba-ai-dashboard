@@ -518,8 +518,17 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
     cache = session.get("_compact_lineup_document_195") or {}
     if not refresh and signature and cache.get("signature") == signature:
         return cache["html"]
-    html = document(view, race_key, paper_decision, portable,
-                    postrace=postrace, practice=practice, compact=True)
+    try:
+        html = document(view, race_key, paper_decision, portable,
+                        postrace=postrace, practice=practice, compact=True)
+    except Exception:
+        if not view or view[0].get("active_model") == "B":
+            raise
+        import logging
+        logging.getLogger(__name__).exception("Retrying normal lineup without secondary panels")
+        from .race_explorer_ui import document as comparison_document
+        # Never cache the reduced document. Retry all panels on the next render.
+        return comparison_document(view, race_key, compact=True, table_only=True)
     if signature:
         session["_compact_lineup_document_195"] = {"signature":signature,"html":html}
     return html
@@ -562,10 +571,11 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
         if not lineup_acknowledged(shown,token):
             st.caption("通常一覧の表示確認前のため、簡易一覧を自動表示しています。")
             st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
-    except Exception:
+    except Exception as exc:
         import logging
         logging.getLogger(__name__).exception("Lineup rendering failed")
         st.warning("通常の一覧を描画できませんでした。簡易一覧を表示します。")
+        st.caption("表示診断 " + type(exc).__name__ + " ／ 馬一覧を再表示で再試行できます。")
         st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
         return None
 
