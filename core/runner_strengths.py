@@ -14,7 +14,7 @@ RING = ('<i aria-label="二重丸" style="display:inline-block;box-sizing:border
         'vertical-align:middle"></i>')
 LEGEND = (
     '<details class="runner-strength-key" style="font-size:12px;margin:4px 0">'
-    '<summary>馬名下の4項目　★ 上位10%　' + RING + ' 次の20%　－ 資料不足</summary>'
+    '<summary>馬体重横の4項目　★ 上位10%　' + RING + ' 次の20%　－ 資料不足</summary>'
     '近3走の参考情報。能＝タイム指数、適＝同じ芝・ダートでの同場または同距離の着順、'
     '先＝序盤と4角の位置＋先行粘り（序盤不明時は4角のみ）、末＝上がり順位。'
     '各項目5頭以上で比較し、同点は平均順位。空欄は強調なし。勝率やAI順位は変わりません。</details>'
@@ -135,3 +135,12 @@ def badges(view, cells):
             if not cells.get(str(h.get("no")), {}).get("withdrawn") and not h.get("withdrawn")}
     fields = {k: [r[k] for r in rows.values() if r[k] is not None] for k in TAGS}
     return {no: _badge(r, fields) for no, r in rows.items()}
+
+
+def beside(value_html, badge_html):
+    """Keep the original field and its sort key, sharing one horizontal row."""
+    if not badge_html:
+        return value_html
+    return ('<span class="runner-strengths-pair" style="display:grid;'
+            'grid-template-columns:minmax(0,1fr) 68px;gap:4px;align-items:center">'
+            '<span style="min-width:0">' + value_html + '</span>' + badge_html + '</span>')
