@@ -2045,21 +2045,22 @@ def test_compact_tabs_display_existing_odds_and_probabilities_without_model_chan
     assert len(panes)==8
     first=panes[0]
     assert first['data-compact-pane']=='compact-basic' and not first.has_attr('hidden')
-    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','騎手','単複オッズ','脚質','純能力','1着率3着内率']
+    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','馬体重','騎手','単複オッズ','脚質','短評','純能力','1着率3着内率']
     for pane in panes:
         assert [r['data-compact-no'] for r in pane.select('tbody tr')]==['1','2','3','4','5']
-        assert '単複オッズ' in pane.select('thead th')[4].text
+        odds_index=5 if pane is first else 4
+        assert '単複オッズ' in pane.select('thead th')[odds_index].text
         if pane is first:
             assert '想定4角' not in pane.select_one('.compact-rest').text
             assert '想定4角' in pane.select_one('.compact-style-position').text
-            assert pane.select_one('.compact-name-weight')
+            assert pane.select_one('.compact-current-weight')
         else:
             assert '想定4角' in pane.select_one('.compact-rest').text
-        assert '単 ' in pane.select_one('tbody tr td:nth-child(5)').text
+        assert '単 ' in pane.select_one(f'tbody tr td:nth-child({odds_index+1})').text
         assert pane.select_one('[data-compact-check]') and pane.select_one('[data-compact-open]')
         assert pane.select_one('tbody tr td:nth-child(1) .compact-frame').text=='2'
         assert pane.select_one('tbody tr td:nth-child(2)').text=='1'
-        assert pane.select_one('tbody tr td:nth-child(4) .compact-jockey')
+        assert pane.select_one(f'tbody tr td:nth-child({odds_index}) .compact-jockey')
     assert doc.select_one('#matchup-panel .matchup-odds') is not None
     assert len(first.select('.compact-gauge'))>=2
     assert '12.3%' in first.text and '45.6%' in first.text
@@ -2263,8 +2264,8 @@ def test_basic_name_weight_and_style_position_and_probability_pair(mode):
     doc=BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser')
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     row=basic.select_one('tbody tr')
-    assert row.select_one('.compact-name-row .compact-name-weight .compact-weight-good').text=='434kg'
-    assert row.select_one('.compact-name-row .compact-name-weight .compact-weight-delta-large').text=='（-10）'
+    assert row.select_one('.compact-cell-3 .compact-current-weight .compact-weight-good').text=='434kg'
+    assert row.select_one('.compact-cell-3 .compact-current-weight .compact-weight-delta-large').text=='（-10）'
     assert '想定4角' not in row.select_one('.compact-rest').text
     assert row.select_one('.running-style-square-active').text=='先'
     assert row.select_one('.compact-style-position').text=='想定4角 1番手'
@@ -2272,6 +2273,41 @@ def test_basic_name_weight_and_style_position_and_probability_pair(mode):
     labels=[r.span.text for r in row.select('.compact-prob-row')]
     assert labels==['1着','3着内']
     assert [r.b.text for r in row.select('.compact-prob-row')]==['12.3%','45.6%']
-    assert len(row.select(':scope > td'))==8
-    assert not doc.select_one('[data-compact-pane="compact-recent"]').select('.compact-name-weight')
+    assert len(row.select(':scope > td'))==10
+    assert not doc.select_one('[data-compact-pane="compact-recent"]').select('.compact-current-weight')
     assert view==before
+
+def test_short_comments_prioritize_verified_class_and_condition_and_never_mutate():
+    from core.race_compact_ui import short_comment_labels,short_comment
+    h={'mode':'nar','race_context':{'race_date':'2026-12-24'}}
+    row={'recent_class_results':[
+         {'date':'2026-12-25','relation':'上位','finish':1,'class_label':'B1'},
+         {'date':'2026-12-20','relation':'下位','finish':1,'class_label':'C3'},
+         {'date':'2026-12-15','relation':'同級','finish':2,'class_label':'C2','venue':'名古屋'},
+         {'date':'2026-12-10','relation':'上位','finish':3,'class_label':'C1','venue':'名古屋'},
+         {'date':'2026-12-03','relation':'比較不能','finish':1,'class_label':'B1'}],
+         'exact_condition_label':'同場同距離好走あり','exact_condition_note':'前走・同条件1着',
+         'jockey':'保存騎手','jockey_place_rate':38,'jockey_sample_size':100}
+    h['candidate_evidence']={'audit':{'jockey':{'absolute':True,'current_jockey_name':'保存騎手'}}}
+    before=deepcopy((h,row))
+    labels=short_comment_labels(h,row)
+    assert [x[1].strip() for x in labels]==['同級2着','★同条件1着']
+    assert len(BeautifulSoup(short_comment(h,row),'html.parser').select('.compact-comment'))==2
+    assert short_comment_labels(h,dict(row,withdrawn=True))==[]
+    assert (h,row)==before
+
+
+def test_short_comments_career_counts_jockey_and_running_gate_missing():
+    from core.race_compact_ui import short_comment_labels
+    h={'mode':'jra','race_context':{'race_date':'2026-12-24'},'explorer_facts':{'runs':[
+        {'label':'前走','date':'2026-12-20','finish':'4着','past_late3f_seconds':35.3,'past_late3f_rank':2,'past_late3f_field':12},
+        {'label':'2走前','date':'2026-12-10','finish':'6着','past_late3f_seconds':35.4,'past_late3f_rank':3,'past_late3f_field':12},
+        {'label':'3走前','date':'2026-11-28','finish':'5着','past_late3f_seconds':36.1,'past_late3f_rank':6,'past_late3f_field':12}]},
+        'candidate_evidence':{'audit':{'jockey':{'absolute':True,'current_jockey_name':'保存騎手'}}}}
+    row={'jockey':'保存騎手','jockey_place_rate':33,'jockey_sample_size':30}
+    assert [x[1].strip() for x in short_comment_labels(h,row)]==['騎手複勝33%','末脚 2/3']
+    assert [x[1].strip() for x in short_comment_labels(h,dict(row,jockey='別騎手'))]==['末脚 2/3']
+    assert [x[1].strip() for x in short_comment_labels(h,dict(row,jockey_sample_size=19))]==['末脚 2/3']
+    assert [x[1].strip() for x in short_comment_labels(h,dict(row,exact_condition_label='同場同距離好走あり',exact_condition_note='通算・3着内4/7回'))]==['★同条件3内4/7','騎手複勝33%']
+    h['explorer_facts']['runs'][1]['past_late3f_rank']=None
+    assert short_comment_labels(h,{})==[]
