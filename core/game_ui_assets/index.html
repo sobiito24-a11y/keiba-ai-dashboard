@@ -5,7 +5,10 @@
    const main=document.querySelector('main');
    const target=main||document.body;
    const height=Math.max(120, Math.ceil(target.getBoundingClientRect().height)+8, target.scrollHeight+8);
-   if(Number.isFinite(height)&&(force===true||height!==lastHeight)){
+   // Streamlit may reset an existing iframe's height on a fast rerun.
+   // Resend the measured height if the viewport no longer matches.
+   const viewportCollapsed=Number.isFinite(window.innerHeight)&&window.innerHeight<height-12;
+   if(Number.isFinite(height)&&(force===true||height!==lastHeight||viewportCollapsed)){
      lastHeight=height;
      window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height},'*');
    }
@@ -47,8 +50,9 @@
    document.body.className=doc.body.className;
    document.body.innerHTML=doc.body.innerHTML;
    window.lastDocument=html;
+   // Reassert height even if newly rendered data has the same dimensions.
    // The server-rendered rows must be visible even if a client script fails.
-   reportHeight();
+   reportHeight(true);
    if(typeof ResizeObserver==='function'){
      observer=new ResizeObserver(()=>reportHeight());
      observer.observe(document.querySelector('main')||document.body);

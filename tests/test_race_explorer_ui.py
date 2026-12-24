@@ -1060,6 +1060,18 @@ assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1
 main.scrollHeight=700;
 listeners.pageshow();
 assert.ok(messages.slice(count).some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=700));
+// A fast rerun can collapse the Streamlit viewport even for unchanged HTML.
+// Recover height without triggering another component-value rerun.
+window.innerHeight=0;
+const collapsed=messages.length;
+listeners.message(event);
+assert.ok(messages.slice(collapsed).some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=700));
+assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1);
+window.innerHeight=708;
+const changed=messages.length;
+listeners.message({source:window.parent,data:{type:'streamlit:render',args:{html:'new prices',mount_token:'mount-1'}}});
+assert.ok(messages.slice(changed).some(m=>m.type==='streamlit:setFrameHeight'&&m.height>=700));
+assert.equal(messages.filter(m=>m.type==='streamlit:setComponentValue').length,1);
 """
     result=subprocess.run([node,"-e",harness],capture_output=True,text=True)
     assert result.returncode==0,result.stderr
@@ -2033,7 +2045,7 @@ def test_compact_tabs_display_existing_odds_and_probabilities_without_model_chan
     assert len(panes)==8
     first=panes[0]
     assert first['data-compact-pane']=='compact-basic' and not first.has_attr('hidden')
-    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','騎手','単複オッズ','純能力','推定勝率','推定3着内率']
+    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','騎手','単複オッズ','脚質','純能力','推定勝率','推定3着内率']
     for pane in panes:
         assert [r['data-compact-no'] for r in pane.select('tbody tr')]==['1','2','3','4','5']
         assert '単複オッズ' in pane.select('thead th')[4].text
@@ -2135,3 +2147,33 @@ def test_v17_race_banner_uses_verified_facts_and_labels_forecast():
     assert display_race_pace({},None,[{'netkeiba_pace':'H'},{'netkeiba_pace':'S'}]) is None
     assert display_race_pace({'netkeiba_pace':'S'},None,[{'netkeiba_pace':'S'}])=='S'
     assert h==before
+
+def test_compact_recent_margin_relation_use_existing_verified_cells():
+    from core.race_compact_ui import recent_box
+    h={'no':'1','race_context':{'race_date':'2026-12-24'},'explorer_facts':{'runs':[
+        {'label':'3走前','date':'2026-12-01','finish':'1着','venue':'名古屋'},
+        {'label':'2走前','date':'2026-12-08','finish':'2着','venue':'名古屋'},
+        {'label':'前走','date':'2026-12-15','finish':'5着','venue':'名古屋'}]}}
+    for key,label,finish,margin,klass,relation,kind in (
+        ('run_old','3走前','1着','-0.1','C13','下位','lower'),
+        ('run_middle','2走前','2着','+0.3','C12','同級','same'),
+        ('run_latest','前走','5着','+1.2','C11','上位','higher')):
+        row={key:30,key+'_finish':finish,key+'_margin':margin,key+'_class':klass,key+'_relation':relation}
+        before=deepcopy((h,row))
+        doc=BeautifulSoup(recent_box(h,row,key,label),'html.parser')
+        assert doc.select_one('.compact-finish').get_text(strip=True)==finish+'('+margin+')'
+        assert doc.select_one('.compact-class-relation.class-relation-'+kind).text==relation
+        assert klass in doc.select_one('.compact-class').text
+        assert (h,row)==before
+    row={'run_latest':18,'run_latest_finish':'5着','run_latest_margin':'-0.3','run_latest_class':None,'run_latest_relation':'上位'}
+    doc=BeautifulSoup(recent_box(h,row,'run_latest','前走'),'html.parser')
+    assert not doc.select('.run-finish-margin,.compact-class-relation')
+
+def test_running_style_boxes_shared_with_legacy():
+    from core.race_explorer_ui import running_style_squares
+    for style,key in [('逃げ','逃'),('先行','先'),('差し','差'),('追込','追'),(None,None)]:
+        actual,html=running_style_squares(style)
+        soup=BeautifulSoup(html,'html.parser')
+        assert actual==key
+        assert [x.text for x in soup.select('.running-style-square')]==list('逃先差追')
+        assert [x.text for x in soup.select('.running-style-square-active')]==([key] if key else [])
