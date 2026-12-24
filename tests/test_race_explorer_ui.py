@@ -2112,3 +2112,26 @@ def test_ver14_recent_star_max_and_history_presentation():
     html=BeautifulSoup(_history_table(h),'html.parser')
     assert [r.td.text for r in html.select('tbody tr')]==['12-01','12-05','12-11','12-15','12-21']
     assert h==before
+
+
+def test_v17_race_banner_uses_verified_facts_and_labels_forecast():
+    from core.race_compact_ui import display_race_pace, race_banner
+    context={'race_id':'202607040601','racecourse':'中京','race_name':'2歳未勝利','distance_label':'ダ1800m',
+             'race_date':'2026-12-20','race_data':'09:40発走 / ダ1800m 左 / 予報 稍 / 直線：弱横風','going':''}
+    h={'race_context':context,'compact_banner_pace':'H'}
+    before=deepcopy(h)
+    html=BeautifulSoup(race_banner([h]),'html.parser')
+    assert '中京 1R 2歳未勝利' in html.strong.text
+    assert html.select_one('.compact-banner-distance').text=='ダ1800m'
+    facts={x.span.text:x.b.text for x in html.select('.compact-banner-meta small')}
+    assert facts=={'開催日':'2026-12-20','発走':'09:40','馬場予報':'稍重','想定ペース':'H（ハイ）'}
+    h2={'race_context':dict(context,going='良',post_time='13:05')}
+    facts2={x.span.text:x.b.text for x in BeautifulSoup(race_banner([h2]),'html.parser').select('.compact-banner-meta small')}
+    assert facts2['馬場状態']=='良' and facts2['発走']=='13:05' and facts2['想定ペース']=='未取得'
+    h3={'race_context':dict(context,going='',race_data='15:15発走 / ダ1300m (右) / 馬場:−')}
+    facts3={x.span.text:x.b.text for x in BeautifulSoup(race_banner([h3]),'html.parser').select('.compact-banner-meta small')}
+    assert facts3['馬場状態']=='未取得' and facts3['発走']=='15:15'
+    assert display_race_pace({}, {'pace_prediction':'M'}, [])=='M'
+    assert display_race_pace({},None,[{'netkeiba_pace':'H'},{'netkeiba_pace':'S'}]) is None
+    assert display_race_pace({'netkeiba_pace':'S'},None,[{'netkeiba_pace':'S'}])=='S'
+    assert h==before

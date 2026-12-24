@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.24-dashboard-ver16-2"
+RESUME_RELEASE = "2026.12.24-dashboard-ver17-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -55,7 +55,17 @@ DASHBOARD_CSS = """
     min-height:42px!important; white-space:nowrap; font-weight:650;
   }
   .st-key-race_update_actions button[kind="primary"] {
-    background:#262a63; color:#fff; border-color:#262a63;
+    background:#262a63; color:#fff!important; border-color:#262a63;
+  }
+  .st-key-race_update_actions button[kind="primary"] p {color:#fff!important;}
+  @media (min-width:1000px) {
+    [data-testid="stMain"] .block-container {max-width:min(96vw,1760px)!important;
+      padding-inline:clamp(12px,1vw,24px)!important;}
+    [data-testid="stCaptionContainer"] p {font-size:clamp(13px,.95vw,16px)!important;line-height:1.55;}
+    [data-testid="stExpander"] summary p {font-size:clamp(14px,1vw,16px)!important;}
+    .st-key-race_update_actions button p {font-size:clamp(15px,1.04vw,18px)!important;font-weight:650;}
+    .st-key-race_update_actions button {min-height:46px!important;}
+    [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label p {font-size:15px;}
   }
   @media (max-width: 900px) {
     [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] {grid-template-columns:repeat(6,minmax(0,1fr));}
