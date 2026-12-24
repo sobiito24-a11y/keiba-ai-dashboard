@@ -299,7 +299,7 @@
 
 /* Basic identity and probability values share each row instead of extra columns. */
 .race-explorer #compact-lineup .compact-name-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0}
-.race-explorer #compact-lineup .compact-name-weight{display:inline-block;font-size:clamp(11px,.87vw,15px);font-weight:700;color:var(--paper-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-explorer #compact-lineup .compact-current-weight{display:inline-block;font-size:clamp(12px,1vw,17px);font-weight:750;color:var(--paper-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 .race-explorer #compact-lineup .compact-style-position{display:block;white-space:nowrap;margin-top:4px}
 .race-explorer #compact-lineup .compact-prob-pair{display:grid;gap:3px}
 .race-explorer #compact-lineup .compact-prob-row{display:grid;grid-template-columns:3.1em minmax(0,1fr);align-items:center;gap:5px;white-space:nowrap}
@@ -309,3 +309,13 @@
 
 .race-explorer #lineup-workspace #compact-lineup .compact-table th .compact-prob-heading [aria-pressed="false"]::after{content:" ▾";color:#aab4d1}
 .race-explorer #compact-lineup .compact-prob-row .compact-track{min-width:12px}
+
+/* Game-like, compact factual comments; do not imply a model grade. */
+.race-explorer #compact-lineup .compact-short-comments{display:grid;justify-items:start;gap:4px;min-width:0}
+.race-explorer #compact-lineup .compact-comment{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:normal;border-left:3px solid #607c9d;border-radius:3px;background:#eef3f9;padding:3px 5px;color:#22446c;font-size:clamp(11px,.86vw,15px);font-weight:700;text-align:left;line-height:1.35}
+.race-explorer #compact-lineup .compact-comment-class{border-color:#3467a3;background:#e9f0fa;color:#214d84}
+.race-explorer #compact-lineup .compact-comment-condition{border-color:#218370;background:#e0f3ec;color:#116555}
+.race-explorer #compact-lineup .compact-comment-jockey{border-color:#9567b2;background:#f1eaf8;color:#63378b}
+.race-explorer #compact-lineup .compact-comment-running{border-color:#b57b25;background:#fff2df;color:#845012}
+
+.race-explorer #lineup-workspace #compact-lineup [data-compact-pane="compact-basic"] .compact-table td.compact-cell-3{white-space:nowrap!important;text-align:center!important}

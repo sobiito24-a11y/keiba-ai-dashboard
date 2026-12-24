@@ -88,11 +88,9 @@ def identity(h,row,*,basic=False):
     if days is not None:rest+='（'+text(days)+'日）'
     fourth='—' if row.get('corner') is None else text(row['corner'])+'番手'
     warnings=''.join('<small class="compact-warning">'+plain(w)+'</small>' for w in comparison_warnings(row))
-    bodykey='jra_body_weight' if h.get('mode')=='jra' else 'nar_body_weight'
-    weight=('<span class="compact-name-weight" aria-label="当日馬体重・前走比">'+body_weight_value(row,bodykey,missing='馬体重 —')+'</span>') if basic else ''
     return ('<div class="compact-identity"><input type="checkbox" data-compact-check="'+no+'" aria-label="自分のチェック '+no+' '+plain(h.get('name'))+'">'
             '<div class="compact-identity-info"><div class="compact-name-row"><button type="button" class="compact-name" data-compact-open="'+no+'" aria-expanded="false">'
-            +text(h.get('name'))+' <span class="compact-age">'+text(row.get('age'))+'</span></button>'+weight+'</div>'
+            +text(h.get('name'))+' <span class="compact-age">'+text(row.get('age'))+'</span></button></div>'
             +'<small class="compact-sub compact-rest"><span>'+rest+'</span>'+('' if basic else '<span>想定4角 '+fourth+'</span>')+'</small>'
             +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+'</div></div>')
 
@@ -361,6 +359,78 @@ def compact_prior_class(row):
     return '<div class="compact-prior-classes">'+''.join(parts)+'</div>'
 
 
+def short_comment_labels(h,row):
+    """Two compact, factual positive items. No prediction/score calculation."""
+    if row.get('withdrawn'):
+        return []
+    result=[]
+    ctx=h.get('race_context') or {}
+    target=day(ctx.get('race_date') or ctx.get('date'))
+    # Reuse conflict-checked and date-gated class evidence from the detail table.
+    candidates=[]
+    for run in row.get('recent_class_results') or ():
+        if not isinstance(run,dict):
+            continue
+        date_=day(run.get('date')); finish=run.get('finish')
+        if (target and date_ and date_<target and run.get('class_label')
+                and run.get('relation') in ('同級','上位')
+                and type(finish) is int and 1<=finish<=3):
+            candidates.append((finish,0 if run['relation']=='上位' else 1,-date_.toordinal(),run))
+    if candidates:
+        r=min(candidates,key=lambda c:c[:3])[3]
+        result.append(('class',f"{r['relation']}{r['finish']}着",
+                       f"{r['date']} {r.get('venue') or ''} {r['class_label']} {r['finish']}着・今回クラスとの確認済み比較"))
+    # The existing verified same-condition label already accounts for
+    # conflicting career totals and the same venue/surface/distance.
+    if row.get('exact_condition_label')=='同場同距離好走あり':
+        note=str(row.get('exact_condition_note') or '')
+        finish=re.search(r'同条件([123])着',note)
+        totals=re.search(r'3着内([1-9]\d*)/(\d+)回',note)
+        msg=('★同条件'+finish[1]+'着' if finish else
+             '★同条件3内'+totals[1]+'/'+totals[2] if totals and int(totals[1])<=int(totals[2]) else '★同条件好走')
+        result.append(('condition',msg,note or '同会場・同距離・同じ芝ダートで確認済みの好走'))
+    if len(result)>=2:
+        return result[:2]
+    # The current matched jockey's existing audit controls the tag; thresholds
+    # and eligible sample size are the already-established JRA/NAR rules.
+    from .jockey_positive import identity as jockey_identity_key, JOCKEY_POSITIVE_RULES
+    from .running_evidence import _upgrade
+    def mapping(value):return value if isinstance(value,dict) else {}
+    audit=mapping(mapping(mapping(h.get('candidate_evidence')).get('audit')).get('jockey'))
+    rule=JOCKEY_POSITIVE_RULES.get(h.get('mode'))
+    rate=number(row.get('jockey_place_rate'));sample=number(row.get('jockey_sample_size'))
+    jockey=jockey_identity_key(row.get('jockey'))
+    if rule and jockey and jockey==jockey_identity_key(audit.get('current_jockey_name')):
+        upgrade=_upgrade(h)
+        if upgrade is not None:
+            result.append(('jockey',f'騎手強化 +{upgrade:g}pt','同条件の確認済み乗替実績（既存判定）'))
+        elif (audit.get('absolute') is True and rate is not None and sample is not None
+              and sample>=rule['min_runs'] and rule['absolute_place_rate']<=rate<=100):
+            result.append(('jockey',f'騎手複勝{rate:g}%',f'既存騎手評価：複勝率{rate:g}%（{sample:g}走）'))
+    if len(result)>=2:
+        return result[:2]
+    # Reuse the existing mode-specific running-strength thresholds and
+    # confirmed sample counts. A single unconfirmed run cannot earn a tag.
+    from .running_evidence import summarize, strong_running
+    running=summarize(h)
+    late,n=running['late_count'],running['late_n']
+    front,p=running['front3'],running['pos_n']
+    if n and strong_running(h.get('mode'),late,0):
+        result.append(('running',f'末脚 {late}/{n}',f'確認済み近3走：上がり3位以内{late}/{n}走'))
+    elif p and strong_running(h.get('mode'),0,front):
+        result.append(('running',f'先行粘り {front}/{p}',f'確認済み近3走：序盤・終盤3番手以内から3着以内{front}/{p}走'))
+    return result[:2]
+
+
+def short_comment(h,row):
+    labels=short_comment_labels(h,row)
+    if not labels:
+        return sub('—')
+    return '<div class="compact-short-comments">'+''.join(
+        '<span class="compact-comment compact-comment-'+kind+'" title="'+plain(note)+'">'+plain(label.strip())+'</span>'
+        for kind,label,note in labels)+'</div>'
+
+
 def tables(view,cells, table_only=False):
     from .race_explorer_ui import _lineup_cell, running_style_squares
     from .race_explorer_cards import _condition_review
@@ -400,7 +470,7 @@ def tables(view,cells, table_only=False):
         return n(str(r['jockey_place_rate'])+'%' if r.get('jockey_place_rate') is not None else None)+sub(str(r.get('jockey_sample_size') or '—')+'走')+sub(r.get('jockey_stat_condition'))
     def entry(label,key,fn,width):return (label,key,fn,width)
     groups={
-      'basic':[entry('脚質','style',style_position,116),entry('純能力','ability',ability,132),entry('推定確率','compact_win',probabilities,175)],
+      'basic':[entry('脚質','style',style_position,116),entry('短評',None,short_comment,130),entry('純能力','ability',ability,132),entry('推定確率','compact_win',probabilities,175)],
       'fit':[entry('適性実績（通算）','record_venue_distance',fit_records,205),entry('距離・コース指数','distance',indices,180)],
       'recent':[entry(l,k,lambda h,r,k=k,l=l:recent_box(h,r,k,l),122) for k,l in [('run_old','3走前'),('run_middle','2走前'),('run_latest','前走')]]+[entry('★最高指数','compact_recent_star_max',lambda h,r:n(f"{r['compact_recent_star_max']:g}" if r['compact_recent_star_max'] is not None else None)+('<span class="compact-condition-star">★</span>' if r['compact_recent_star_max'] is not None else ''),94),entry('平均 / 最高','average',lambda h,r:sub('平均')+metric(r,'average')+sub('最高')+metric(r,'maximum')+sub(r.get('current_trend')),132)],
       'class':[entry('今回 / 前走クラス','class_attention',klass,220),entry('過去クラス実績','prior_class_context',lambda h,r:compact_prior_class(r),260)],
@@ -408,12 +478,16 @@ def tables(view,cells, table_only=False):
       'jockey':[entry('斤量 / 前走比','weight',lambda h,r:n(r.get('weight_label'))+sub(r.get('weight_delta_label'))+sub('前走 '+str((h.get('explorer_facts') or {}).get('previous_weight') or '—')),138),entry('騎手変更','jockey_change',lambda h,r:n(r.get('jockey_change')),150),entry('騎手複勝率','jockey_place_rate',jockey,142)],
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
-        cols=[entry('枠','frame',frame_badge,43),entry('馬番','no',lambda h,r:n(r.get('no')),49),entry('馬名','name',lambda h,r,basic=key=='basic':identity(h,r,basic=basic),230 if key=='basic' else 195),entry('騎手','jockey',jockey_identity,112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]]
-        mobile_widths=[32,40,188 if key=='basic' else 166,90,80]+[max(78,round(c[3]*.91)) for c in cols[5:]]
+        cols=[entry('枠','frame',frame_badge,43),entry('馬番','no',lambda h,r:n(r.get('no')),49),
+              entry('馬名','name',lambda h,r,basic=key=='basic':identity(h,r,basic=basic),195)]
+        if key=='basic':
+            cols.append(entry('馬体重',bodykey,lambda h,r:'<span class="compact-current-weight">'+body_weight_value(r,bodykey,missing='—')+'</span>',122))
+        cols.extend([entry('騎手','jockey',jockey_identity,112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
+        mobile_widths=([32,40,166,104,90,80] if key=='basic' else [32,40,166,90,80])+[max(78,round(c[3]*.91)) for c in cols[6 if key=='basic' else 5:]]
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')
         for h in sorted(view,key=lambda h:int(h['no'])):
             row=cells[str(h['no'])]
