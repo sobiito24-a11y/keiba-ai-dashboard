@@ -146,7 +146,7 @@ def mark_guide_html():
                       + plain(mark) + '</span> ' + plain(label) + '</dt><dd>' + plain(note) + '</dd></div>'
                       for mark, label, note, kind in items)
             + '</dl><p class="mark-guide-rule">長期休養（180日以上）は最高○。条件未達のレースに◎を無理に付けません。'
-              '○・▲・△は現行AI上位5頭の表示です。</p>'
+              '一括更新で照合後に表示します。未取得は未取得のまま、○・▲・△は現行AI上位5頭の表示です。</p>'
               '<p class="mark-guide-rule"><strong>確認の順番：</strong>まず軸を確認し、相手候補の純能力・同条件実績・展開を比較。'
               '印外を高オッズだけで拾わず、根拠がある馬だけ再確認します。</p>'
               '<p class="mark-guide-caution">印は購入指示ではありません。全ての印を買う必要はなく、迷うレースは見送りも選択肢。'

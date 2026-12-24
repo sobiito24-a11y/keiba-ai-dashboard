@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-18"
+COMPARISON_UI_RELEASE = "2026.12.25-dashboard-ver17-19"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -589,7 +589,12 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
         schema, cells = projection
     if any(row.get("withdrawn") for row in cells.values()):
         view = [dict(h, **{WIN_REFERENCE_KEY: None}) if WIN_REFERENCE_KEY in h else h for h in view]
-    marks=display_marks(view,cells) if external_banner else None
+    marks_ready = bool(view) and all(h.get("dashboard_marks_ready") is True for h in view)
+    marks_note = (view[0].get("dashboard_marks_note") if view else None) or "印判定前：一括更新で過去走・適性実績を照合してください。"
+    marks=(display_marks(view,cells) if marks_ready else
+           {str(h["no"]): ("", marks_note, False) for h in view}) if external_banner else None
+    if external_banner and marks_ready and not marks:
+        marks_note = "印判定保留：全頭のAI評価を確認できません（取消・除外を含む）。"
     from .position_lanes import lanes_html
     from .lineup_four_axes import compare
     field_summary, axis_notes = compare(cells)
@@ -705,6 +710,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
                 if view and view[0].get("mode") == "nar" else '')
     return ('<section class="lineup-workspace" id="lineup-workspace" data-compact-view="true"'+(' data-streamlined="true"' if external_banner else '')+'>'+('' if external_banner else race_banner(view,race_key))+'<div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
+             +(('<p class="help dashboard-marks-status" role="status">'+plain(marks_note)+'</p>') if external_banner else '')
              +('' if score_mode else retro_note)+axis_notice+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option>'+('<option value="pickup">注目馬のみ</option>' if external_banner and not table_only else '')+'</select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, default_sort)+'</select></label>'
