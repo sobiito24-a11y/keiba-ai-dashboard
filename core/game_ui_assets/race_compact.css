@@ -370,3 +370,7 @@
  .race-explorer #lineup-workspace[data-streamlined=true] .flow-stages{grid-template-columns:repeat(3,minmax(210px,1fr))}
  .race-explorer #lineup-workspace[data-streamlined=true] .flow-top{grid-template-columns:repeat(3,minmax(230px,1fr))}
 }
+
+/* Existing red warnings follow the evidence rather than the horse name. */
+.race-explorer #compact-lineup .compact-inline-warning{color:#b42318;font-weight:680}
+.race-explorer #compact-lineup .compact-weight-outside{white-space:nowrap}

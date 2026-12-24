@@ -74,10 +74,17 @@ def frame_badge(h,row):
     bg,ink=FRAME_COLORS.get(frame,('#f1f3f5','#697386'))
     return '<span class="compact-frame" style="--frame-bg:'+plain(bg)+';--frame-ink:'+plain(ink)+'" aria-label="'+plain(str(frame)+'枠' if frame else '枠未取得')+'">'+text(frame)+'</span>'
 
+def _warning_prefix(row,prefix):
+    return next((w for w in comparison_warnings(row) if w.startswith(prefix)), '')
+
 def jockey_identity(h,row):
     weight=number(row.get('weight'));delta=number(row.get('weight_delta'))
     d='—' if delta is None else '±0' if delta==0 else f'{delta:+g}'
-    return '<b class="compact-jockey">'+text(row.get('jockey'))+'</b>'+sub((f'{weight:.1f}' if weight is not None else '—')+' ('+d+')')
+    warning=_warning_prefix(row,'斤量前走比')
+    return ('<b class="compact-jockey">'+text(row.get('jockey'))+'</b>'
+            +'<small class="compact-jockey-weight '+('compact-warning' if warning else 'compact-sub')+
+            '"'+(' title="'+plain(warning)+'"' if warning else '')+'>'
+            +plain((f'{weight:.1f}' if weight is not None else '—')+' ('+d+')')+'</small>')
 
 def rest_interval(row):
     rest=text(row.get('rest_label'));days=row.get('rest_days')
@@ -90,8 +97,14 @@ def identity(h,row,*,basic=False):
         a,b=row.get(key),row.get(nkey)
         return f'{a}/{b}' if a is not None and b else '—'
     rest=rest_interval(row)
+    rest_warning=_warning_prefix(row,'休み明け')
+    rest_html=('<span class="compact-inline-warning" title="'+plain(rest_warning)+'">'+rest+'</span>'
+               if rest_warning else '<span>'+rest+'</span>')
     fourth='—' if row.get('corner') is None else text(row['corner'])+'番手'
-    warnings=''.join('<small class="compact-warning">'+plain(w)+'</small>' for w in comparison_warnings(row) if w!='調教D')
+    # The compact projection keeps each existing warning beside its value.
+    # Body-range facts are visible in the basic/body tabs and horse detail.
+    warnings=''.join('<small class="compact-warning">'+plain(w)+'</small>' for w in comparison_warnings(row)
+                     if w!='調教D' and not w.startswith(('休み明け','斤量前走比','連対時の範囲から')))
     training = ''
     if h.get('mode')=='jra':
         grade=row.get('training')
@@ -101,7 +114,7 @@ def identity(h,row,*,basic=False):
     return ('<div class="compact-identity"><input type="checkbox" data-compact-check="'+no+'" aria-label="自分のチェック '+no+' '+plain(h.get('name'))+'">'
             '<div class="compact-identity-info"><div class="compact-name-row"><button type="button" class="compact-name" data-compact-open="'+no+'" aria-expanded="false">'
             + '<span class="compact-name-text">'+text(h.get('name'))+'</span> <span class="compact-age">'+text(row.get('age'))+'</span></button></div>'
-            +('' if basic else '<small class="compact-sub compact-rest"><span>'+rest+'</span><span>想定4角 '+fourth+'</span></small>')
+            +('' if basic else '<small class="compact-sub compact-rest">'+rest_html+'<span>想定4角 '+fourth+'</span></small>')
             +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+training+'</div></div>')
 
 def gauge_color(rank):
@@ -231,11 +244,20 @@ def body_weight_value(row,key,*,missing='当日未取得'):
     inside=(not row.get('withdrawn') and body_range_departure(
         row.get(key),row.get(key+'_min'),row.get(key+'_max'),row.get(key+'_paired_count'))==0)
     large=(not row.get('withdrawn') and delta is not None and abs(delta)>=10)
+    warning=body_range_warning(row,key)
     actual=('<span class="compact-weight-good" title="確認済み連対時範囲内">'+plain(f'{current:g}kg')+'</span>'
-            if inside else plain(f'{current:g}kg'))
+            if inside else '<span class="compact-weight-outside compact-inline-warning" title="'+plain(warning)+'">'+plain(f'{current:g}kg')+'</span>'
+            if warning else plain(f'{current:g}kg'))
     return actual+(' <span class="compact-weight-delta-large" title="前走比 ±10kg以上">'+plain(sign)+'</span>'
                    if large else plain(sign))
 
+
+def basic_weight(row,key):
+    warning=_warning_prefix(row,'休み明け')
+    return ('<div class="compact-basic-weight"><span class="compact-current-weight">'+
+            body_weight_value(row,key,missing='—')+'</span><small class="compact-weight-rest '+
+            ('compact-warning' if warning else 'compact-sub')+'"'+
+            (' title="'+plain(warning)+'"' if warning else '')+'>'+rest_interval(row)+'</small></div>')
 
 def body_info(row,key,*,table=False):
     current=number(row.get(key));delta=number(row.get(key+'_change'))
@@ -505,14 +527,14 @@ def tables(view,cells, table_only=False):
       'jockey':[entry('斤量 / 前走比','weight',lambda h,r:n(r.get('weight_label'))+sub(r.get('weight_delta_label'))+sub('前走 '+str((h.get('explorer_facts') or {}).get('previous_weight') or '—')),138),entry('騎手変更','jockey_change',lambda h,r:n(r.get('jockey_change')),150),entry('騎手複勝率','jockey_place_rate',jockey,142)],
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。中央の調教はDのみ赤字。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
         cols=[entry('枠','frame',frame_badge,43),entry('馬番','no',lambda h,r:n(r.get('no')),49),
               entry('馬名','name',lambda h,r,basic=key=='basic':identity(h,r,basic=basic),195)]
         if key=='basic':
-            cols.append(entry('馬体重',bodykey,lambda h,r:'<div class="compact-basic-weight"><span class="compact-current-weight">'+body_weight_value(r,bodykey,missing='—')+'</span><small class="compact-sub compact-weight-rest">'+rest_interval(r)+'</small></div>',122))
+            cols.append(entry('馬体重',bodykey,lambda h,r:basic_weight(r,bodykey),122))
         cols.extend([entry('騎手','jockey',jockey_identity,112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
         mobile_widths=([32,40,166,104,90,80] if key=='basic' else [32,40,166,90,80])+[max(78,round(c[3]*.91)) for c in cols[6 if key=='basic' else 5:]]
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')
