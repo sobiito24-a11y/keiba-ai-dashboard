@@ -632,6 +632,10 @@ def main() -> None:
         importlib.reload(nar_hybrid_evaluation)
         importlib.reload(dashboard_browser_resume)
         importlib.reload(dashboard_history_batch)
+        # Refresh the private archive provider before its UI on warm deploys.
+        # Importing these modules does not open the database or authorize guests.
+        for name in ("dashboard_cloud_archive", "dashboard_device_login", "dashboard_cloud_archive_ui"):
+            importlib.reload(importlib.import_module("core." + name))
         for name in ("unified_marks_shadow", "unified_marks_archive", "saved_prediction_prices", "unified_race_decision", "unified_ai_score"):
             importlib.reload(importlib.import_module("core." + name))
         importlib.reload(dashboard_application)
@@ -1749,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver17-7"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver17-8"
 
 
 def _render_race_update_actions(rid):

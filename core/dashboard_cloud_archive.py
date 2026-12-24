@@ -18,6 +18,8 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import secrets
+import time
 from typing import Any
 
 from .prediction_snapshot import load_keiba, keiba_bytes, validate_event_snapshot
@@ -27,6 +29,7 @@ MAX_ARCHIVE = 50 * 1024 * 1024
 MAX_RACE_JSON = 24 * 1024 * 1024
 MAX_LIST = 1000
 MODE = "クラウド保管（管理者）"
+DEVICE_LOGIN_SECONDS = 7 * 24 * 60 * 60
 
 
 class ArchiveError(ValueError):
@@ -34,6 +37,10 @@ class ArchiveError(ValueError):
 
 
 class ArchiveConflict(ArchiveError):
+    pass
+
+
+class DeviceLoginExpired(ArchiveError):
     pass
 
 
@@ -72,8 +79,10 @@ def key_matches(key, expected):
 
 
 def authorized(state, cfg):
-    return isinstance(state.get("_cloud_archive_authorized"), str) and hmac.compare_digest(
-        state["_cloud_archive_authorized"], cfg.admin_hash)
+    expiry=state.get("_cloud_archive_device_expires")
+    return ((expiry is None or (type(expiry) is int and expiry>time.time()))
+            and isinstance(state.get("_cloud_archive_authorized"), str)
+            and hmac.compare_digest(state["_cloud_archive_authorized"], cfg.admin_hash))
 
 
 def now_text():
@@ -185,6 +194,7 @@ class Store:
         self._connect_override=connect
         self.a = "archives" if cfg.backend=="sqlite" else SCHEMA+".archives"
         self.r = "race_updates" if cfg.backend=="sqlite" else SCHEMA+".race_updates"
+        self.t = "device_logins" if cfg.backend=="sqlite" else SCHEMA+".device_logins"
 
     def sql(self, query):
         return query if self.cfg.backend=="sqlite" else query.replace("?", "%s")
@@ -240,7 +250,62 @@ class Store:
         finally:
             conn.close()
 
-    def register(self, filename, payload):
+    def _device_digest(self, token):
+        # Opaque 256-bit random credentials are not admin keys. A keyed digest
+        # in the DB also invalidates every remembered device on key rotation.
+        if not isinstance(token,str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",token):
+            return None
+        return hmac.new(bytes.fromhex(self.cfg.admin_hash),token.encode("ascii"),hashlib.sha256).hexdigest()
+
+    def _device_table(self,c):
+        c.execute(f"""CREATE TABLE IF NOT EXISTS {self.t} (
+            digest TEXT PRIMARY KEY, expires_at BIGINT NOT NULL)""")
+        if self.cfg.backend=="postgres":
+            c.execute(f"REVOKE ALL ON TABLE {self.t} FROM PUBLIC")
+            c.execute(f"ALTER TABLE {self.t} ENABLE ROW LEVEL SECURITY")
+
+    def _device_expiry(self,c,digest):
+        if not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest):
+            return None
+        c.execute(self.sql(f"SELECT expires_at FROM {self.t} WHERE digest=?"),(digest,))
+        row=c.fetchone()
+        return int(row[0]) if row and type(row[0]) is int and row[0]>time.time() else None
+
+    def _require_device(self,c,digest):
+        if digest is not None and self._device_expiry(c,digest) is None:
+            raise DeviceLoginExpired("この端末のログイン期限が切れました。管理者キーで再ログインしてください。")
+
+    def issue_device_token(self):
+        """Called only after a verified explicit management key login."""
+        token=secrets.token_urlsafe(32)
+        digest=self._device_digest(token)
+        expiry=int(time.time())+DEVICE_LOGIN_SECONDS
+        with self.db() as c:
+            self._device_table(c)
+            c.execute(self.sql(f"DELETE FROM {self.t} WHERE expires_at<=?"),(int(time.time()),))
+            c.execute(self.sql(f"INSERT INTO {self.t} (digest,expires_at) VALUES (?,?)"),(digest,expiry))
+        return token,digest,expiry
+
+    def restore_device_token(self,token):
+        digest=self._device_digest(token)
+        if digest is None:return None
+        with self.db() as c:
+            self._device_table(c)
+            expiry=self._device_expiry(c,digest)
+        return (digest,expiry) if expiry is not None else None
+
+    def revoke_device(self,digest):
+        if not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest):
+            return
+        with self.db() as c:
+            self._device_table(c)
+            c.execute(self.sql(f"DELETE FROM {self.t} WHERE digest=?"),(digest,))
+
+    def revoke_browser_token(self,token):
+        digest=self._device_digest(token)
+        if digest:self.revoke_device(digest)
+
+    def register(self, filename, payload, *, remember_digest=None):
         name=_safe_filename(filename)
         if not isinstance(payload, bytes) or not 0<len(payload)<=MAX_ARCHIVE:
             raise ArchiveError("登録は50MB以下の.keibaに対応します。")
@@ -249,6 +314,7 @@ class Store:
         dates=sorted(str(r.get("date") or "") for r in event["races"])
         index=_index(event)
         with self.db() as c:
+            self._require_device(c,remember_digest)
             c.execute(self.sql(f"""INSERT INTO {self.a}
                 (id,filename,first_day,last_day,race_count,registered_at,payload,race_index)
                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING"""),
@@ -256,8 +322,9 @@ class Store:
             created=c.rowcount==1
         return aid,created
 
-    def list_archives(self):
+    def list_archives(self, *, remember_digest=None):
         with self.db() as c:
+            self._require_device(c,remember_digest)
             c.execute(f"""SELECT a.id,a.filename,a.first_day,a.last_day,a.race_count,
                 a.registered_at,MAX(r.updated_at) FROM {self.a} a
                 LEFT JOIN {self.r} r ON r.archive_id=a.id
@@ -265,8 +332,9 @@ class Store:
                 ORDER BY a.last_day DESC,a.registered_at DESC,a.id DESC LIMIT {MAX_LIST}""")
             return [dict(zip(("id","filename","first_day","last_day","race_count","registered_at","updated_at"), row)) for row in c.fetchall()]
 
-    def open(self, aid):
+    def open(self, aid, *, remember_digest=None):
         with self.db() as c:
+            self._require_device(c,remember_digest)
             c.execute(self.sql(f"SELECT filename,payload,race_index FROM {self.a} WHERE id=?"),(aid,))
             base=c.fetchone()
             if not base:
@@ -296,10 +364,11 @@ class Store:
             raw=keiba_bytes(event)
         return name,raw,revisions
 
-    def save_race(self, aid, race, expected_revision=0):
+    def save_race(self, aid, race, expected_revision=0, *, remember_digest=None):
         rid=str(race.get("race_id") or "")
         digest,packed=_race_bytes(race)
         with self.db() as c:
+            self._require_device(c,remember_digest)
             c.execute(self.sql(f"SELECT race_index FROM {self.a} WHERE id=?"),(aid,))
             base=c.fetchone()
             if not base:

@@ -169,3 +169,68 @@ def test_supabase_tls_uses_actual_provider_ca_and_does_not_downgrade():
     assert cloud.postgres_tls_options({"host":"pooler.supabase.com.evil.invalid"})["sslrootcert"]=="system"
     assert "secret" not in cloud.safe_connection_issue(ValueError("SSL certificate verify failed: secret password"))
     assert cloud.safe_connection_issue(ValueError("SSL certificate verify failed: secret password"))=="SSL証明書の照合に失敗"
+
+
+def test_remembered_device_token_is_opaque_expiring_revocable_and_bound_to_admin(tmp_path,monkeypatch):
+    import sqlite3
+    cfg=cloud.Config("sqlite",str(tmp_path/"device.sqlite3"),HASH)
+    store=cloud.Store(cfg)
+    token,digest,expiry=store.issue_device_token()
+    assert len(token)==43 and len(digest)==64 and token not in digest and token!=TOKEN
+    assert not cloud.key_matches(token,HASH)
+    with sqlite3.connect(cfg.location) as conn:
+        assert conn.execute("SELECT digest,expires_at FROM device_logins").fetchall()==[(digest,expiry)]
+    assert store.restore_device_token(token)==(digest,expiry)
+    assert store.restore_device_token(digest) is None
+    assert store.restore_device_token("A"*43) is None
+    assert store.list_archives(remember_digest=digest)==[]
+    rotated=cloud.Store(cloud.Config("sqlite",cfg.location,cloud.sha(b"rotated-secret")))
+    assert rotated.restore_device_token(token) is None
+    assert cloud.authorized({"_cloud_archive_authorized":HASH,"_cloud_archive_device_expires":expiry},cfg)
+    monkeypatch.setattr(cloud.time,"time",lambda:expiry+1)
+    assert store.restore_device_token(token) is None
+    assert not cloud.authorized({"_cloud_archive_authorized":HASH,"_cloud_archive_device_expires":expiry},cfg)
+    with pytest.raises(cloud.DeviceLoginExpired):
+        store.list_archives(remember_digest=digest)
+    monkeypatch.undo()
+    token2,digest2,_=store.issue_device_token()
+    store.revoke_device(digest2)
+    assert store.restore_device_token(token2) is None
+    with pytest.raises(cloud.DeviceLoginExpired):
+        store.list_archives(remember_digest=digest2)
+
+
+def test_browser_bridge_ignores_stale_commands(monkeypatch):
+    from core import dashboard_device_login as device
+    from types import SimpleNamespace
+    import streamlit.components.v1 as components
+    state={}
+    device.queue(state,"read")
+    old=state["_cloud_archive_device_command"].copy()
+    device.queue(state,"clear")
+    current=state["_cloud_archive_device_command"].copy()
+    reply=dict(old,ok=True,token="A"*43)
+    monkeypatch.setattr(components,"declare_component",lambda *a,**k:lambda **kw:reply)
+    st=SimpleNamespace(session_state=state)
+    assert device.bridge(st) is None and state["_cloud_archive_device_command"]==current
+    reply.clear();reply.update(current,ok=True)
+    assert device.bridge(st)==reply
+    assert "_cloud_archive_device_command" not in state
+
+
+def test_revoked_remembered_device_cannot_read_register_or_save(tmp_path):
+    store=cloud.Store(cfg(tmp_path))
+    raw=keiba_bytes(_saved_event('nar'))
+    aid,_=store.register('private.keiba',raw)
+    token,digest,_=store.issue_device_token()
+    assert store.open(aid,remember_digest=digest)[1]==raw
+    race=deepcopy(load_keiba(raw)['races'][0])
+    race['prediction_result']['debug_info']['device_reference_test']={'weight':450}
+    assert store.save_race(aid,race,0,remember_digest=digest)==(1,True)
+    store.revoke_browser_token(token)
+    for action in (lambda:store.list_archives(remember_digest=digest),
+                   lambda:store.open(aid,remember_digest=digest),
+                   lambda:store.register('private.keiba',raw,remember_digest=digest),
+                   lambda:store.save_race(aid,race,1,remember_digest=digest)):
+        with pytest.raises(cloud.DeviceLoginExpired):action()
+    assert store.restore_device_token(token) is None
