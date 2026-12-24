@@ -1,0 +1,156 @@
+from copy import deepcopy
+import hashlib
+from pathlib import Path
+
+import pytest
+from core import dashboard_cloud_archive as cloud
+from core.prediction_snapshot import keiba_bytes, load_keiba
+from tests.test_final_candidate_archive import _saved_event
+
+
+TOKEN="test-only-key-"+"x"*40
+HASH=hashlib.sha256(TOKEN.encode()).hexdigest()
+
+
+def cfg(tmp_path):
+    return cloud.config({"KEIBA_ARCHIVE_LOCAL_SQLITE":str(tmp_path/"archives.sqlite3"),
+                         "KEIBA_ARCHIVE_LOCAL_TEST":"1","KEIBA_ARCHIVE_ADMIN_SHA256":HASH})
+
+
+def test_config_fails_closed_and_requires_admin():
+    assert cloud.config({}) is None
+    with pytest.raises(cloud.ArchiveError):
+        cloud.config({"KEIBA_ARCHIVE_POSTGRES_DSN":"postgresql://secret"})
+    with pytest.raises(cloud.ArchiveError):
+        cloud.config({"KEIBA_ARCHIVE_LOCAL_SQLITE":"/tmp/db",
+                      "KEIBA_ARCHIVE_ADMIN_SHA256":HASH})
+    assert cloud.key_matches(TOKEN,HASH)
+    assert not cloud.key_matches("wrong",HASH)
+    assert not cloud.key_matches("",HASH)
+    assert not cloud.authorized({},cloud.Config("postgres","secret",HASH))
+    assert cloud.authorized({"_cloud_archive_authorized":HASH},cloud.Config("postgres","secret",HASH))
+
+
+@pytest.mark.parametrize("mode",["jra","nar"])
+def test_archive_durable_original_duplicate_and_selected_race_updates(tmp_path,mode):
+    c=cfg(tmp_path)
+    archive=_saved_event(mode)
+    raw=keiba_bytes(archive)
+    store=cloud.Store(c)
+    aid,created=store.register("20261018.keiba",raw)
+    assert created and aid==cloud.sha(raw)
+    assert store.register("same.keiba",raw)==(aid,False)
+    # A fresh store instance/read connection simulates a new user session.
+    fresh=cloud.Store(c)
+    assert len(fresh.list_archives())==1
+    name,loaded,rev=fresh.open(aid)
+    assert name=="20261018.keiba" and loaded==raw and rev=={}
+    original=load_keiba(raw)
+    r=deepcopy(original["races"][0]);rid=r["race_id"]
+    assert fresh.save_race(aid,r,0)==(0,False)
+    r["prediction_result"]["debug_info"]["cloud_reference_test"]={"observed":1}
+    assert fresh.save_race(aid,r,0)==(1,True)
+    assert cloud.Store(c).save_race(aid,r,0)==(1,False)  # retry idempotent
+    newer=deepcopy(r);newer["prediction_result"]["debug_info"]["cloud_reference_test"]["observed"]=2
+    stale=deepcopy(r);stale["prediction_result"]["debug_info"]["cloud_reference_test"]["observed"]=3
+    assert cloud.Store(c).save_race(aid,newer,1)==(2,True)
+    with pytest.raises(cloud.ArchiveConflict):
+        cloud.Store(c).save_race(aid,stale,1)
+    _,saved,revs=cloud.Store(c).open(aid)
+    assert revs=={rid:2}
+    result=load_keiba(saved)
+    assert result["races"][0]==newer
+    assert result["races"][0]["horses"]==original["races"][0]["horses"]
+    assert result["races"][0]["prediction_result"]["overall_table"]==original["races"][0]["prediction_result"]["overall_table"]
+    # Original bytes in the DB remain immutable through every refresh.
+    with fresh.db() as cur:
+        cur.execute(f"SELECT payload FROM {fresh.a} WHERE id=?",(aid,))
+        assert cur.fetchone()[0]==raw
+    bad=deepcopy(newer)
+    bad["prediction_result"]["overall_table"]["records"][0]["ver3_ability_core"]=999
+    with pytest.raises(cloud.ArchiveError,match="元のAI予想"):
+        fresh.save_race(aid,bad,2)
+    bad_model=deepcopy(newer)
+    bad_model["mobile_snapshot"]["independent_ai_v3"]={"invalid": True}
+    with pytest.raises(cloud.ArchiveError,match="元のAI予想"):
+        fresh.save_race(aid,bad_model,2)
+    with pytest.raises(cloud.ArchiveError,match="元のAI予想"):
+        fresh.save_race(aid,dict(newer,race_id="unknown"),0)
+    assert load_keiba(cloud.Store(c).open(aid)[1])==result
+
+
+def test_invalid_archive_never_creates_storage_record(tmp_path):
+    store=cloud.Store(cfg(tmp_path))
+    with pytest.raises(ValueError):
+        store.register("corrupt.keiba",b"broken")
+    with pytest.raises(cloud.ArchiveError):
+        store.register("not-keiba.zip",b"broken")
+    assert store.list_archives()==[]
+
+
+def test_private_ui_never_connects_before_login_and_clears_private_session(monkeypatch,tmp_path):
+    from core import dashboard_cloud_archive_ui as ui
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.setenv("KEIBA_ARCHIVE_LOCAL_SQLITE",str(tmp_path/"private.sqlite3"))
+    monkeypatch.setenv("KEIBA_ARCHIVE_LOCAL_TEST","1")
+    monkeypatch.setenv("KEIBA_ARCHIVE_ADMIN_SHA256",HASH)
+    app=AppTest.from_string("""
+import streamlit as st
+from core.dashboard_cloud_archive_ui import render
+render(st,lambda *a: True)
+""").run(timeout=30)
+    assert not app.exception
+    assert not (tmp_path/"private.sqlite3").exists()
+    app.text_input[0].set_value("wrong")
+    app.button[0].click().run(timeout=30)
+    assert not app.exception and not (tmp_path/"private.sqlite3").exists()
+    app.text_input[0].set_value(TOKEN)
+    app.button[0].click().run(timeout=30)
+    assert not app.exception
+    assert (tmp_path/"private.sqlite3").exists()
+    assert "_cloud_archive_access_input" not in app.session_state
+    app.button(key="cloud_archive_logout").click().run(timeout=30)
+    assert not app.exception
+    assert not any(b.label=="管理者ログアウト" for b in app.button)
+    state={"_cloud_archive_open":{"id":"private"},"dashboard_event_snapshot":{"races":[{"secret":True}]},"research_loaded":{"private":True},"prediction_result": object(),"dashboard_action":"保存した予想を開く","_cloud_archive_authorized":HASH}
+    ui.forget_private(state)
+    assert state=={"dashboard_action":"保存した予想を開く","_cloud_archive_authorized":HASH}
+
+
+def test_cloud_ui_route_is_opt_in_and_must_be_authorized(monkeypatch):
+    from core import dashboard_cloud_archive_ui as ui
+    from streamlit.testing.v1 import AppTest
+    monkeypatch.delenv("KEIBA_ARCHIVE_LOCAL_SQLITE",raising=False)
+    monkeypatch.delenv("KEIBA_ARCHIVE_POSTGRES_DSN",raising=False)
+    monkeypatch.delenv("KEIBA_ARCHIVE_ADMIN_SHA256",raising=False)
+    app=AppTest.from_string("""
+import streamlit as st
+from core.dashboard_cloud_archive_ui import render
+render(st,lambda *a: True)
+""").run(timeout=30)
+    assert not app.exception
+    assert not app.button
+    assert any("接続設定が未完了" in x.value for x in app.info)
+
+
+def test_ui_refresh_only_selected_race_and_requires_owner():
+    from core.dashboard_cloud_archive_ui import save_refresh
+    from types import SimpleNamespace
+    class Fake:
+        cfg=cloud.Config("postgres","secret",HASH)
+        def __init__(self):
+            self.calls=[]
+        def save_race(self,*args):
+            self.calls.append(args)
+            return 2,True
+    store=Fake()
+    state={"_cloud_archive_open":{"id":"saved","revisions":{"r1":1,"r2":3}}}
+    notices=[]
+    st=SimpleNamespace(session_state=state,caption=notices.append,warning=notices.append)
+    event={"races":[{"race_id":"r1","value":1},{"race_id":"r2","value":2}]}
+    assert not save_refresh(st,store,"r1",event)
+    assert store.calls==[]
+    state["_cloud_archive_authorized"]=HASH
+    assert save_refresh(st,store,"r1",event)
+    assert store.calls==[("saved",event["races"][0],1)]
+    assert state["_cloud_archive_open"]["revisions"]=={"r1":2,"r2":3}
