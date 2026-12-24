@@ -170,3 +170,15 @@ def test_ver11_existing_negative_evidence_not_invented():
     assert existing_negative_evidence(horse)==["調教C"]
     assert comparison_warnings({"style":"逃","corner":1})==[]
     assert not comparison_warnings(dict(row,withdrawn=True))
+
+
+def test_recent_paired_count_does_not_require_known_body_weight_or_infer_missing_finishes():
+    rows=[dict(label="前走",date="2026-11-10",finish=2),dict(label="2走前",date="2026-11-01",finish=4),
+          dict(label="3走前",date="2026-10-10",finish=3)]
+    out=project({},rows,"2026-12-16")
+    assert (out['recent_paired_count'],out['recent_finish_count'])==(1,3)
+    assert out['saved_paired_weights']['count']==0
+    out=project({},[dict(rows[0],finish="—"),*rows[1:]],"2026-12-16")
+    assert (out['recent_paired_count'],out['recent_finish_count'])==(0,2)
+    out=project({},[dict(rows[0],date=rows[1]['date']),*rows[1:]],"2026-12-16")
+    assert (out['recent_paired_count'],out['recent_finish_count'])==(0,1)

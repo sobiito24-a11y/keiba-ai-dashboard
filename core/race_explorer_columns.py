@@ -542,6 +542,8 @@ def records(view, *, detail=False, career=False):
             odds=odds, place_odds=place_low, place_odds_high=place_high,
             popularity=popularity, score=score, rank=rank,
             body_range_status=body_range_label(body_kg, paired_low, paired_high, paired_count),
+            recent_paired_count=_integer(_mapping(facts.get("decision_evidence")).get("recent_paired_count"), minimum=0, maximum=3),
+            recent_finish_count=_integer(_mapping(facts.get("decision_evidence")).get("recent_finish_count"), minimum=0, maximum=3),
             saved_body_weight=_text(_mapping(facts.get("decision_evidence")).get("saved_body_weight_label")),
             nar_body_weight=body_kg if not mode_jra else None,
             jra_body_weight=body_kg if mode_jra else None,
