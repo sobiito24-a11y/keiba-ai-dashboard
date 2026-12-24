@@ -145,6 +145,18 @@
   }
   function syncLeaders(picks) {
     const groups=new Map(picks.map(({r,group})=>[r.no,group]));
+    // The server assigns all top-five marks. Only blank outside-five cells
+    // are eligible for the existing pickup label; never change an AI mark.
+    if(streamlined) {
+      document.querySelectorAll('[data-auto-star="true"]').forEach(el=>{
+        const picked=groups.has(el.dataset.autoMarkNo);
+        el.textContent=picked?'☆':'—';
+        el.classList.toggle('mark-star',picked);
+        el.classList.toggle('mark-none',!picked);
+        el.title=picked?'現行AI上位5頭外の既存注目馬（参考・加点なし）':'印なし';
+        el.setAttribute('aria-label',picked?'☆ '+el.title:el.title);
+      });
+    }
     const byNo=new Map(rows.map(r=>[r.no,r]));
     document.querySelectorAll('.flow-stat button[data-flow-no]').forEach(btn=>{
       btn.querySelector('.flow-rating')?.remove();

@@ -2439,3 +2439,52 @@ def test_compact_warnings_follow_their_values(mode,days,delta,kg,change,withdraw
     assert not other.select('.compact-warning') or all(w.text.startswith('展開：') for w in other.select('.compact-warning'))
     assert bool(BeautifulSoup(body_info(row,key,table=True),'html.parser').select('.compact-warning'))==body_warning
     assert checks==comparison_warnings(row) and row==before
+
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+def test_auto_marks_display_only_complete_field_and_no_axis_when_disagreement(mode):
+    from core.race_compact_ui import display_marks
+    v=[{'no':i,'mode':mode,'axis_kind':'new_reference','axis_layer':i} for i in range(1,8)]
+    probs=[31,25,15,12,9,5,3]
+    c={str(i):{'unified_ai_display_rank':i,'ability':70-i,'compact_win':probs[i-1]} for i in range(1,8)}
+    before=deepcopy((v,c))
+    m=display_marks(v,c)
+    assert [m[str(i)][0] for i in range(1,8)]==['◎','○','▲','△','△','','']
+    assert [i for i in m if m[i][2]]==['6','7']
+    assert (v,c)==before
+    c['1']['compact_win'],c['2']['compact_win']=25,31
+    m=display_marks(v,c)
+    assert [m[str(i)][0] for i in range(1,8)]==['○','▲','△','△','△','','']
+    c['1']['compact_win'],c['2']['compact_win']=31,25
+    c['1']['ability']=0; v[0]['axis_layer'],v[6]['axis_layer']=7,1
+    assert display_marks(v,c)['1'][0]=='○'
+    v[0]['axis_layer'],v[6]['axis_layer']=1,7
+    c['1']['ability']=None
+    assert display_marks(v,c)['1'][0]=='◎'  # verified layer suffices
+    c['2']['compact_win']=None
+    assert display_marks(v,c)['1'][0]=='○'
+    c['7']['unified_ai_display_rank']=None
+    assert display_marks(v,c)=={}
+    c['7']['unified_ai_display_rank']=7;c['7']['withdrawn']=True
+    assert display_marks(v,c)=={}
+
+
+def test_streamlined_mark_column_shared_between_tabs_and_matchup():
+    from core.prestart_display import KEY
+    _,_,info,view=field('jra',7)
+    for i,h in enumerate(view):
+        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+                 axis_kind='new_reference',axis_layer=i+1)
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    for pane in doc.select('[data-compact-pane]'):
+        assert [x.get_text(strip=True) for x in pane.select('thead th')[:4]]==['枠','馬番','印','馬名']
+        assert [x.text for x in pane.select('.compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+        assert pane.select_one('tbody tr td:nth-child(4).compact-name-cell')
+    matchup=doc.select_one('#matchup-panel')
+    assert [x.text for x in matchup.select('thead th')[:4]]==['枠','馬番','印','馬名']
+    assert [x.text for x in matchup.select('.compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+    assert len(doc.select('[data-auto-star="true"]'))==2*(len(doc.select('[data-compact-pane]'))+1)
+    assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('.compact-auto-mark')
+    assert view==before
