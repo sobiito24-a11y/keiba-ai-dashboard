@@ -2045,11 +2045,16 @@ def test_compact_tabs_display_existing_odds_and_probabilities_without_model_chan
     assert len(panes)==8
     first=panes[0]
     assert first['data-compact-pane']=='compact-basic' and not first.has_attr('hidden')
-    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','騎手','単複オッズ','脚質','純能力','推定勝率','推定3着内率']
+    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','騎手','単複オッズ','脚質','純能力','1着率3着内率']
     for pane in panes:
         assert [r['data-compact-no'] for r in pane.select('tbody tr')]==['1','2','3','4','5']
         assert '単複オッズ' in pane.select('thead th')[4].text
-        assert '想定4角' in pane.select_one('.compact-rest').text
+        if pane is first:
+            assert '想定4角' not in pane.select_one('.compact-rest').text
+            assert '想定4角' in pane.select_one('.compact-style-position').text
+            assert pane.select_one('.compact-name-weight')
+        else:
+            assert '想定4角' in pane.select_one('.compact-rest').text
         assert '単 ' in pane.select_one('tbody tr td:nth-child(5)').text
         assert pane.select_one('[data-compact-check]') and pane.select_one('[data-compact-open]')
         assert pane.select_one('tbody tr td:nth-child(1) .compact-frame').text=='2'
@@ -2244,3 +2249,29 @@ def test_compact_class_summary_excludes_explanatory_prose():
     cells=soup.select('[data-compact-pane="compact-class"] tbody tr td.compact-cell-5')
     assert len(cells)==3
     assert all('前走' in c.text and '同級確認' not in c.text and '判定不可' not in c.text for c in cells)
+
+@pytest.mark.parametrize('mode',['nar','jra'])
+def test_basic_name_weight_and_style_position_and_probability_pair(mode):
+    from core.prestart_display import KEY,PLACE_KEY
+    _,_,info,view=field(mode,3)
+    view[0][mode+'_body_weight_research']={'current_kg':434,'change_kg':-10,'paired_min_kg':429,'paired_max_kg':436,'paired_count':2}
+    view[0].setdefault('explorer_facts',{}).setdefault('metrics',{}).update(style='先',corner=1)
+    view[0].setdefault('final_metrics',{}).update(style='先',corner=1)
+    view[0][KEY]=.12345
+    view[0][PLACE_KEY]=456
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser')
+    basic=doc.select_one('[data-compact-pane="compact-basic"]')
+    row=basic.select_one('tbody tr')
+    assert row.select_one('.compact-name-row .compact-name-weight .compact-weight-good').text=='434kg'
+    assert row.select_one('.compact-name-row .compact-name-weight .compact-weight-delta-large').text=='（-10）'
+    assert '想定4角' not in row.select_one('.compact-rest').text
+    assert row.select_one('.running-style-square-active').text=='先'
+    assert row.select_one('.compact-style-position').text=='想定4角 1番手'
+    assert [x['data-compact-sort'] for x in basic.select('.compact-prob-heading button')]==['compact_win','compact_top3']
+    labels=[r.span.text for r in row.select('.compact-prob-row')]
+    assert labels==['1着','3着内']
+    assert [r.b.text for r in row.select('.compact-prob-row')]==['12.3%','45.6%']
+    assert len(row.select(':scope > td'))==8
+    assert not doc.select_one('[data-compact-pane="compact-recent"]').select('.compact-name-weight')
+    assert view==before

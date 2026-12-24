@@ -296,3 +296,16 @@
 .race-explorer #compact-lineup .compact-late-first{color:#c02622}
 .race-explorer #compact-lineup .compact-late-second{color:#a64900}
 .race-explorer #compact-lineup .compact-late-third{color:#2457a7}
+
+/* Basic identity and probability values share each row instead of extra columns. */
+.race-explorer #compact-lineup .compact-name-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;min-width:0}
+.race-explorer #compact-lineup .compact-name-weight{display:inline-block;font-size:clamp(11px,.87vw,15px);font-weight:700;color:var(--paper-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-explorer #compact-lineup .compact-style-position{display:block;white-space:nowrap;margin-top:4px}
+.race-explorer #compact-lineup .compact-prob-pair{display:grid;gap:3px}
+.race-explorer #compact-lineup .compact-prob-row{display:grid;grid-template-columns:3.1em minmax(0,1fr);align-items:center;gap:5px;white-space:nowrap}
+.race-explorer #compact-lineup .compact-prob-row>span{font-size:clamp(11px,.8vw,14px);color:var(--paper-muted);text-align:left}
+.race-explorer #compact-lineup .compact-prob-row .compact-gauge{min-width:0;gap:4px}
+.race-explorer #compact-lineup .compact-prob-heading{display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+
+.race-explorer #lineup-workspace #compact-lineup .compact-table th .compact-prob-heading [aria-pressed="false"]::after{content:" ▾";color:#aab4d1}
+.race-explorer #compact-lineup .compact-prob-row .compact-track{min-width:12px}
