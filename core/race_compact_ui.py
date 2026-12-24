@@ -49,9 +49,9 @@ def probability_projection(view, schema, cells):
             {'key':'compact_win','label':'推定勝率','type':'number','table_hidden':True},
             {'key':'compact_top3','label':'推定3着内率','type':'number','table_hidden':True}],out
 
-def tabs(view, table_only=False):
+def tabs(view, table_only=False, *, streamlined=False):
     visible=[(k,l) for k,l in TABS if (k!='training' or (view and view[0].get('mode')=='jra'))
-             and (not table_only or k!='matchup')]
+             and (not table_only or k!='matchup') and (not streamlined or k!='training')]
     return ''.join('<label><input type="radio" name="lineup-view" id="lineup-view-compact-'+k+
                    '" value="compact-'+k+'"'+(' checked' if k=='basic' else '')+'><span>'+l+'</span></label>'
                    for k,l in visible)
@@ -455,6 +455,10 @@ def tables(view,cells, table_only=False):
         ready=[x for x in ready if x is not None];low=min([0,*ready]);high=max([0,*ready])
         width=50 if high==low or max(ready)==min(ready) else 100*(v-low)/(high-low)
         rank=r.get(key+'_rank')
+        # Recent mean and maximum do not have stored ranks. Rank only their
+        # existing, finite, full-field values for display; ties share a rank.
+        if key in ('average','maximum'):
+            rank=1+sum(x>v for x in ready)
         color=gauge_color(rank)
         return bar(f'{v:.1f}',width,'ability '+color,'既存指数の同一レース内比較（確率ではありません）')
     def ability(h,r):return metric(r,'ability')
@@ -491,7 +495,7 @@ def tables(view,cells, table_only=False):
       'jockey':[entry('斤量 / 前走比','weight',lambda h,r:n(r.get('weight_label'))+sub(r.get('weight_delta_label'))+sub('前走 '+str((h.get('explorer_facts') or {}).get('previous_weight') or '—')),138),entry('騎手変更','jockey_change',lambda h,r:n(r.get('jockey_change')),150),entry('騎手複勝率','jockey_place_rate',jockey,142)],
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
