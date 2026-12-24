@@ -1289,3 +1289,5 @@
 .race-explorer #lineup-workspace .lineup-explanation[open] .axis-guide{display:block;font-size:12px;line-height:1.45}
 .race-explorer #lineup-workspace .explorer-table .nar-bodyweight-inline,
 .race-explorer #lineup-workspace .explorer-table .nar-bodyweight-inline>*{min-width:0;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
+.race-explorer #lineup-workspace .lineup-explanation>summary{color:#244a6c!important}
+.race-explorer #lineup-workspace .explorer-table .weight-provenance{display:block;min-width:0;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
