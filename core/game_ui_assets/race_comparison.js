@@ -478,7 +478,14 @@
 
     for (const button of document.querySelectorAll('[data-compact-sort]')) {
       const active=button.dataset.compactSort===state.sort;
-      button.closest('th')?.setAttribute('aria-sort',active?(state.direction==='asc'?'ascending':'descending'):'none');
+      button.setAttribute('aria-pressed',active?'true':'false');
+      const header=button.closest('th');
+      // A combined probability column has two independently sortable buttons.
+      // Do not let its inactive button overwrite the selected header state.
+      if(header){
+        const anyActive=[...header.querySelectorAll('[data-compact-sort]')].some(b=>b.dataset.compactSort===state.sort);
+        header.setAttribute('aria-sort',anyActive?(state.direction==='asc'?'ascending':'descending'):'none');
+      }
     }
     renderChips();
     persist();
