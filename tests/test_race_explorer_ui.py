@@ -2334,3 +2334,48 @@ def test_compact_identity_age_has_own_nonwrapping_badge():
     assert not doc.select('.compact-rest')
     other=BeautifulSoup(identity(h,row),'html.parser')
     assert '中1週（14日）' in other.select_one('.compact-rest').text
+
+
+def test_streamlined_dashboard_tabs_and_pickup_keep_saved_evidence():
+    _,_,info,view=field('jra',6)
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    workspace=doc.select_one('#lineup-workspace')
+    assert workspace['data-streamlined']=='true'
+    assert [x['value'] for x in workspace.select('input[name=lineup-view]')]==[
+        'compact-basic','compact-fit','compact-recent','compact-class','compact-body',
+        'compact-jockey','compact-matchup','compact-flow']
+    assert not workspace.select('.compact-legacy-tabs')
+    assert workspace.select_one('#axis-launch').text=='注目馬ピックアップ ▾'
+    panel=doc.select_one('#axis-panel')
+    assert panel.select_one('.ax-research').has_attr('hidden')
+    assert panel.select_one('.ax-pick-cards') and panel.select_one('.ax-swap')
+    payload=json.loads(panel['data-source'])
+    assert payload['streamlined'] is True and len(payload['rows'])==6
+    assert all('compact' in r for r in payload['rows'])
+    assert workspace.select_one('#lineup-filter option[value=pickup]')
+    assert len(workspace.select('.flow-step'))==3
+    assert len(workspace.select('.flow-stat'))==6
+    assert view==before
+    # Training data remains in the horse detail even when the tab is hidden.
+    assert doc.select_one('[data-compact-pane=compact-training]')
+
+
+def test_average_and_maximum_gauges_rank_independently_for_active_field():
+    from core.race_compact_ui import tables, probability_projection
+    _,_,info,view=field('nar',11)
+    _,cells=probability_projection(view,*live_projection(view,columns(view),comparison_records(view,career=True)))
+    for i in range(1,12):
+        cells[str(i)].update(average=100-i,maximum=i)
+    cells['11']['withdrawn']=True
+    cells['10']['average']=None
+    cells['4']['average']=cells['3']['average']
+    doc=BeautifulSoup(tables(view,cells),'html.parser')
+    def colors(no):
+        return [next(c for c in x['class'] if c.startswith('gauge-'))
+                for x in doc.select(f'[data-compact-pane=compact-recent] tr[data-compact-no="{no}"] td:last-child .compact-track i')]
+    assert colors(1)==['gauge-red','gauge-gray']
+    assert colors(4)==['gauge-red','gauge-blue']
+    assert colors(6)==['gauge-orange','gauge-orange']
+    assert colors(10)==['gauge-red']
+    assert colors(11)==[]

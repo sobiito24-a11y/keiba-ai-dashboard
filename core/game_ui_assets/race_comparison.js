@@ -202,6 +202,8 @@
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
   const layoutRevision = '2026.12.24-compact-ui-1';
+  let pickupNos = new Set();
+  let pickupOnly = false;
   const state = {
     layoutRevision,
     ...initialLineupSort(saved, specs, layoutRevision),
@@ -396,7 +398,7 @@
     let visible = 0;
     for (const row of rows) {
       const no = row.dataset.horse, horse = horses.get(no), checked = selection.has(no);
-      row.hidden = (state.selectedOnly && !checked)
+      row.hidden = (state.selectedOnly && !checked) || (pickupOnly && !pickupNos.has(no))
         || Object.entries(state.filters).some(([key, filter]) => !passes(horse, key, filter));
       const detail = detailFor(no);
       body.appendChild(row);
@@ -407,7 +409,8 @@
     refreshPractice();
     byId('selection-count').textContent = '自分の✓ ' + selection.size + '頭 / 表示 ' + visible + '頭';
     byId('lineup-empty').hidden = visible > 0;
-    byId('lineup-filter').value = state.selectedOnly ? 'selected' : 'all';
+    byId('lineup-filter').value = pickupOnly ? 'pickup' : state.selectedOnly ? 'selected' : 'all';
+    document.dispatchEvent(new CustomEvent('keiba-pickup-filter', {detail:pickupOnly}));
     const sortMenu = byId('lineup-sort');
     // Preserve a header-triggered (or previously saved) sort without
     // permanently adding its column to the compact menu.
@@ -548,7 +551,7 @@
   }
   byId('lineup-sort').addEventListener('change', event => sortBy(event.target.value));
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
-  byId('lineup-filter').addEventListener('change', event => {state.selectedOnly = event.target.value === 'selected'; refresh();});
+  byId('lineup-filter').addEventListener('change', event => {state.selectedOnly = event.target.value === 'selected'; pickupOnly = event.target.value === 'pickup' && pickupNos.size > 0; refresh();});
   document.querySelectorAll('[data-column-sort]').forEach(button => button.addEventListener('click', () => sortBy(button.dataset.columnSort, true)));
   document.querySelectorAll('[data-compact-sort]').forEach(button => button.addEventListener('click', () => sortBy(button.dataset.compactSort, true)));
   document.querySelectorAll('[data-column-filter]').forEach(button => button.addEventListener('click', () => {
@@ -580,7 +583,7 @@
     if (button) {delete state.filters[button.dataset.removeFilter]; refresh(); renderEditor();}
   });
   byId('clear-column-filters').addEventListener('click', () => {
-    state.filters = {}; state.selectedOnly = false; refresh(); renderEditor();
+    state.filters = {}; state.selectedOnly = false; pickupOnly = false; refresh(); renderEditor();
   });
   document.querySelectorAll('details[data-persist-panel]').forEach(panel => {
     if (typeof state.panels[panel.id] === 'boolean') panel.open = state.panels[panel.id];
@@ -599,8 +602,21 @@
       const horse = horses.get(String(no));
       if (!horse) return;
       if (state.selectedOnly && !selection.has(String(no))) state.selectedOnly = false;
+      if (pickupOnly && !pickupNos.has(String(no))) pickupOnly = false;
       for (const [key, filter] of Object.entries(state.filters))
         if (!passes(horse, key, filter)) delete state.filters[key];
+      refresh();
+    },
+    pickupOnly: () => pickupOnly,
+    setPickupNos: nos => {
+      pickupNos = new Set(nos.map(String));
+      const option = byId('lineup-filter').querySelector('[value="pickup"]');
+      if (option) option.disabled = !pickupNos.size;
+      if (!pickupNos.size && pickupOnly) {pickupOnly = false; refresh();}
+    },
+    setPickupOnly: enabled => {
+      pickupOnly = Boolean(enabled && pickupNos.size);
+      if (pickupOnly) state.selectedOnly = false;
       refresh();
     },
     refresh,

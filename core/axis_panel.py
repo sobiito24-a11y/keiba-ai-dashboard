@@ -133,7 +133,7 @@ def pickup_facts(row, stars):
                 corner=corner if numeric(corner) and corner>=1 else None, checks=checks)
 
 
-def panel_html(view, cells, race_key):
+def panel_html(view, cells, race_key, *, streamlined=False):
     if not view:
         return ""
     try:
@@ -163,18 +163,29 @@ def panel_html(view, cells, race_key):
             r.update(evidence(active[r["no"]], stars))
             r["pick"] = pickup_facts(active[r["no"]], stars)
             r["layer"] = layers[r["no"]] if ready else None
+            if streamlined:
+                from .race_compact_ui import short_comment_labels
+                cell=active[r["no"]]
+                horse=next(h for h in view if str(h["no"])==r["no"])
+                r["compact"] = {
+                    "ability": cell.get("ability"),
+                    "odds": cell.get("odds"),
+                    "comments": [label for _,label,_ in short_comment_labels(horse,cell)],
+                }
         from .game_race_ui import FRAME_COLORS
         central_flat = view[0].get("mode") == "jra" and not any(
             "障" in str(ctx.get(key) or "") for key in ("surface", "race_name", "race_data", "distance_label"))
         central_help = ("<p>中央平地では、AI4〜6位で上の4条件のうち2つ以上を満たし、既存候補に入らなかった馬も「中央追加」に表示します。3層順位は問いません。追加分は下の過去実績の集計外です。</p>" if central_flat else "")
-        data = dict(centralFlat=central_flat, rows=rows, frameColors=FRAME_COLORS, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
+        data = dict(streamlined=streamlined, centralFlat=central_flat, rows=rows, frameColors=FRAME_COLORS, history=_history().get(view[0].get("mode"), {}), day=day, mode=view[0].get("mode"), layerKind=kind if ready else None,
                     race=str(ctx.get("race_id") or race_key), withdrawn=len(rows)!=len(view))
         payload = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
     except Exception:
         logging.getLogger(__name__).exception("Optional comparison unavailable")
         return '<p>4軸比較のデータを確認できませんでした。</p>'
-    return f"""<details id="axis-panel" data-source="{escape(payload, quote=True)}">
-    <summary>4軸比較　<span>純能力・適性・状態・展開</span></summary>
+    panel_class = ' class="ax-streamlined"' if streamlined else ""
+    panel_title = "注目馬ピックアップ" if streamlined else "4軸比較　<span>純能力・適性・状態・展開</span>"
+    return f"""<details id="axis-panel"{panel_class} data-source="{escape(payload, quote=True)}">
+    <summary>{panel_title}</summary>
 
     <section class="ax-picks" aria-label="注目馬ピックアップ">
     <div class="ax-pick-heading"><strong>注目馬ピックアップ</strong>
@@ -189,6 +200,7 @@ def panel_html(view, cells, race_key):
     <div class="ax-pick-stats"></div>
     <p>2026年11月25日〜12月17日の保存10日分（地方297R・中央68R）。各分類で過去に選ばれた馬の成績です。1着率は勝馬判明分のみ。比較は同一レース・同じ頭数で各順位帯の先頭から選択。穴候補は資料不足で集計外。学習期間を含むため、個々の馬の予測確率や将来の成績は示しません。</p></details>
     </section>
+    <div class="ax-research"{" hidden" if streamlined else ""}>
     <div class="ax-filters"></div>
     <details class="ax-import"><summary>別の5方式CSVと比較（任意）</summary>
     <label>予測CSVを選択 <input type="file" accept=".csv"></label>
@@ -205,4 +217,5 @@ def panel_html(view, cells, race_key):
     <p class="ax-cover"></p>
     <div class="ax-list"></div>
     <p>水色は未検証の参考条件。AI4位以下、同場同距離2走以上で3着内50%以上、想定4角4番手以内、確認できた近3走の上がり3位以内50%以上。末脚1走のみの場合も分母を表示します。好材料の個別表示は抽出条件に追加しません。3層AIは参考表示で前向き試験への登録は行いません。馬名から近3走を開けます。「前走日照合」は中央の前走年月日を新聞の月日・レースIDの年・保存日数で照合した参考値です。実績は1着・2着・3着・着外の順。未確認は「—」。取消・除外は対象外です。馬一覧の選択・評価は変わりません。</p>
+</div>
 </details>"""

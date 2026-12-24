@@ -2,11 +2,12 @@
   const root = document.getElementById('axis-panel');
   if (!root) return;
   const launch = document.getElementById('axis-launch');
+  const streamlined = root.classList.contains('ax-streamlined');
   if (launch) {
     launch.addEventListener('click', () => { root.open = !root.open; });
     root.addEventListener('toggle', () => {
       launch.setAttribute('aria-expanded', String(root.open));
-      launch.textContent = root.open ? '4軸比較 ▴' : '4軸比較 ▾';
+      launch.textContent = (streamlined?'注目馬ピックアップ':'4軸比較')+(root.open?' ▴':' ▾');
     });
     for (const radio of document.querySelectorAll('input[name="lineup-view"]')) {
       radio.addEventListener('click', () => { root.open = false; });
@@ -171,8 +172,10 @@
       picks.length+'頭　'+mode+'・過去の3着内率' : 'ピックアップ馬なし';
     if(!picks.length) only.checked=false;
     only.disabled=pickOnly.disabled=!picks.length;
-    pickOnly.setAttribute('aria-pressed',String(only.checked));
-    pickOnly.textContent=only.checked?'全頭に戻る':'注目馬だけ比較';
+    const active=streamlined?Boolean(window.keibaComparison?.pickupOnly?.()):only.checked;
+    pickOnly.setAttribute('aria-pressed',String(active));
+    pickOnly.textContent=active?'全頭に戻る':'注目馬だけ比較';
+    if(streamlined) window.keibaComparison?.setPickupNos?.(picks.map(({r})=>r.no));
     for (const [i,label] of labels.entries()) {
       const h=data.history[label];
       if(!h) continue;
@@ -189,6 +192,12 @@
       node(title,'span',labels[group]+(group>=3?'・参考':''));
       horseLabel(title,r);
       node(card,'small',r.form?.[r.form.length-1] || '当日馬体重未取得');
+      if(streamlined && r.compact) {
+        const metrics=node(card,'div',null,'ax-compact-metrics');
+        node(metrics,'b','純能力 '+(Number.isFinite(r.compact.ability)?r.compact.ability.toFixed(1):'—'));
+        node(metrics,'b','単 '+(Number.isFinite(r.compact.odds)&&r.compact.odds>0?r.compact.odds+'倍':'—'));
+        if(r.compact.comments?.length) node(card,'small',r.compact.comments.join(' ／ '),'ax-current-comments');
+      }
       node(card,'div',notes.join(' ／ '),'ax-pick-notes');
       const caveats=[...r.pick.checks];
       if(r.rest>=70 && !caveats.some(t=>t.startsWith('休み明け'))) caveats.push('休み明け '+r.rest+'日');
@@ -206,10 +215,17 @@
     }
     return picks.map(x=>x.r);
   }
-  pickOnly.onclick=()=>only.click();
+  if(streamlined) {
+    document.addEventListener('keiba-pickup-filter',event=>{
+      pickOnly.setAttribute('aria-pressed',String(event.detail));
+      pickOnly.textContent=event.detail?'全頭に戻る':'注目馬だけ比較';
+    });
+    pickOnly.onclick=()=>window.keibaComparison?.setPickupOnly?.(!window.keibaComparison?.pickupOnly?.());
+  } else pickOnly.onclick=()=>only.click();
   function draw() {
     const key = r => Number(({ai:ai(r),pure:r.pure,no:r.no,layer:layer(r)})[sort.value] ?? 999);
     const picked=renderPicks(key);
+    if(streamlined) return; // Only the existing pickup criteria and five-horse summary remain visible.
     filters.replaceChildren();
     conditions.forEach(([label, hint, test],i) => {
       const hits = rows.filter(test);
@@ -340,7 +356,7 @@
   root.addEventListener('toggle',()=>{if(root.open && !list.children.length) draw();});
   if(root.open) draw();
   else {
-    try { syncLeaders(rows.map(classify).filter(Boolean)); }
+    try { const picks=rows.map(classify).filter(Boolean); syncLeaders(picks); if(streamlined) window.keibaComparison?.setPickupNos?.(picks.map(({r})=>r.no)); }
     catch(error) { console.warn('項目別バッジを表示できません',error); }
   }
 })();

@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-9"
+COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-10"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -702,16 +702,17 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
     nar_help = ('<p class="help">研究用の「今回評価」は横一覧から非表示にしました。'
                 '馬名の詳細で根拠を確認できます。印・正式順位・純能力は変更しません。</p>'
                 if view and view[0].get("mode") == "nar" else '')
-    return ('<section class="lineup-workspace" id="lineup-workspace" data-compact-view="true">'+('' if external_banner else race_banner(view,race_key))+'<div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
+    return ('<section class="lineup-workspace" id="lineup-workspace" data-compact-view="true"'+(' data-streamlined="true"' if external_banner else '')+'>'+('' if external_banner else race_banner(view,race_key))+'<div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
              +('' if score_mode else retro_note)+axis_notice+
-            '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
+            '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option>'+('<option value="pickup">注目馬のみ</option>' if external_banner and not table_only else '')+'</select></label>'
             '<label>並び順 <select id="lineup-sort">'+_options(schema, default_sort)+'</select></label>'
             '<label>方向 <select id="lineup-direction"><option value="asc" selected>昇順</option><option value="desc">降順</option></select></label>'
             '<label class="lineup-evaluation-toggle"><input type="checkbox" id="lineup-evaluation-visible">追加の参考指数を表示</label>'
             '<button type="button" id="clear-user-selection">選択クリア</button><span id="selection-count" role="status" aria-live="polite">自分の✓ 0頭</span></div>'
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
-            +compact_tabs(view, table_only)+
+            +compact_tabs(view, table_only, streamlined=external_banner)+
+            ('' if external_banner else (
             '<details class="compact-legacy-tabs"><summary>従来の詳細比較</summary>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all"><span>全項目</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-summary" value="summary"><span>基本・最終評価</span></label>'
@@ -721,9 +722,10 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             '<label><input type="radio" name="lineup-view" id="lineup-view-distance" value="distance"><span>距離</span></label>'
             + ('<label><input type="radio" name="lineup-view" id="lineup-view-training" value="training"><span>調教</span></label>' if view and view[0].get("mode") == "jra" else '') +
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>4角・展開</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></details><button type="button" id="axis-launch" aria-controls="axis-panel" aria-expanded="false">注目馬・4軸比較 ▾</button></fieldset>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>4角・展開</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></details>'))+
+            ('' if table_only else '<button type="button" id="axis-launch" aria-controls="axis-panel" aria-expanded="false">'+('注目馬ピックアップ' if external_banner else '注目馬・4軸比較')+' ▾</button>')+'</fieldset>'
             '</div>'
-            +('' if table_only else panel_html(view, cells, race_key))+
+            +('' if table_only else panel_html(view, cells, race_key, streamlined=external_banner))+
             '<details class="lineup-explanation"><summary>比較の見方・赤色警告の条件</summary>'
             '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は確認できる連対時の範囲から10kgを超えて外れた場合。連対実績1走・不明な範囲・当日未取得は警告なし）。灰色は未確認。AI評価は変わりません。</div>'
             '</details>'
@@ -749,7 +751,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +('' if score_mode else nar_help)+class_help+
-            '<p class="help">初期表示は馬番の昇順・基本タブです。従来の詳細比較で全項目を確認できます。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
+            '<p class="help">初期表示は馬番の昇順・基本タブです。馬名から詳細を確認できます。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
             '<p class="help">騎手変更は騎手欄に集約しています（絞り込みでも確認可能）。適性実績は上から同会場・同馬場同距離・同会場同馬場同距離・同馬場同回り（左右回りのあるコースのみ）。各条件は開催日前までの通算1着－2着－3着－着外。中央はJRA出走分の通算と明記し、地方・海外分を含む完全な通算とは区別します。一括更新で取得し、確認できない数は未取得と表示します。個別の絞り込みは維持しています。未確認・未取得は未経験と区別します。独立AI・基本複合の参考値は未校正です。基本複合は比較専用の固定再学習値（2026/12/10まで）。過去開催・入力不足は未取得。</p>'
             '<p class="help">下段は各指数の順位です。上位3位の記号は各指数の順位表示で、総合評価や印ではありません。過去走は3走前 → 2走前 → 前走。★は保存された最高指数との一致です。</p></details></section>')

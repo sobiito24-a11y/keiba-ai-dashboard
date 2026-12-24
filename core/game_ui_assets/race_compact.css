@@ -334,3 +334,39 @@
 .race-explorer #compact-lineup .compact-name{display:inline-flex;align-items:flex-start;gap:4px;min-width:0}
 .race-explorer #compact-lineup .compact-name-text{min-width:0;flex:0 1 auto;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#687a9866;text-underline-offset:2px}
 .race-explorer #compact-lineup .compact-name .compact-age{flex:0 0 auto;white-space:nowrap;align-self:flex-start;margin-top:1px}
+
+/* The ordinary dashboard ends at 展開 plus the compact pickup panel.
+   Stage columns and leader cards scroll independently, never the entire page. */
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-layout{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:16px
+}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-switch{display:none}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-stages{
+ display:grid;grid-template-columns:repeat(3,minmax(220px,1fr));gap:10px;overflow-x:auto;max-width:100%;padding-bottom:5px
+}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-step{display:block;min-width:0}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-top{
+ display:grid;grid-template-columns:repeat(3,minmax(245px,1fr));gap:10px;overflow-x:auto;max-width:100%;padding-bottom:5px
+}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-top>strong{grid-column:1/-1}
+.race-explorer #lineup-workspace[data-streamlined=true] :is(.flow-step,.flow-stat) h4{
+ background:var(--paper-navy);color:#fff;border:0;border-radius:5px;padding:7px 9px;margin-bottom:5px
+}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-panel button[data-flow-no]{
+ min-height:34px;font-size:14px
+}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-panel button small{white-space:nowrap}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-stat{min-width:0}
+.race-explorer #lineup-workspace[data-streamlined=true] .flow-rating{font-size:10px;max-width:76px;overflow:hidden;text-overflow:ellipsis}
+.race-explorer #lineup-workspace[data-streamlined=true] .ax-streamlined .ax-research{display:none!important}
+.race-explorer #lineup-workspace[data-streamlined=true] .ax-streamlined .ax-pick-cards{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px
+}
+.race-explorer #lineup-workspace[data-streamlined=true] .ax-streamlined .ax-pick{border-top-color:var(--paper-navy);color:var(--paper-ink)}
+.race-explorer #lineup-workspace[data-streamlined=true] .ax-streamlined .ax-compact-metrics{display:flex;gap:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace[data-streamlined=true] .ax-streamlined .ax-current-comments{color:#0d695b;font-weight:650}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace[data-streamlined=true] .flow-head span::after{content:"　← 横にスワイプ →";font-weight:700;color:var(--paper-navy)}
+ .race-explorer #lineup-workspace[data-streamlined=true] .flow-stages{grid-template-columns:repeat(3,minmax(210px,1fr))}
+ .race-explorer #lineup-workspace[data-streamlined=true] .flow-top{grid-template-columns:repeat(3,minmax(230px,1fr))}
+}
