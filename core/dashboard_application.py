@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.24-dashboard-ver13-1"
+RESUME_RELEASE = "2026.12.24-dashboard-ver14-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -31,7 +31,27 @@ DASHBOARD_CSS = """
   [data-testid="stExpander"] summary {font-size:.94rem; color:#263453;}
   .ka-snapshot-note {padding:.65rem .8rem; border-radius:8px; background:#f0fdf4;
     border:1px solid #bbf7d0; color:#166534; margin:.5rem 0 1rem;}
+  [class*="st-key-dashboard_race_picker_"] {width:100%!important;}
+  [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] {
+    width:100%;display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:5px;
+  }
+  [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label {
+    margin:0; padding:5px 4px; min-width:0; min-height:36px;
+    border:1px solid #d6dce6; border-radius:6px; background:#fff;
+    justify-content:center; align-items:center; gap:3px;
+  }
+  [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label:has(input:checked) {
+    background:#262a63; color:#fff; border-color:#262a63;
+  }
+  [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label:has(input:checked) p {color:#fff;}
+  [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label p {font-size:13px; white-space:nowrap;}
+  @media (max-width: 900px) {
+    [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] {grid-template-columns:repeat(6,minmax(0,1fr));}
+  }
   @media (max-width: 640px) {
+    [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] {grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;}
+    [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label {min-height:38px;}
+
     .block-container {padding-left:.7rem; padding-right:.7rem;}
     button[kind="secondary"], button[kind="primary"] {min-height:2.7rem;}
   }
@@ -579,22 +599,30 @@ def _render_race_navigation(races: list[Mapping[str, Any]]) -> dict[str, Any] | 
     if current not in valid_ids:
         current = str(venue_races[0].get("race_id") or "") if venue_races else ""
         st.session_state.dashboard_selected_race_id = current
-    columns = st.columns(4)
-    for index, race in enumerate(venue_races):
-        race_id = str(race.get("race_id") or "")
-        label = str(race.get("race_number") or f"{index + 1}R")
-        button_type = "primary" if race_id == current else "secondary"
-        if columns[index % 4].button(
-            label,
-            key=f"dashboard-race-{race_id}",
-            type=button_type,
-            use_container_width=True,
-        ):
-            st.session_state.dashboard_selected_race_id = race_id
-            current = race_id
     if not current:
         st.info("選択できるレースがありません。")
         return None
+    # A single horizontal radio group preserves numerical order on narrow
+    # viewports (Streamlit columns stack vertically on phones).
+    labels = {str(r.get("race_id") or ""):str(r.get("race_number") or f"{i+1}R")
+              for i,r in enumerate(venue_races) if r.get("race_id")}
+    ids = list(labels)
+    if current not in labels:
+        return None
+    picker_key = f"dashboard_race_picker_{race_date}_{mode}_{venue}"
+    # Synchronize restored race state; only a deliberate widget change updates
+    # the canonical selection, not an old widget value from a previous archive.
+    st.session_state[picker_key] = current
+    def select_race():
+        picked = st.session_state.get(picker_key)
+        if picked in valid_ids:
+            st.session_state.dashboard_selected_race_id = picked
+    selected = st.radio("レース", ids, index=None, horizontal=True,
+                        format_func=labels.__getitem__, key=picker_key,
+                        label_visibility="collapsed", on_change=select_race)
+    if selected in valid_ids:
+        current = selected
+        st.session_state.dashboard_selected_race_id = current
     # Race selection stays in the session; URL writes can trigger client navigation.
     # The archive itself remains manually reopenable.
     return next((dict(item) for item in venue_races if str(item.get("race_id") or "") == current), None)

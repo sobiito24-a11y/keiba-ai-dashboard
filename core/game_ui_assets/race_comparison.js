@@ -484,7 +484,7 @@
     persist();
     resize();
   }
-  const defaultDirection = key => ['unified_ai_score', 'score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count', 'compact_win', 'compact_top3'].includes(key) ? 'desc' : 'asc';
+  const defaultDirection = key => ['unified_ai_score', 'score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count', 'compact_win', 'compact_top3', 'compact_recent_star_max'].includes(key) ? 'desc' : 'asc';
   function sortBy(key, toggle = false) {
     if (!specs.has(key)) return;
     state.direction = toggle && state.sort === key ? state.direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);

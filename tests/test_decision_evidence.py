@@ -125,7 +125,7 @@ def test_readable_opponent_comparisons():
     assert '全頭中央値（2）±0' in compare({i:dict(ability=v) for i,v in enumerate([2,1,3])})[1][0]
 
 
-@pytest.mark.parametrize('kg,alert', [(477,True),(478,True),(482,True),(491,True),(492,False),(500,False),(518,False),(519,True),(522,True),(528,True),(532,True),(533,True)])
+@pytest.mark.parametrize('kg,alert', [(477,True),(478,True),(481,True),(482,False),(491,False),(492,False),(500,False),(518,False),(519,False),(522,False),(528,False),(529,True),(532,True),(533,True)])
 def test_body_attention_uses_distance_outside_band(kg,alert):
     from core.lineup_four_axes import compare
     row = dict(jra_body_weight=kg,jra_body_weight_min=492,jra_body_weight_max=518,

@@ -61,7 +61,7 @@ def body_range_warning(row, prefix):
         return ""
     d = body_range_departure(*(row.get(prefix + suffix)
                                for suffix in ("", "_min", "_max", "_paired_count")))
-    if d is None or abs(d) < 1:
+    if d is None or abs(d) <= 10:
         return ""
     return f"連対時の範囲から{abs(d):g}kg外（{'上限' if d > 0 else '下限'}比 {d:+g}kg）"
 

@@ -160,3 +160,66 @@
  .race-explorer #compact-lineup .compact-scroll{scrollbar-color:#8291b1 #edf0f5}
  .race-explorer #compact-lineup .compact-note::after{content:"　← 横にスワイプ →";font-weight:650;color:#334a7b}
 }
+
+/* v1.4: keep the horizontal table scroll local and stop iOS text inflation.
+   Exact colgroup widths keep sticky columns aligned, and labels/values stay whole. */
+.race-explorer #compact-lineup,.race-explorer #matchup-panel{
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+.race-explorer #compact-lineup .compact-table col{width:var(--col-desktop)}
+.race-explorer #compact-lineup .compact-rest{display:flex;flex-wrap:wrap;gap:0 8px}
+.race-explorer #compact-lineup .compact-rest>span{white-space:nowrap}
+.race-explorer #compact-lineup .compact-history{min-width:602px!important;width:max(100%,602px)!important}
+.race-explorer #lineup-workspace #compact-lineup .compact-history :is(th,td){
+ white-space:nowrap!important;overflow-wrap:normal!important;line-height:1.3!important;
+}
+.race-explorer #compact-lineup .compact-history-scroll{overscroll-behavior-x:contain}
+@media(max-width:950px){
+ .race-explorer #compact-lineup .compact-table{width:var(--compact-width)!important}
+}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace #compact-lineup .compact-table{
+  width:var(--compact-mobile-width)!important;min-width:var(--compact-mobile-width)!important;
+ }
+ .race-explorer #compact-lineup .compact-table col{width:var(--col-mobile)}
+ .race-explorer #lineup-workspace #compact-lineup .compact-table :is(th,td){
+  padding:5px 4px!important;line-height:1.28!important;font-size:12px!important;
+  overflow-wrap:normal;vertical-align:middle;
+ }
+ .race-explorer #lineup-workspace #compact-lineup .compact-table thead th{
+  font-size:11px!important;white-space:nowrap!important;padding:6px 2px!important;
+ }
+ .race-explorer #lineup-workspace #compact-lineup .compact-table :is(th,td):nth-child(2){
+  left:32px!important;inset-inline-start:32px!important;
+ }
+ .race-explorer #compact-lineup .compact-frame{width:23px;height:23px;min-width:23px;font-size:12px}
+ .race-explorer #compact-lineup .compact-identity{gap:4px}
+ .race-explorer #compact-lineup .compact-identity input{width:14px;height:14px;margin-top:3px}
+ .race-explorer #compact-lineup .compact-name{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+ .race-explorer #compact-lineup .compact-age{font-size:10px;padding:0 3px;white-space:nowrap}
+ .race-explorer #compact-lineup .compact-sub,.race-explorer #compact-lineup .compact-warning{
+  font-size:11px;line-height:1.3;overflow-wrap:normal;
+ }
+ .race-explorer #compact-lineup .compact-rest{gap:0 5px}
+ .race-explorer #compact-lineup .compact-jockey{font-size:12px}
+ .race-explorer #compact-lineup .compact-number,.race-explorer #compact-lineup .compact-odds-win,
+ .race-explorer #compact-lineup .compact-gauge{font-size:13px;line-height:1.25}
+ .race-explorer #compact-lineup .compact-track{height:7px;min-width:20px}
+ .race-explorer #compact-lineup .compact-condition-star{font-size:13px}
+ .race-explorer #compact-lineup .compact-recent-box .compact-sub{line-height:1.3}
+ .race-explorer #compact-lineup .compact-fit-line>b,.race-explorer #compact-lineup .compact-fit-records{font-size:11px}
+ .race-explorer #compact-lineup .compact-fit-line{gap:5px;padding:1px 0}
+ .race-explorer #compact-lineup .compact-index-line{grid-template-columns:60px minmax(0,1fr);gap:3px}
+ .race-explorer #compact-lineup .compact-index-line>span{font-size:11px}
+ .race-explorer #compact-lineup #compact-detail{padding:9px;gap:7px;min-width:0}
+ .race-explorer #compact-lineup #compact-detail .compact-detail-heading{font-size:17px}
+ .race-explorer #compact-lineup #compact-detail h3{font-size:14px;margin:11px 0 5px}
+ .race-explorer #compact-lineup #compact-detail .compact-dl{font-size:12px;gap:3px 8px}
+ .race-explorer #compact-lineup #compact-detail .compact-detail-content{min-width:0}
+ .race-explorer #lineup-workspace #compact-lineup .compact-history :is(th,td){
+  padding:5px 3px!important;font-size:11px!important;
+ }
+ .race-explorer #compact-lineup .compact-condition-detail{font-size:12px;gap:5px;padding:4px 0}
+ .race-explorer #compact-lineup .compact-condition-detail small{font-size:11px}
+ .race-explorer #compact-lineup .compact-note{font-size:11px;line-height:1.35;padding:2px 0}
+}
