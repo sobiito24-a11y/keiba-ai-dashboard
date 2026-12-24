@@ -79,19 +79,23 @@ def jockey_identity(h,row):
     d='—' if delta is None else '±0' if delta==0 else f'{delta:+g}'
     return '<b class="compact-jockey">'+text(row.get('jockey'))+'</b>'+sub((f'{weight:.1f}' if weight is not None else '—')+' ('+d+')')
 
+def rest_interval(row):
+    rest=text(row.get('rest_label'));days=row.get('rest_days')
+    return rest+('（'+text(days)+'日）' if days is not None else '')
+
+
 def identity(h,row,*,basic=False):
     no=plain(h['no'])
     def count(key,nkey):
         a,b=row.get(key),row.get(nkey)
         return f'{a}/{b}' if a is not None and b else '—'
-    rest=text(row.get('rest_label'));days=row.get('rest_days')
-    if days is not None:rest+='（'+text(days)+'日）'
+    rest=rest_interval(row)
     fourth='—' if row.get('corner') is None else text(row['corner'])+'番手'
     warnings=''.join('<small class="compact-warning">'+plain(w)+'</small>' for w in comparison_warnings(row))
     return ('<div class="compact-identity"><input type="checkbox" data-compact-check="'+no+'" aria-label="自分のチェック '+no+' '+plain(h.get('name'))+'">'
             '<div class="compact-identity-info"><div class="compact-name-row"><button type="button" class="compact-name" data-compact-open="'+no+'" aria-expanded="false">'
-            +text(h.get('name'))+' <span class="compact-age">'+text(row.get('age'))+'</span></button></div>'
-            +'<small class="compact-sub compact-rest"><span>'+rest+'</span>'+('' if basic else '<span>想定4角 '+fourth+'</span>')+'</small>'
+            + '<span class="compact-name-text">'+text(h.get('name'))+'</span> <span class="compact-age">'+text(row.get('age'))+'</span></button></div>'
+            +('' if basic else '<small class="compact-sub compact-rest"><span>'+rest+'</span><span>想定4角 '+fourth+'</span></small>')
             +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+'</div></div>')
 
 def gauge_color(rank):
@@ -396,7 +400,7 @@ def short_comment_labels(h,row):
         finish=re.search(r'同条件([123])着',note)
         totals=re.search(r'3着内([1-9]\d*)/(\d+)回',note)
         msg=('★同条件'+finish[1]+'着' if finish else
-             '★同条件3内'+totals[1]+'/'+totals[2] if totals and int(totals[1])<=int(totals[2]) else '★同条件好走')
+             f'★同条件3着以内{100*int(totals[1])/int(totals[2]):.0f}%' if totals and int(totals[1])<=int(totals[2]) else '★同条件好走')
         result.append(('condition',msg,note or '同会場・同距離・同じ芝ダートで確認済みの好走'))
     if len(result)>=2:
         return result[:2]
@@ -494,7 +498,7 @@ def tables(view,cells, table_only=False):
         cols=[entry('枠','frame',frame_badge,43),entry('馬番','no',lambda h,r:n(r.get('no')),49),
               entry('馬名','name',lambda h,r,basic=key=='basic':identity(h,r,basic=basic),195)]
         if key=='basic':
-            cols.append(entry('馬体重',bodykey,lambda h,r:'<span class="compact-current-weight">'+body_weight_value(r,bodykey,missing='—')+'</span>',122))
+            cols.append(entry('馬体重',bodykey,lambda h,r:'<div class="compact-basic-weight"><span class="compact-current-weight">'+body_weight_value(r,bodykey,missing='—')+'</span><small class="compact-sub compact-weight-rest">'+rest_interval(r)+'</small></div>',122))
         cols.extend([entry('騎手','jockey',jockey_identity,112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
         mobile_widths=([32,40,166,104,90,80] if key=='basic' else [32,40,166,90,80])+[max(78,round(c[3]*.91)) for c in cols[6 if key=='basic' else 5:]]
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')

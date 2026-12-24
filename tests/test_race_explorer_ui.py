@@ -2051,7 +2051,8 @@ def test_compact_tabs_display_existing_odds_and_probabilities_without_model_chan
         odds_index=5 if pane is first else 4
         assert '単複オッズ' in pane.select('thead th')[odds_index].text
         if pane is first:
-            assert '想定4角' not in pane.select_one('.compact-rest').text
+            assert not pane.select('.compact-rest')
+            assert pane.select_one('.compact-weight-rest')
             assert '想定4角' in pane.select_one('.compact-style-position').text
             assert pane.select_one('.compact-current-weight')
         else:
@@ -2266,7 +2267,8 @@ def test_basic_name_weight_and_style_position_and_probability_pair(mode):
     row=basic.select_one('tbody tr')
     assert row.select_one('.compact-cell-3 .compact-current-weight .compact-weight-good').text=='434kg'
     assert row.select_one('.compact-cell-3 .compact-current-weight .compact-weight-delta-large').text=='（-10）'
-    assert '想定4角' not in row.select_one('.compact-rest').text
+    assert not row.select('.compact-rest')
+    assert row.select_one('.compact-weight-rest')
     assert row.select_one('.running-style-square-active').text=='先'
     assert row.select_one('.compact-style-position').text=='想定4角 1番手'
     assert [x['data-compact-sort'] for x in basic.select('.compact-prob-heading button')]==['compact_win','compact_top3']
@@ -2308,7 +2310,7 @@ def test_short_comments_career_counts_jockey_and_running_gate_missing():
     assert [x[1].strip() for x in short_comment_labels(h,row)]==['騎手複勝33%','末脚 2/3']
     assert [x[1].strip() for x in short_comment_labels(h,dict(row,jockey='別騎手'))]==['末脚 2/3']
     assert [x[1].strip() for x in short_comment_labels(h,dict(row,jockey_sample_size=19))]==['末脚 2/3']
-    assert [x[1].strip() for x in short_comment_labels(h,dict(row,exact_condition_label='同場同距離好走あり',exact_condition_note='通算・3着内4/7回'))]==['★同条件3内4/7','騎手複勝33%']
+    assert [x[1].strip() for x in short_comment_labels(h,dict(row,exact_condition_label='同場同距離好走あり',exact_condition_note='通算・3着内4/7回'))]==['★同条件3着以内57%','騎手複勝33%']
     h['explorer_facts']['runs'][1]['past_late3f_rank']=None
     assert short_comment_labels(h,{})==[]
 
@@ -2321,3 +2323,14 @@ def test_finish_rank_colors_only_first_three(value,kind):
     if kind:
         assert 'compact-finish-'+kind in tag['class']
         assert tag.text==value
+
+def test_compact_identity_age_has_own_nonwrapping_badge():
+    from core.race_compact_ui import identity
+    h={'no':'1','name':'クリノゴージャス','mode':'nar'}
+    row={'age':'牝3','rest_label':'中1週','rest_days':14}
+    doc=BeautifulSoup(identity(h,row,basic=True),'html.parser')
+    assert doc.select_one('.compact-name-text').text=='クリノゴージャス'
+    assert doc.select_one('.compact-name > .compact-age').text=='牝3'
+    assert not doc.select('.compact-rest')
+    other=BeautifulSoup(identity(h,row),'html.parser')
+    assert '中1週（14日）' in other.select_one('.compact-rest').text
