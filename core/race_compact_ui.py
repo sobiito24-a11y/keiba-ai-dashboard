@@ -53,9 +53,10 @@ def probability_projection(view, schema, cells):
 def display_marks(view, cells):
     """Read-only marks over the complete, unchanged AI order.
 
-    No odds, outcomes, or result-side data enter the assignment. Missing or
-    withdrawn fields cannot produce a confident axis. A star is filled by
-    the existing pickup classifier in the streamlined browser presentation.
+    No current-race odds or outcomes enter the assignment. Missing or
+    withdrawn fields cannot produce a confident axis. Outside the top five,
+    the existing browser pickup star remains; NAR runners with verified
+    repeated late speed and top-five pure ability receive a reference star.
     """
     empty={}
     if not view or len(view)!=len(cells) or any(r.get('withdrawn') for r in cells.values()):
@@ -86,9 +87,24 @@ def display_marks(view, cells):
     qualified=n>=5 and win_first and (pure_top3 or layer_top3) and not long_layoff
     primary=['◎','○','▲','△','△'] if qualified else ['○','▲','△','△','△']
     result={}
+    # NAR-only exploratory display aid, not a new ranking or pickup group.
+    # The validated historical count is derived from dated, confirmed runs;
+    # missing values and a single observed run cannot qualify.
+    nar_field=all(h.get('mode')=='nar' for h in view)
     for i,no in enumerate(order):
         if i>=5:
-            result[no]=('', '既存の注目馬のみ☆表示', True)
+            late=number(cells[no].get('running_late_count'))
+            observed=number(cells[no].get('running_late_n'))
+            strong_late=(late is not None and observed is not None
+                         and late.is_integer() and observed.is_integer()
+                         and 2<=late<=observed<=3)
+            pure_rank=1+sum(v>pure[no] for v in pure.values()) if pure_present else None
+            if nar_field and pure_rank is not None and pure_rank<=5 and strong_late:
+                # A server-assigned star must not be removed by the legacy
+                # browser pickup refresh (the third tuple flag stays False).
+                result[no]=('☆', f'純能力{pure_rank}位 ／ 末脚 {late:g}/{observed:g}（確認済み上がり3位以内・参考、加点なし）', False)
+            else:
+                result[no]=('', '既存の注目馬のみ☆表示', True)
             continue
         mark=primary[i]
         if i==0 and qualified:
@@ -107,7 +123,7 @@ def display_marks(view, cells):
 
 def auto_mark_html(no, marks):
     mark,reason,star=marks.get(str(no), ('','評価未確認',False))
-    kind={'◎':'axis','○':'second','▲':'third','△':'partner'}.get(mark,'none')
+    kind={'◎':'axis','○':'second','▲':'third','△':'partner','☆':'star'}.get(mark,'none')
     return ('<span class="compact-auto-mark mark-'+kind+'" data-auto-mark-no="'+plain(no)+'"'
             +' data-auto-star="'+('true' if star else 'false')+'" title="'+plain(reason)+'"'
             +' aria-label="'+plain(mark+' '+reason if mark else reason)+'">'+plain(mark or '—')+'</span>')
@@ -120,7 +136,7 @@ def mark_guide_html():
         ('○', '対抗・軸候補', '有力馬。◎なしの場合はAI1位が○。', 'second'),
         ('▲', '単穴・有力な相手', '上位評価の相手候補。', 'third'),
         ('△', '連下・相手候補', '上位評価の補助候補。', 'partner'),
-        ('☆', '注目・再確認', '現行AI上位5頭外で、既存の注目材料がある馬。', 'star'),
+        ('☆', '注目・再確認', '現行AI上位5頭外の既存注目馬。地方は純能力5位以内かつ近3走で上がり3位以内を2走以上確認した馬も対象（参考・加点なし）。', 'star'),
         ('—', '無印・未算出', '根拠がなければ見送り。欠損や取消・除外による未算出も含む。', 'none'),
     )
     return ('<details class="lineup-explanation mark-reading-guide" id="mark-reading-guide">'
