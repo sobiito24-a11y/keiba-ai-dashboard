@@ -2488,3 +2488,25 @@ def test_streamlined_mark_column_shared_between_tabs_and_matchup():
     assert len(doc.select('[data-auto-star="true"]'))==2*(len(doc.select('[data-compact-pane]'))+1)
     assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('.compact-auto-mark')
     assert view==before
+
+
+def test_compact_weight_wraps_independent_badges_and_preserves_long_interval_reason():
+    from core.race_compact_ui import basic_weight,identity
+    row={'rest_label':'未取得（保存間隔と日付が不一致）','rest_days':None,
+         'nar_body_weight':454,'nar_body_weight_change':10,
+         'nar_body_weight_min':450,'nar_body_weight_max':460,'nar_body_weight_paired_count':2}
+    old=deepcopy(row)
+    doc=BeautifulSoup(basic_weight(row,'nar_body_weight'),'html.parser')
+    assert doc.select_one('.compact-current-weight .compact-weight-kg.compact-weight-good').text=='454kg'
+    assert doc.select_one('.compact-current-weight .compact-weight-delta.compact-weight-delta-large').text=='（+10）'
+    label=doc.select_one('.compact-weight-rest')
+    assert label.text=='間隔未取得'
+    assert label['title']=='未取得（保存間隔と日付が不一致）'
+    other=BeautifulSoup(identity({'no':'1','name':'馬1','mode':'nar'},row),'html.parser')
+    assert other.select_one('.compact-rest-value').text=='間隔未取得'
+    assert other.select_one('.compact-rest-value')['title']==label['title']
+    assert old==row
+    row.update(rest_days=245,rest_label='245日ぶり')
+    label=BeautifulSoup(basic_weight(row,'nar_body_weight'),'html.parser').select_one('.compact-weight-rest')
+    assert label.text=='245日ぶり' and 'compact-warning' in label['class']
+    assert label['title']=='休み明け 245日'
