@@ -2177,3 +2177,70 @@ def test_running_style_boxes_shared_with_legacy():
         assert actual==key
         assert [x.text for x in soup.select('.running-style-square')]==list('逃先差追')
         assert [x.text for x in soup.select('.running-style-square-active')]==([key] if key else [])
+
+
+@pytest.mark.parametrize('prefix',['nar_body_weight','jra_body_weight'])
+def test_compact_body_color_independent_of_existing_red_warning_and_detail(prefix):
+    from core.race_compact_ui import body_info
+    from core.decision_evidence import body_range_label
+    for current,delta,low,high,count,inside,large,warning in (
+        (434,-1,429,436,2,True,False,False),
+        (434,10,429,436,2,True,True,False),
+        (434,-10,429,436,2,True,True,False),
+        (439,9,429,436,2,False,False,False),
+        (446,0,429,436,2,False,False,False),
+        (447,-10,429,436,2,False,True,True),
+        (428,10,428,428,1,False,True,False),
+        (428,0,428,428,None,False,False,False),
+        (434,12,None,None,0,False,True,False),
+        (None,12,429,436,2,False,False,False)):
+        row={prefix:current,prefix+'_change':delta,prefix+'_min':low,prefix+'_max':high,
+             prefix+'_paired_count':count,prefix+'_paired_scope':'取得元の連対時実績',
+             'body_range_status':body_range_label(current,low,high,count)}
+        before=deepcopy(row)
+        doc=BeautifulSoup(body_info(row,prefix,table=True),'html.parser')
+        assert bool(doc.select('.compact-weight-good'))==inside
+        assert bool(doc.select('.compact-weight-delta-large'))==large
+        assert bool(doc.select('.compact-warning'))==warning
+        assert '取得元' not in doc.text and '連対時範囲内' not in doc.text and '参考' not in doc.text
+        assert '取得元' in BeautifulSoup(body_info(row,prefix),'html.parser').text
+        assert row==before
+
+
+def test_compact_class_history_preserves_fields_and_aligns_runs():
+    from core.race_compact_ui import compact_prior_class
+    row={'prior_class_context':'中央から地方転入／前走 名古屋 C13 2着/12頭／2走前 名古屋 C11 7着／3走前 東京・中央 未勝利 3着/16頭'}
+    before=deepcopy(row)
+    html=BeautifulSoup(compact_prior_class(row),'html.parser')
+    assert html.select_one('.compact-prior-note').text=='中央から地方転入'
+    assert [x.span.text for x in html.select('.compact-prior-row')]==['前走','2走前','3走前']
+    assert [x.b.text for x in html.select('.compact-prior-row')]==['名古屋 C13','名古屋 C11','東京・中央 未勝利']
+    assert [x.text for x in html.select('.compact-prior-finish')]==['2着/12頭','7着','3着/16頭']
+    assert [x.text for x in html.select('.compact-prior-top')]==['2着/12頭','3着/16頭']
+    assert row==before
+
+
+@pytest.mark.parametrize('rank,field,expected',[(1,12,'first'),(2,12,'second'),(3,12,'third'),(4,12,None),(None,12,None),(1,0,None),(3,2,None)])
+def test_compact_recent_late_rank_highlights_only_valid_top3(rank,field,expected):
+    from core.race_compact_ui import recent_box
+    r={'label':'前走','date':'2026-12-15','venue':'名古屋','finish':'2着',
+       'past_late3f_seconds':40.2,'past_late3f_rank':rank,'past_late3f_field':field}
+    h={'race_context':{'race_date':'2026-12-24'},'explorer_facts':{'runs':[r]}}
+    row={'run_latest':30,'run_latest_finish':'2着'}
+    before=deepcopy((h,row))
+    html=BeautifulSoup(recent_box(h,row,'run_latest','前走'),'html.parser')
+    highlighted=html.select_one('.compact-late-rank')
+    assert bool(highlighted)==bool(expected)
+    if expected:
+        assert 'compact-late-'+expected in highlighted['class']
+        assert highlighted.text.strip()==f'({rank}/{field})'
+    assert '上り 40.2' in html.text
+    assert (h,row)==before
+
+
+def test_compact_class_summary_excludes_explanatory_prose():
+    _,_,info,view=field('nar',3)
+    soup=BeautifulSoup(document(view,info['race_id']),'html.parser')
+    cells=soup.select('[data-compact-pane="compact-class"] tbody tr td.compact-cell-5')
+    assert len(cells)==3
+    assert all('前走' in c.text and '同級確認' not in c.text and '判定不可' not in c.text for c in cells)
