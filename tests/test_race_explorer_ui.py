@@ -2610,3 +2610,61 @@ def test_streamlined_mark_guide_is_collapsed_and_preserves_mark_cells(mode):
     assert not guide.select('.compact-auto-mark')
     assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('#mark-reading-guide')
     assert view==before
+
+
+@pytest.mark.parametrize('mode,late,observed,pure,expected',[
+    ('nar',2,2,55,'☆'), ('nar',2,3,55,'☆'), ('nar',3,3,55,'☆'),
+    ('nar',2,2,30,''), ('nar',1,1,55,''), ('nar',1,3,55,''),
+    ('nar',2,1,55,''), ('nar',2,4,55,''), ('nar',None,0,55,''),
+    ('nar',2,2,None,''), ('nar',2.5,3,55,''), ('jra',2,2,55,''),
+])
+def test_nar_reference_star_requires_top_five_pure_and_confirmed_late(mode,late,observed,pure,expected):
+    from core.race_compact_ui import display_marks,auto_mark_html
+    v=[{'no':i,'mode':mode,'axis_kind':'new_reference','axis_layer':i} for i in range(1,8)]
+    probs=[31,25,15,12,9,5,3]
+    abilities=[70,65,60,55,50,pure,40]
+    c={str(i):{'unified_ai_display_rank':i,'ability':abilities[i-1],'compact_win':probs[i-1]} for i in range(1,8)}
+    c['6'].update(running_late_count=late,running_late_n=observed)
+    c['3'].update(running_late_count=3,running_late_n=3)
+    before=deepcopy((v,c))
+    m=display_marks(v,c)
+    assert [m[str(i)][0] for i in range(1,6)]==['◎','○','▲','△','△']
+    assert m['6'][0]==expected
+    assert m['7']==('', '既存の注目馬のみ☆表示', True)
+    assert (v,c)==before
+    el=BeautifulSoup(auto_mark_html(6,m),'html.parser').select_one('.compact-auto-mark')
+    if expected:
+        assert el.text=='☆' and 'mark-star' in el['class']
+        assert el['data-auto-star']=='false' and '純能力4位' in el['title'] and f'{late}/{observed}' in el['title']
+    else:
+        assert el.text=='—' and el['data-auto-star']=='true'
+
+
+def test_nar_reference_star_rendered_in_all_tabs_after_confirmed_late_overlay():
+    from core.prestart_display import KEY
+    _,_,info,view=field('nar',7)
+    for i,h in enumerate(view):
+        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+                 axis_kind='new_reference',axis_layer=i+1)
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+    # Complete, confirmed numeric pure ability values (AI6 tied with 4th).
+    for i,h in enumerate(view):
+        value=67 if i==5 else 70-i
+        h['ability']=str(value)
+        h['explorer_facts'].setdefault('metrics',{})['ability']=dict(value=value,rank=4 if i==5 else i+1)
+    # Two dated, valid observed earlier-run ranks. Invalid/missing prior runs
+    # remain unknown; supplementing observations changes no prediction values.
+    view[5]['explorer_facts']['runs']=[
+        {'label':'前走','date':'2026-10-01','finish':'4着',
+         'past_late3f_seconds':38.3,'past_late3f_rank':2,'past_late3f_field':12},
+        {'label':'2走前','date':'2026-09-23','finish':'6着',
+         'past_late3f_seconds':39.1,'past_late3f_rank':3,'past_late3f_field':12},
+    ]
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
+        marks=pane.select('.compact-auto-mark')
+        assert [m.text for m in marks]==['◎','○','▲','△','△','☆','—']
+        assert marks[5]['data-auto-star']=='false' and '末脚 2/2' in marks[5]['title']
+    assert '地方は純能力5位以内' in doc.select_one('#mark-reading-guide').get_text()
+    assert view==before
