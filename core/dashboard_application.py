@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.24-dashboard-ver14-1"
+RESUME_RELEASE = "2026.12.24-dashboard-ver15-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -45,6 +45,18 @@ DASHBOARD_CSS = """
   }
   [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label:has(input:checked) p {color:#fff;}
   [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label p {font-size:13px; white-space:nowrap;}
+  .st-key-race_update_actions [data-testid="stHorizontalBlock"] {
+    display:flex!important; flex-wrap:nowrap!important; gap:.5rem!important;
+  }
+  .st-key-race_update_actions [data-testid="stColumn"] {
+    flex:1 1 0!important; min-width:0!important; width:auto!important;
+  }
+  .st-key-race_update_actions button {
+    min-height:42px!important; white-space:nowrap; font-weight:650;
+  }
+  .st-key-race_update_actions button[kind="primary"] {
+    background:#262a63; color:#fff; border-color:#262a63;
+  }
   @media (max-width: 900px) {
     [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] {grid-template-columns:repeat(6,minmax(0,1fr));}
   }
