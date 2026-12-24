@@ -50,7 +50,7 @@ class OnlyButtons:
         raise AssertionError("Unexpected extra widget in compact view: " + name)
 
 
-@pytest.mark.parametrize("clicked", [None, "当日リアルオッズ取得"])
+@pytest.mark.parametrize("clicked", [None, "当日リアルオッズ取得", "auto", "auto-past"])
 def test_nar_compact_odds_has_exactly_two_buttons_and_no_other_widgets(monkeypatch, clicked):
     from core import independent_ai_odds, nar_official_odds
 
@@ -74,19 +74,28 @@ def test_nar_compact_odds_has_exactly_two_buttons_and_no_other_widgets(monkeypat
         expected_horses=1, source="NAR公式テスト",
         coverage={"win": {"count": 1}, "place": {"count": 1}},
         prices=[], received_at="2026-11-25T12:00:00+09:00")
-    monkeypatch.setattr(nar_official_odds, "fetch_daily",
-                        lambda: ("official_daily.zip", b"zip"))
+    fetched=[]
+    def fetch_daily():
+        fetched.append(1)
+        return "official_daily.zip", b"zip"
+    monkeypatch.setattr(nar_official_odds, "fetch_daily", fetch_daily)
     monkeypatch.setattr(nar_official_odds, "parse_daily_zip",
                         lambda *args, **kwargs: deepcopy(quote))
     class Fixed:
         @staticmethod
         def now(tz):
-            return datetime(2026, 11, 25, 12, 0, tzinfo=tz)
+            return datetime(2026, 11, 26 if clicked=="auto-past" else 25, 12, 0, tzinfo=tz)
     monkeypatch.setattr(race_odds_ui_live, "datetime", Fixed)
     result = SimpleNamespace(race_info={"race_date": "2026-11-25"})
     view = [dict(no="1", name="保存馬", score=123, mark="◎", rank=1)]
     before = deepcopy(view)
 
+    if clicked in ("auto","auto-past"):
+        shown=race_odds_ui_live.render(result, view, compact=True,live_requested=True,live_only=True)
+        assert not st.buttons and shown==view==before
+        assert fetched==([1] if clicked=="auto" else [])
+        assert (seen[-1][0] or {}).get("observation_id") == (quote["observation_id"] if clicked=="auto" else None)
+        return
     shown = race_odds_ui_live.render(result, view, compact=True)
     assert [label for label, _ in st.buttons] == ["過去オッズ取得", "当日リアルオッズ取得"]
     assert st.buttons[0][1]["disabled"]
@@ -323,3 +332,36 @@ def test_jra_single_button_sports_fallback_fills_nonshared_past_run(monkeypatch)
     assert run["finish_margin"]=="+0.3" and run["finish_time"]=="1:08.5"
     assert run["time_index"]==60 and view==before
     assert not st.buttons
+
+
+@pytest.mark.parametrize("past", [False, True])
+def test_jra_auto_current_odds_uses_same_price_overlay_without_past_request(monkeypatch,past):
+    from core import independent_ai_odds,jra_historical_odds_links,jra_sportsnavi_odds
+    st=OnlyButtons()
+    monkeypatch.setitem(sys.modules,"streamlit",st)
+    monkeypatch.setattr(independent_ai_odds,"provider",lambda *a,**k:SimpleNamespace(available=False))
+    monkeypatch.setattr(jra_historical_odds_links,"archived_odds_urls",lambda *a,**k:[])
+    identity={"race_id":"202606050601","mode":"jra","horses":[{"horse_no":1,"name":"保存馬"}]}
+    monkeypatch.setattr(race_odds,"identity_from_result",lambda r:deepcopy(identity))
+    monkeypatch.setattr(race_odds,"state_for",lambda r:dict(schema_version=1,saved=[],history=[]))
+    monkeypatch.setattr(race_odds,"merge",lambda hist,newer,identity:list(hist)+list(newer))
+    seen=[]
+    monkeypatch.setattr(race_odds,"overlay",lambda v,q,l:seen.append(deepcopy(q)) or deepcopy(v))
+    quote=dict(observation_id="auto-current",horse_count=1,expected_horses=1,
+               source="テスト中間オッズ",coverage={"win":{"count":1},"place":{"count":1}},
+               prices=[],received_at="2026-12-24T12:00:00+09:00")
+    fetched=[]
+    def fetch(*a,**k):
+        fetched.append(1);return deepcopy(quote)
+    monkeypatch.setattr(jra_sportsnavi_odds,"fetch_live_once",fetch)
+    class Fixed:
+        @staticmethod
+        def now(tz):return datetime(2026,12,24,12,0,tzinfo=tz)
+    monkeypatch.setattr(race_odds_ui_live,"datetime",Fixed)
+    result=SimpleNamespace(race_info={"race_date":"2026-12-23" if past else "2026-12-24"})
+    view=[dict(no="1",name="保存馬",score=123,mark="◎",rank=1)]
+    before=deepcopy(view)
+    shown=race_odds_ui_live.render(result,view,compact=True,live_requested=True,live_only=True)
+    assert not st.buttons and shown==before==view
+    assert fetched==([] if past else [1])
+    assert (seen[-1] or {}).get("observation_id")== (None if past else "auto-current")

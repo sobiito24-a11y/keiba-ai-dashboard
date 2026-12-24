@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.24-dashboard-ver12-1"
+RESUME_RELEASE = "2026.12.24-dashboard-ver13-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -27,6 +27,8 @@ DASHBOARD_CSS = """
 <style>
   .block-container {max-width: 1180px; padding-top: 1rem; padding-bottom: 3rem;}
   .ka-dashboard-intro {color:#475467; margin-top:-.35rem; margin-bottom:1rem;}
+  [data-testid="stCaptionContainer"] p {font-size:.89rem; line-height:1.5;}
+  [data-testid="stExpander"] summary {font-size:.94rem; color:#263453;}
   .ka-snapshot-note {padding:.65rem .8rem; border-radius:8px; background:#f0fdf4;
     border:1px solid #bbf7d0; color:#166534; margin:.5rem 0 1rem;}
   @media (max-width: 640px) {
@@ -350,10 +352,12 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     if not selected:
         return
     race_id = str(selected.get("race_id") or "")
-    if st.session_state.dashboard_rendered_race_id != race_id:
+    race_opened = st.session_state.dashboard_rendered_race_id != race_id
+    if race_opened:
         _clear_mobile_selection_widgets()
         st.session_state.dashboard_rendered_race_id = race_id
     result = restore_prediction_result(selected)
+    result._dashboard_race_opened = race_opened
     from .saved_prediction_prices import restore_prediction_prices
     restore_prediction_prices(result, selected)
     # Frozen after-race evidence is strictly separate from prediction_result.
