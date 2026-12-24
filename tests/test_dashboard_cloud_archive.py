@@ -258,3 +258,57 @@ def test_full_update_mark_receipt_survives_saved_file_and_cloud_roundtrip(tmp_pa
     assert status(view,rid,date,saved)[0]
     assert status(view,rid,date,saved)[1].startswith("印判定済み（参考）")
     assert cloud._frozen(saved)==cloud._frozen(original)
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_mark_checkpoint_before_iframe_ack_rerun_and_legacy_updater(tmp_path, mode):
+    from core.dashboard_mark_refresh import KEY, receipt, status, stage, pending_cloud_races
+    from core.prediction_snapshot import restore_prediction_result
+    from core.past_clock_evidence import restore_observations
+    from copy import deepcopy
+    event = _saved_event(mode)
+    original = event["races"][0]
+    rid, date = original["race_id"], original["date"]
+    view = [dict(no=str(h["horse_no"]), name=h["horse_name"], mode=mode,
+                 race_context={"race_date": date}, explorer_facts={"runs":[]}) for h in original["horses"]]
+    result = restore_prediction_result(original)
+    result._dashboard_mark_refresh = receipt(view, rid, date)
+    # Simulate a component acknowledgement causing a rerun before the
+    # legacy updater is reached. The session event is already durable.
+    store=cloud.Store(cfg(tmp_path))
+    aid,_=store.register("original.keiba",keiba_bytes(event))
+    state={"dashboard_event_snapshot":event, "_cloud_archive_open":{"id":aid}}
+    assert stage(state,result,rid)
+    assert state["dashboard_event_snapshot"] is not event
+    assert KEY not in original["display_evidence_v1"]
+    revised=state["dashboard_event_snapshot"]["races"][0]
+    assert cloud._frozen(revised)==cloud._frozen(original)
+    assert status(view,rid,date,revised)[0]
+    # Fresh render with button=False. The warm provider may return its input
+    # unchanged; the reference receipt must still be available.
+    fresh_result=restore_prediction_result(revised)
+    assert getattr(fresh_result,"_dashboard_mark_refresh",None) is None
+    assert status(view,rid,date,state["dashboard_event_snapshot"]["races"][0])[0]
+    assert pending_cloud_races(state)==[rid]
+    assert pending_cloud_races(state)==[]
+    assert store.save_race(aid,revised,0)==(1,True)
+    saved=load_keiba(cloud.Store(cfg(tmp_path)).open(aid)[1])["races"][0]
+    assert status(view,rid,date,saved)[0]
+    assert state["dashboard_event_snapshot"]["races"][0]["display_evidence_v1"][KEY] == receipt(view,rid,date)
+    wrong=deepcopy(view);wrong[0]["name"]="別馬"
+    result._dashboard_mark_refresh=receipt(wrong,rid,date)
+    assert not stage(state,result,rid)
+    state["_cloud_archive_mark_pending"]={"id":"other-archive","races":[rid]}
+    assert pending_cloud_races(state)==[]
+
+
+def test_mark_stage_precedes_component_and_controller_uses_staged_event():
+    # Prevent recurrence of the asynchronous component acknowledgement race.
+    from pathlib import Path
+    root=Path(__file__).resolve().parents[1]
+    app=(root/"app.py").read_text()
+    render=app[app.index("def render_game_prediction"):app.index("def render_full_field_commentary")]
+    assert render.index("new_observations(observations") < render.index("stage_mark_refresh(st.session_state")
+    assert render.index("stage_mark_refresh(st.session_state") < render.index("result._practice_submission = render_component")
+    controller=(root/"core/dashboard_application.py").read_text()
+    assert "staged = st.session_state.dashboard_event_snapshot" in controller
+    assert "update_user_selection(staged, race_id, after_selection)" in controller
