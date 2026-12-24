@@ -5,7 +5,7 @@ import time
 import os
 
 from .dashboard_cloud_archive import (ArchiveError, ArchiveConflict, Store,
-    authorized, config, key_matches)
+    authorized, config, key_matches, safe_connection_issue)
 
 
 def forget_private(state, *, keep_auth=True):
@@ -87,8 +87,8 @@ def render(st, load_payload):
     active=state.get("_cloud_archive_open") or {}
     try:
         archives=store.list_archives()
-    except Exception:
-        st.warning("保管先に接続できません。読み込み済みデータは消去しません。")
+    except Exception as exc:
+        st.warning("保管先に接続できません。読み込み済みデータは消去しません。診断："+safe_connection_issue(exc))
         return store if active else None
 
     with st.expander("新規.keiba登録",expanded=not archives):

@@ -154,3 +154,18 @@ def test_ui_refresh_only_selected_race_and_requires_owner():
     assert save_refresh(st,store,"r1",event)
     assert store.calls==[("saved",event["races"][0],1)]
     assert state["_cloud_archive_open"]["revisions"]=={"r1":2,"r2":3}
+
+
+def test_supabase_tls_uses_actual_provider_ca_and_does_not_downgrade():
+    import ssl
+    opts=cloud.postgres_tls_options({"host":"aws-1-ap-northeast-1.pooler.supabase.com"})
+    assert opts["sslmode"]=="verify-full"
+    cert=Path(opts["sslrootcert"])
+    assert cert.is_file()
+    der=ssl.PEM_cert_to_DER_cert(cert.read_text())
+    assert hashlib.sha256(der).hexdigest()=="807025ad50d4ed219d2c9c7d299c004f824eb00cf7f65afef607d07b72e6cafa"
+    assert cloud.postgres_tls_options({"host":"db.example.com"})=={"sslmode":"verify-full","sslrootcert":"system"}
+    assert cloud.postgres_tls_options({"host":"db.example.com","sslrootcert":"/private/ca.crt"})["sslrootcert"]=="/private/ca.crt"
+    assert cloud.postgres_tls_options({"host":"pooler.supabase.com.evil.invalid"})["sslrootcert"]=="system"
+    assert "secret" not in cloud.safe_connection_issue(ValueError("SSL certificate verify failed: secret password"))
+    assert cloud.safe_connection_issue(ValueError("SSL certificate verify failed: secret password"))=="SSL証明書の照合に失敗"

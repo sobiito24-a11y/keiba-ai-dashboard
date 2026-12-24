@@ -22,7 +22,7 @@ KEIBA_ARCHIVE_POSTGRES_DSN = "postgresql://専用DBユーザー:パスワード@
 KEIBA_ARCHIVE_ADMIN_SHA256 = "上記で生成した64桁のSHA256"
 ```
 
-接続時はTLS証明書検証 `verify-full` を強制する。DBのCAが必要な場合はDSNにサービスの正規の `sslrootcert` を指定する。DBを公開しない。専用の `keiba_owner_archive_v1` スキーマでテーブルを作成し、PUBLICへの権限を取り消し、RLSを有効にする。SupabaseのData APIにこの追加スキーマを公開しない。DBユーザー・管理者キーはGitHub・URL・チャットに貼らない。
+接続時はTLS証明書検証 `verify-full` を強制する。Supabaseホストでは公式ダッシュボードから取得した公開CA証明書（Supabase Root 2021 CA、2026-12-24確認、SHA256 fingerprint 807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA）を既定で使用する。他のDBのCAが必要な場合はDSNにサービスの正規の `sslrootcert` を指定する。DBを公開しない。専用の `keiba_owner_archive_v1` スキーマでテーブルを作成し、PUBLICへの権限を取り消し、RLSを有効にする。SupabaseのData APIにこの追加スキーマを公開しない。DBユーザー・管理者キーはGitHub・URL・チャットに貼らない。
 
 管理者ページ：`?ka_cloud=1`。管理者キーは新しいセッションで再入力する。ログアウト時は私有データのセッションを消去する。キーを変更する際はハッシュを差し替え、アプリを再起動。将来の一般向け機能は、生データを公開せず、商用利用条件を確認した項目のみ別の閲覧専用データ・認証モデルで実装する。
 
