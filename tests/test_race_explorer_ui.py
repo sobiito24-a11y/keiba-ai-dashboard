@@ -2379,3 +2379,33 @@ def test_average_and_maximum_gauges_rank_independently_for_active_field():
     assert colors(6)==['gauge-orange','gauge-orange']
     assert colors(10)==['gauge-red']
     assert colors(11)==[]
+
+
+@pytest.mark.parametrize('mode', ['jra', 'nar'])
+def test_dashboard_identity_shows_all_verified_training_grades_d_only_red(mode):
+    _,_,info,view=field(mode,5)
+    for h,grade in zip(view,['A','B','C','D',None]):
+        h['training']=grade
+        h['explorer_facts']['training']=grade
+        h['candidate_evidence']={'minus':['調教'+grade] if grade in ('C','D') else [],'audit':{}}
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    pane=doc.select_one('[data-compact-pane="compact-basic"]')
+    grades=pane.select('.compact-training-grade')
+    if mode=='jra':
+        assert [x.text for x in grades]==['調教A','調教B','調教C','調教D','調教 —']
+        assert [x.text for x in pane.select('.compact-training-grade.compact-warning')]==['調教D']
+        assert [x.text for x in pane.select('.compact-warning') if x.text.startswith('調教')]==['調教D']
+        for name in ('compact-recent','compact-fit','compact-flow'):
+            assert len(doc.select(f'[data-compact-pane="{name}"] .compact-training-grade'))==5
+    else:
+        assert not grades
+    assert view==before
+
+
+def test_training_display_keeps_independent_weight_and_rest_warnings():
+    from core.race_compact_ui import identity
+    text=identity({'no':1,'name':'馬1','mode':'jra'}, {'training':'C','weight_delta':3,'rest_days':78},basic=True)
+    soup=BeautifulSoup(text,'html.parser')
+    assert soup.select_one('.compact-training-grade.compact-sub').text=='調教C'
+    assert [x.text for x in soup.select('.compact-warning')]==['休み明け 78日','斤量前走比 +3kg']

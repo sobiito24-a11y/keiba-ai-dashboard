@@ -159,7 +159,10 @@ def test_ver11_existing_negative_evidence_not_invented():
         "audit":{"development":{"source":"course_development_mark/reason","facts":"S想定","reason":"コース傾向と脚質","bias":"前有利"}}}}
     row={"style":"差","weight_delta":2,"rest_days":70,"existing_negative_evidence":existing_negative_evidence(horse)}
     warnings=comparison_warnings(row)
-    assert len(warnings)==4
+    assert len(warnings)==3
+    assert "調教C" not in warnings
+    assert comparison_warnings({"training": "D"})==["調教D"]
+    assert comparison_warnings({"training": "C", "existing_negative_evidence": ["調教C"]})==[]
     assert pickup_facts(row,4)["checks"] == warnings
     assert all(x in compare({"1":row})[1]["1"] for x in warnings)
     assert highlight(horse,row,"style")[0]=="focus-risk"
