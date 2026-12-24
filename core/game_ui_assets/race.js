@@ -28,7 +28,54 @@ function applyManualFilter(){
  document.getElementById('lineup-empty').hidden=visible>0;
  resize();
 }
+const compactDetail=document.getElementById('compact-detail');
+let compactNo=null;
+function compactClose(clear=true){
+ if(!compactDetail||compactDetail.hidden)return;
+ const previous=compactNo;compactDetail.hidden=true;compactNo=null;
+ document.querySelectorAll('[data-compact-open]').forEach(b=>b.setAttribute('aria-expanded','false'));
+ if(clear&&comparison)comparison.setOpenHorse(null);
+ if(clear&&previous){const btn=[...document.querySelectorAll('[data-compact-open]')].find(b=>b.dataset.compactOpen===previous&&b.offsetParent);if(btn)btn.focus({preventScroll:true});}
+ resize();
+}
+window.keibaCloseCompact=compactClose;
+window.keibaRefreshCompact=()=>{
+ if(!compactDetail||compactDetail.hidden||!comparison)return;
+ const order=comparison.visibleOrder(),i=order.indexOf(compactNo);
+ if(i<0){compactClose();return;}
+ document.getElementById('compact-detail-count').textContent=(i+1)+' / '+order.length;
+ document.getElementById('compact-prev').disabled=i<=0;
+ document.getElementById('compact-next').disabled=i>=order.length-1;
+};
+function openCompact(no,restoring=false,force=false){
+ no=String(no);const h=horseMap.get(no);
+ if(!h||!compactDetail||!Array.isArray(data.compact_cards))return;
+ if(compactNo===no&&!force&&!restoring){compactClose();return;}
+ // If clicked from a separate panel, clear only filters that hide the horse.
+ if(comparison&&!comparison.visibleOrder().includes(no)&&!restoring)comparison.prepareOpen(no);
+ const root=document.getElementById('compact-lineup');
+ if(root&&root.hidden){
+   const basic=document.getElementById('lineup-view-compact-basic');
+   if(basic)basic.click();
+ }
+ compactNo=no;compactDetail.hidden=false;
+ document.getElementById('compact-detail-body').innerHTML=data.compact_cards[h.index];
+ const legacy=compactDetail.querySelector('[data-compact-existing-detail]'); if(legacy)legacy.innerHTML=data.cards[h.index]||'';
+ window.keibaRefreshCompact();
+ const move=offset=>{const order=comparison.visibleOrder(),i=order.indexOf(compactNo),next=order[i+offset];if(i>=0&&next)openCompact(next,false,true);};
+ document.getElementById('compact-prev').onclick=()=>move(-1);
+ document.getElementById('compact-next').onclick=()=>move(1);
+ document.getElementById('compact-close').onclick=()=>compactClose();
+ document.querySelectorAll('[data-compact-open]').forEach(b=>b.setAttribute('aria-expanded',String(b.dataset.compactOpen===no)));
+ comparison.setOpenHorse(no);document.getElementById('selection-status').textContent=data.names[h.index]+'を表示中';
+ resize();
+ if(!restoring){compactDetail.focus({preventScroll:true});compactDetail.scrollIntoView({block:'start'});}
+}
+document.querySelectorAll('[data-compact-open]').forEach(b=>b.addEventListener('click',()=>openCompact(b.dataset.compactOpen)));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compactDetail&&!compactDetail.hidden)compactClose();});
 function selectHorse(no,restoring=false){
+ if(comparison&&comparison.isCompact()&&compactDetail){openCompact(no,restoring);return;}
+
  no=String(no);const h=horseMap.get(no);if(!h)return;
  const row=[...document.querySelectorAll('tr[data-horse]')].find(e=>e.dataset.horse===no);if(!row)return;
  const wasHidden=row.hidden;

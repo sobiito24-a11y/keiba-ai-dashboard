@@ -98,7 +98,7 @@
   }
 
   // Both views use the current race's horse number and the same selection set.
-  const checkHorseNo = input => input.dataset.userCheck ?? input.dataset.matchupCheck;
+  const checkHorseNo = input => input.dataset.userCheck ?? input.dataset.matchupCheck ?? input.dataset.compactCheck;
   function syncUserChecks(inputs, selection) {
     for (const input of inputs) {
       const checked = selection.has(checkHorseNo(input));
@@ -138,7 +138,7 @@
   const tableScroll = document.querySelector('.explorer-table-scroll');
   const stateKey = 'keiba-comparison-workspace:' + data.race_key;
   const manualKey = 'keiba-manual-comparison:' + data.race_key;
-  const userChecks = document.querySelectorAll('[data-user-check], [data-matchup-check]');
+  const userChecks = document.querySelectorAll('[data-user-check], [data-matchup-check], [data-compact-check]');
   let saved = {};
   let disposed = false;
   try {
@@ -201,11 +201,11 @@
     for (const input of userChecks) input.disabled = frozen || (selection.size >= 5 && !selection.has(checkHorseNo(input)));
     practiceStatus.textContent = lockedPractice ? (lockedPractice.skipped ? '見送り確定済み' : '確定済み・変更不可') : practiceSubmitting ? '確定を送信中' : selection.size+' / 5頭';
   }
-  const layoutRevision = '2026.12.14-ai-score-1';
+  const layoutRevision = '2026.12.24-compact-ui-1';
   const state = {
     layoutRevision,
     ...initialLineupSort(saved, specs, layoutRevision),
-    view: saved.layoutRevision === layoutRevision && [...document.querySelectorAll('input[name="lineup-view"]')].some(input => input.value === saved.view) ? saved.view : 'all',
+    view: saved.layoutRevision === layoutRevision && [...document.querySelectorAll('input[name="lineup-view"]')].some(input => input.value === saved.view) ? saved.view : 'compact-basic',
     selectedOnly: saved.layoutRevision === layoutRevision && saved.selectedOnly === true,
     filters: {},
     panels: saved.panels && typeof saved.panels === 'object' ? saved.panels : {},
@@ -444,13 +444,47 @@
       const filterButton = header.querySelector('[data-column-filter]');
       if (filterButton) filterButton.dataset.active = String(Boolean(state.filters[key]));
     });
+    const compactActive = state.view.startsWith('compact-');
+    const compactRoot = byId('compact-lineup');
+    const workspace = byId('lineup-workspace');
+    if (workspace) workspace.dataset.compactView = String(compactActive);
+    if (compactRoot) {
+      compactRoot.hidden = !compactActive || state.view === 'compact-matchup';
+      for (const pane of compactRoot.querySelectorAll('[data-compact-pane]')) {
+        pane.hidden = pane.dataset.compactPane !== state.view;
+        const tbody = pane.querySelector('tbody');
+        if (!tbody) continue;
+        const byNo = new Map([...tbody.querySelectorAll('[data-compact-no]')].map(r=>[r.dataset.compactNo,r]));
+        for (const row of rows) {
+          const compactRow=byNo.get(row.dataset.horse);
+          if (compactRow) {compactRow.hidden=row.hidden;tbody.appendChild(compactRow);}
+        }
+      }
+    }
     const matchupPanel = byId("matchup-panel");
-    if (matchupPanel) matchupPanel.hidden = state.view !== "matchup";
+    if (matchupPanel) {
+      matchupPanel.hidden = !['matchup','compact-matchup'].includes(state.view);
+      const mb=matchupPanel.querySelector('.matchup-table tbody');
+      if (mb) {
+        const byNo=new Map([...mb.querySelectorAll('[data-matchup-horse]')].map(r=>[r.dataset.matchupHorse,r]));
+        for (const row of rows) {
+          const match=byNo.get(row.dataset.horse);
+          if (match) {match.hidden=state.view==='compact-matchup'&&row.hidden;mb.appendChild(match);}
+        }
+      }
+    }
+    if (!compactActive && window.keibaCloseCompact) window.keibaCloseCompact(true);
+    else if (compactActive && window.keibaRefreshCompact) window.keibaRefreshCompact();
+
+    for (const button of document.querySelectorAll('[data-compact-sort]')) {
+      const active=button.dataset.compactSort===state.sort;
+      button.closest('th')?.setAttribute('aria-sort',active?(state.direction==='asc'?'ascending':'descending'):'none');
+    }
     renderChips();
     persist();
     resize();
   }
-  const defaultDirection = key => ['unified_ai_score', 'score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count'].includes(key) ? 'desc' : 'asc';
+  const defaultDirection = key => ['unified_ai_score', 'score', 'ability', 'distance', 'course', 'star', 'away', 'reference_score', 'average', 'maximum', 'evidence_ai_points', 'evidence_base_mix', 'evidence_late_count', 'unified_trial_points', 'independent_ai_points', 'jockey_place_rate', 'running_late_count', 'running_front_count', 'compact_win', 'compact_top3'].includes(key) ? 'desc' : 'asc';
   function sortBy(key, toggle = false) {
     if (!specs.has(key)) return;
     state.direction = toggle && state.sort === key ? state.direction === 'asc' ? 'desc' : 'asc' : defaultDirection(key);
@@ -509,6 +543,7 @@
   byId('lineup-direction').addEventListener('change', event => {state.direction = event.target.value === 'desc' ? 'desc' : 'asc'; refresh();});
   byId('lineup-filter').addEventListener('change', event => {state.selectedOnly = event.target.value === 'selected'; refresh();});
   document.querySelectorAll('[data-column-sort]').forEach(button => button.addEventListener('click', () => sortBy(button.dataset.columnSort, true)));
+  document.querySelectorAll('[data-compact-sort]').forEach(button => button.addEventListener('click', () => sortBy(button.dataset.compactSort, true)));
   document.querySelectorAll('[data-column-filter]').forEach(button => button.addEventListener('click', () => {
     byId('lineup-filters').open = true;
     byId('filter-column').value = button.dataset.columnFilter;
@@ -549,6 +584,8 @@
   window.addEventListener('pagehide', saveScroll);
   window.keibaComparison = {
     has: no => selection.has(String(no)),
+    isCompact: () => state.view.startsWith('compact-'),
+    visibleOrder: () => [...body.querySelectorAll('tr[data-horse]:not([hidden])')].map(row=>row.dataset.horse),
     getOpenHorse: () => state.openHorse,
     setOpenHorse: no => {state.openHorse = horses.has(String(no)) ? String(no) : null; persist();},
     prepareOpen: no => {
