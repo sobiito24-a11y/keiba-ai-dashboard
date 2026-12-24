@@ -2403,9 +2403,39 @@ def test_dashboard_identity_shows_all_verified_training_grades_d_only_red(mode):
     assert view==before
 
 
-def test_training_display_keeps_independent_weight_and_rest_warnings():
-    from core.race_compact_ui import identity
-    text=identity({'no':1,'name':'馬1','mode':'jra'}, {'training':'C','weight_delta':3,'rest_days':78},basic=True)
-    soup=BeautifulSoup(text,'html.parser')
-    assert soup.select_one('.compact-training-grade.compact-sub').text=='調教C'
-    assert [x.text for x in soup.select('.compact-warning')]==['休み明け 78日','斤量前走比 +3kg']
+@pytest.mark.parametrize('mode',['jra','nar'])
+@pytest.mark.parametrize('days,delta,kg,change,withdrawn,expected',[
+    (70,2,451,10,False,(True,True,True,True)),
+    (69,1.5,450,9,False,(False,False,False,False)),
+    (78,3,429,-10,False,(True,True,False,True)),
+    (78,3,411,-10,False,(True,True,True,True)),
+    (78,3,451,10,True,(False,False,False,False)),
+    (None,None,None,None,False,(False,False,False,False)),
+])
+def test_compact_warnings_follow_their_values(mode,days,delta,kg,change,withdrawn,expected):
+    from core.race_compact_ui import identity, basic_weight, jockey_identity, body_info
+    from core.decision_evidence import comparison_warnings
+    h={'no':1,'name':'馬1','mode':mode}
+    key=mode+'_body_weight'
+    row={'training':'C' if mode=='jra' else None,'weight':55,'weight_delta':delta,
+         'rest_days':days,'rest_label':'約2か月' if days else None,'jockey':'騎手',
+         key:kg,key+'_min':422,key+'_max':440,key+'_paired_count':2,key+'_change':change,'withdrawn':withdrawn,
+         'existing_negative_evidence':['展開：確認材料']}
+    before=deepcopy(row)
+    checks=comparison_warnings(row)
+    name=BeautifulSoup(identity(h,row,basic=True),'html.parser')
+    assert not name.select('.compact-warning') or all(w.text.startswith('展開：') for w in name.select('.compact-warning'))
+    if mode=='jra':
+        assert name.select_one('.compact-training-grade.compact-sub').text=='調教C'
+    weight=BeautifulSoup(basic_weight(row,key),'html.parser')
+    rider=BeautifulSoup(jockey_identity(h,row),'html.parser')
+    rest_warning,load_warning,body_warning,large=expected
+    assert bool(weight.select('.compact-weight-rest.compact-warning'))==rest_warning
+    assert bool(rider.select('.compact-jockey-weight.compact-warning'))==load_warning
+    assert bool(weight.select('.compact-weight-outside.compact-inline-warning'))==body_warning
+    assert bool(weight.select('.compact-weight-delta-large'))==large
+    other=BeautifulSoup(identity(h,row,basic=False),'html.parser')
+    assert bool(other.select('.compact-rest .compact-inline-warning'))==rest_warning
+    assert not other.select('.compact-warning') or all(w.text.startswith('展開：') for w in other.select('.compact-warning'))
+    assert bool(BeautifulSoup(body_info(row,key,table=True),'html.parser').select('.compact-warning'))==body_warning
+    assert checks==comparison_warnings(row) and row==before
