@@ -127,6 +127,8 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     assert "view = body_weight_ui_module.render(result, view, compact=True, update_requested=update_all)" in app
     assert "history_requested = detail_update" in app
     assert "update_all = quick or detail_update" in app
+    assert "postrace=getattr(result, '_postrace_review', None), refresh=detail_update," in app
+    assert "refresh=update_all," not in app
     assert '"jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"' in app
     assert "timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested" in app
     assert 'st.button("過去走（末脚・先行粘り）を更新"' not in app

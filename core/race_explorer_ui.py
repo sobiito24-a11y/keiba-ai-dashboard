@@ -92,15 +92,7 @@ def _cell(horse, cells, key):
     if key == 'style':
         # Four squares show saved running style, not a computed race grade.
         saved = str(item or '').strip()
-        style_key = next((prefix for prefix in ('逃', '先', '差', '追')
-                          if saved.startswith(prefix)), None)
-        descriptions = {'逃': '逃げ', '先': '先行', '差': '差し', '追': '追込'}
-        squares = ''.join(
-            '<span class="running-style-square'+(
-                ' running-style-square-active' if prefix == style_key else ''
-            )+'" title="'+plain(descriptions[prefix])+'">'+prefix+'</span>'
-            for prefix in ('逃', '先', '差', '追')
-        )
+        style_key, squares = running_style_squares(saved)
         start, corner = cells.get('start_rank'), cells.get('corner')
         positions = ('序盤'+(value(start) if start is not None else '—')
                      +' / 4角'+(value(corner) if corner is not None else '—'))
@@ -110,8 +102,7 @@ def _cell(horse, cells, key):
         warning = next((x for x in (cells.get("existing_negative_evidence") or []) if x.startswith("展開：")), "")
         warning_html = ('<small class="body-range-warning">'+plain(warning)+'</small>') if warning else ''
         return ('<span class="running-style-cell" title="'+plain(title)+'">'
-                '<span class="running-style-squares" aria-label="保存脚質 '+plain(
-                    descriptions.get(style_key, '未取得'))+'">'+squares+'</span>'
+                +squares+
                 '<small class="running-style-position">'+positions+'</small>'+warning_html+'</span>')
     if key == 'corner':
         main = value(item)+'番手' if item is not None else '<span class="missing-cell">未取得</span>'
@@ -289,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-1"
+COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-2"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -334,6 +325,16 @@ def lineup_widths():
                  distance=66, course=66, average=64, maximum=64, rest_days=70, weight=64, weight_delta=60,
                  independent_ai_points=76, unified_trial_points=76)
     return widths, phone
+
+
+def running_style_squares(value_):
+    """Shared four-box representation of the saved running style."""
+    saved=str(value_ or '').strip()
+    style_key=next((prefix for prefix in ('逃','先','差','追') if saved.startswith(prefix)),None)
+    descriptions={'逃':'逃げ','先':'先行','差':'差し','追':'追込'}
+    squares=''.join('<span class="running-style-square'+(' running-style-square-active' if prefix==style_key else '')+
+        '" title="'+plain(descriptions[prefix])+'">'+prefix+'</span>' for prefix in ('逃','先','差','追'))
+    return style_key, '<span class="running-style-squares" aria-label="保存脚質 '+plain(descriptions.get(style_key,'未取得'))+'">'+squares+'</span>'
 
 
 def _lineup_cell(horse, cells, key):
