@@ -56,8 +56,8 @@
 .race-explorer #lineup-workspace #compact-lineup .compact-table tbody tr:nth-child(even)>td{background:#f7f8fa!important}
 .race-explorer #lineup-workspace #compact-lineup .compact-table tbody tr:hover>td{background:#eef3f9!important}
 .race-explorer #lineup-workspace #compact-lineup .compact-table tbody tr.user-selected>td{background:#e6eefb!important}
-.race-explorer #lineup-workspace #compact-lineup .compact-table td.compact-cell-2{text-align:left!important}
-.race-explorer #lineup-workspace #compact-lineup .compact-table td.compact-cell-3{text-align:center!important}
+.race-explorer #lineup-workspace #compact-lineup .compact-table td.compact-name-cell{text-align:left!important}
+.race-explorer #lineup-workspace #compact-lineup .compact-table td.compact-weight-cell{text-align:center!important}
 .race-explorer .compact-frame{
  background:var(--frame-bg);color:var(--frame-ink);display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;
  border-radius:50%;box-shadow:inset 0 0 0 1px #00000014;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;
@@ -318,7 +318,7 @@
 .race-explorer #compact-lineup .compact-comment-jockey{border-color:#9567b2;background:#f1eaf8;color:#63378b}
 .race-explorer #compact-lineup .compact-comment-running{border-color:#b57b25;background:#fff2df;color:#845012}
 
-.race-explorer #lineup-workspace #compact-lineup [data-compact-pane="compact-basic"] .compact-table td.compact-cell-3{white-space:nowrap!important;text-align:center!important}
+.race-explorer #lineup-workspace #compact-lineup [data-compact-pane="compact-basic"] .compact-table td.compact-weight-cell{white-space:nowrap!important;text-align:center!important}
 
 /* First, second and third place share the established speed-rank palette. */
 .race-explorer #lineup-workspace .compact-finish-rank{font-weight:800;white-space:nowrap}
@@ -374,3 +374,15 @@
 /* Existing red warnings follow the evidence rather than the horse name. */
 .race-explorer #compact-lineup .compact-inline-warning{color:#b42318;font-weight:680}
 .race-explorer #compact-lineup .compact-weight-outside{white-space:nowrap}
+
+
+/* Display-only AI marks: separate from frame colors, rankings and warnings. */
+.race-explorer #lineup-workspace .compact-auto-mark{display:inline-block;min-width:1em;text-align:center;font-size:19px;font-weight:800;line-height:1.1;color:#526176;font-variant-numeric:tabular-nums}
+.race-explorer #lineup-workspace .compact-auto-mark.mark-axis{color:#b42318}
+.race-explorer #lineup-workspace .compact-auto-mark.mark-second{color:#253b7a}
+.race-explorer #lineup-workspace .compact-auto-mark.mark-third{color:#aa4e0b}
+.race-explorer #lineup-workspace .compact-auto-mark.mark-partner{color:#536884}
+.race-explorer #lineup-workspace .compact-auto-mark.mark-star{color:#a87805}
+.race-explorer #lineup-workspace .compact-auto-mark.mark-none{color:#b3bac4;font-size:14px;font-weight:500}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-mark-col{width:43px}
+@media(max-width:700px){.race-explorer #lineup-workspace .compact-auto-mark{font-size:16px}}

@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-12"
+COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-13"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -578,7 +578,7 @@ def _four_trial_button(no, trial):
 
 def lineup_html(view, *, projection=None, race_key="", table_only=False, external_banner=False):
     from .axis_panel import panel_html
-    from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner
+    from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner, display_marks
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     from .race_matchup_display import matrix_html
@@ -589,6 +589,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
         schema, cells = projection
     if any(row.get("withdrawn") for row in cells.values()):
         view = [dict(h, **{WIN_REFERENCE_KEY: None}) if WIN_REFERENCE_KEY in h else h for h in view]
+    marks=display_marks(view,cells) if external_banner else None
     from .position_lanes import lanes_html
     from .lineup_four_axes import compare
     field_summary, axis_notes = compare(cells)
@@ -745,9 +746,9 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             +gauge_legend+win_legend(view)+'</details>'+review_html(view, basis="unified")
             +central_note+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
-            +compact_tables(view,cells,table_only=table_only)+
+            +compact_tables(view,cells,table_only=table_only,marks=marks)+
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
-            +('' if table_only else matrix_html(view, cells=cells))+
+            +('' if table_only else matrix_html(view, cells=cells, marks=marks))+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
             '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +('' if score_mode else nar_help)+class_help+

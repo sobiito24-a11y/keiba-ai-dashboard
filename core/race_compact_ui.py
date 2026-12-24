@@ -4,6 +4,7 @@ All values are existing display facts. No prediction, filters, saved data, or
 candidate rules are replaced; the original comparison remains the detail view.
 """
 import re
+from math import fsum, isclose
 from .race_explorer_common import plain, value, number_badge
 from .prediction_table_ui import number
 from .prestart_display import KEY, PLACE_KEY
@@ -48,6 +49,63 @@ def probability_projection(view, schema, cells):
     return [*schema, {'key':'compact_recent_star_max','label':'★最高指数（近3走）','type':'number','table_hidden':True},
             {'key':'compact_win','label':'推定勝率','type':'number','table_hidden':True},
             {'key':'compact_top3','label':'推定3着内率','type':'number','table_hidden':True}],out
+
+def display_marks(view, cells):
+    """Read-only marks over the complete, unchanged AI order.
+
+    No odds, outcomes, or result-side data enter the assignment. Missing or
+    withdrawn fields cannot produce a confident axis. A star is filled by
+    the existing pickup classifier in the streamlined browser presentation.
+    """
+    empty={}
+    if not view or len(view)!=len(cells) or any(r.get('withdrawn') for r in cells.values()):
+        return empty
+    n=len(cells)
+    ranks={no:r.get('unified_ai_display_rank') for no,r in cells.items()}
+    if any(type(v) is not int for v in ranks.values()) or sorted(ranks.values())!=list(range(1,n+1)):
+        return empty
+    order=sorted(ranks,key=ranks.get)
+    first=order[0]
+    wins={no:number(r.get('compact_win')) for no,r in cells.items()}
+    win_ready=(n>=3 and all(v is not None and 0<=v<=100 for v in wins.values())
+               and isclose(fsum(wins.values()),100,rel_tol=0,abs_tol=1e-4))
+    win_first=win_ready and wins[first]==max(wins.values())
+    pure={no:number(r.get('ability')) for no,r in cells.items()}
+    pure_present=all(v is not None for v in pure.values())
+    pure_top3=pure_present and 1+sum(v>pure[first] for v in pure.values())<=3
+    layer={str(h['no']):h.get('axis_layer') for h in view}
+    kinds={h.get('axis_kind') for h in view}
+    layer_ready=(set(layer)==set(cells) and len(kinds)==1 and kinds<= {'new_reference','replay'}
+                 and all(type(v) is int for v in layer.values())
+                 and sorted(layer.values())==list(range(1,n+1)))
+    layer_top3=layer_ready and layer[first]<=3
+    qualified=n>=5 and win_first and (pure_top3 or layer_top3)
+    primary=['◎','○','▲','△','△'] if qualified else ['○','▲','△','△','△']
+    result={}
+    for i,no in enumerate(order):
+        if i>=5:
+            result[no]=('', '既存の注目馬のみ☆表示', True)
+            continue
+        mark=primary[i]
+        if i==0 and qualified:
+            reasons=['AI1位','推定勝率1位']
+            if pure_top3:reasons.append('純能力3位以内')
+            if layer_top3:reasons.append('3層AI3位以内')
+            reason=' ／ '.join(reasons)
+        elif i==0:
+            reason='AI1位 ／ ◎条件未達または材料未確認'
+        else:reason=f'現行AI{i+1}位'
+        result[no]=(mark, reason, False)
+    return result
+
+
+def auto_mark_html(no, marks):
+    mark,reason,star=marks.get(str(no), ('','評価未確認',False))
+    kind={'◎':'axis','○':'second','▲':'third','△':'partner'}.get(mark,'none')
+    return ('<span class="compact-auto-mark mark-'+kind+'" data-auto-mark-no="'+plain(no)+'"'
+            +' data-auto-star="'+('true' if star else 'false')+'" title="'+plain(reason)+'"'
+            +' aria-label="'+plain(mark+' '+reason if mark else reason)+'">'+plain(mark or '—')+'</span>')
+
 
 def tabs(view, table_only=False, *, streamlined=False):
     visible=[(k,l) for k,l in TABS if (k!='training' or (view and view[0].get('mode')=='jra'))
@@ -476,7 +534,7 @@ def short_comment(h,row):
         for kind,label,note in labels)+'</div>'
 
 
-def tables(view,cells, table_only=False):
+def tables(view,cells, table_only=False, *, marks=None):
     from .race_explorer_ui import _lineup_cell, running_style_squares
     from .race_explorer_cards import _condition_review
     jra=bool(view and view[0].get('mode')=='jra'); bodykey='jra_body_weight' if jra else 'nar_body_weight'
@@ -533,14 +591,19 @@ def tables(view,cells, table_only=False):
         if key=='matchup' or key=='training' and not jra:continue
         cols=[entry('枠','frame',frame_badge,43),entry('馬番','no',lambda h,r:n(r.get('no')),49),
               entry('馬名','name',lambda h,r,basic=key=='basic':identity(h,r,basic=basic),195)]
+        if marks is not None:cols.insert(2,entry('印',None,lambda h,r:auto_mark_html(h['no'],marks),43))
         if key=='basic':
             cols.append(entry('馬体重',bodykey,lambda h,r:basic_weight(r,bodykey),122))
         cols.extend([entry('騎手','jockey',jockey_identity,112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
-        mobile_widths=([32,40,166,104,90,80] if key=='basic' else [32,40,166,90,80])+[max(78,round(c[3]*.91)) for c in cols[6 if key=='basic' else 5:]]
+        common_mobile=[32,40,166,104,90,80] if key=='basic' else [32,40,166,90,80]
+        if marks is not None:common_mobile.insert(2,35)
+        mobile_widths=common_mobile+[max(78,round(c[3]*.91)) for c in cols[len(common_mobile):]]
+        if marks is not None and key=='basic':
+            notes[key]+=' 印は評価の見方：◎ AI1位・推定勝率1位・純能力または3層AI3位以内。未達は◎なし。○▲△は現行AI上位5頭、☆は上位5頭外の注目馬（参考）。'
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')
         for h in sorted(view,key=lambda h:int(h['no'])):
             row=cells[str(h['no'])]
-            parts.append('<tr data-compact-no="'+plain(h['no'])+'">'+''.join('<td class="compact-cell compact-cell-'+str(i)+'">'+fn(h,row)+'</td>' for i,(_,_,fn,_) in enumerate(cols))+'</tr>')
+            parts.append('<tr data-compact-no="'+plain(h['no'])+'">'+''.join('<td class="compact-cell compact-cell-'+str(i)+(' compact-name-cell' if k=='name' else ' compact-weight-cell' if key=='basic' and k==bodykey else ' compact-mark-cell' if l=='印' else '')+'">'+fn(h,row)+'</td>' for i,(l,k,fn,_) in enumerate(cols))+'</tr>')
         parts.append('</tbody></table></div></section>')
     parts.append('</section>')
     return ''.join(parts)
