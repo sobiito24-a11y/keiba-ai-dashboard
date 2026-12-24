@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.24-dashboard-ver17-8"
+RESUME_RELEASE = "2026.12.24-dashboard-ver17-9"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -45,6 +45,29 @@ DASHBOARD_CSS = """
   }
   [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label:has(input:checked) p {color:#fff;}
   [class*="st-key-dashboard_race_picker_"] [role="radiogroup"] label p {font-size:13px; white-space:nowrap;}
+  .dashboard-native-race-banner .compact-race-banner {display:flex;flex-direction:column;gap:4px;
+    background:linear-gradient(110deg,#262a63,#522044);color:#fff;padding:17px 18px;border-radius:10px;}
+  .dashboard-native-race-banner .compact-banner-title {display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 15px;}
+  .dashboard-native-race-banner .compact-race-banner strong {font-size:23px;font-weight:800;line-height:1.35;color:#fff;}
+  .dashboard-native-race-banner .compact-banner-distance {font-size:18px;font-weight:750;color:#fff;white-space:nowrap;}
+  .dashboard-native-race-banner .compact-banner-meta {display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:3px;}
+  .dashboard-native-race-banner .compact-banner-meta small {display:inline-flex;gap:6px;align-items:baseline;
+    border:1px solid #ffffff38;background:#ffffff14;border-radius:5px;padding:3px 8px;font-size:13px;white-space:nowrap;}
+  .dashboard-native-race-banner .compact-banner-meta small span {color:#e0e3f1;}
+  .dashboard-native-race-banner .compact-banner-meta small b {color:#fff;font-weight:700;}
+  @media(max-width:700px) {
+    .dashboard-native-race-banner .compact-race-banner {padding:13px 14px;}
+    .dashboard-native-race-banner .compact-race-banner strong {font-size:20px;}
+    .dashboard-native-race-banner .compact-banner-title {gap:2px 10px;}
+    .dashboard-native-race-banner .compact-banner-distance {font-size:14px;}
+    .dashboard-native-race-banner .compact-banner-meta {gap:4px 5px;}
+    .dashboard-native-race-banner .compact-banner-meta small {font-size:11px;padding:3px 5px;gap:4px;}
+  }
+  @media(min-width:1000px) {
+    .dashboard-native-race-banner .compact-race-banner strong {font-size:clamp(24px,1.7vw,30px);}
+    .dashboard-native-race-banner .compact-banner-distance {font-size:clamp(18px,1.25vw,23px);}
+    .dashboard-native-race-banner .compact-banner-meta small {font-size:clamp(14px,1.05vw,18px);padding:5px 10px;}
+  }
   .st-key-race_update_actions [data-testid="stHorizontalBlock"] {
     display:flex!important; flex-wrap:nowrap!important; gap:.5rem!important;
   }
