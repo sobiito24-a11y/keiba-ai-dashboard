@@ -79,7 +79,11 @@ def display_marks(view, cells):
                  and all(type(v) is int for v in layer.values())
                  and sorted(layer.values())==list(range(1,n+1)))
     layer_top3=layer_ready and layer[first]<=3
-    qualified=n>=5 and win_first and (pure_top3 or layer_top3)
+    rest_days=number(cells[first].get('rest_days'))
+    # Match the existing 180-day long-layoff display category. This caps
+    # the confidence mark only; do not promote a runner or change AI order.
+    long_layoff=rest_days is not None and rest_days>=180
+    qualified=n>=5 and win_first and (pure_top3 or layer_top3) and not long_layoff
     primary=['◎','○','▲','△','△'] if qualified else ['○','▲','△','△','△']
     result={}
     for i,no in enumerate(order):
@@ -92,6 +96,8 @@ def display_marks(view, cells):
             if pure_top3:reasons.append('純能力3位以内')
             if layer_top3:reasons.append('3層AI3位以内')
             reason=' ／ '.join(reasons)
+        elif i==0 and long_layoff:
+            reason=f'AI1位 ／ 長期休養 {rest_days:g}日（180日以上は最高○）'
         elif i==0:
             reason='AI1位 ／ ◎条件未達または材料未確認'
         else:reason=f'現行AI{i+1}位'
@@ -611,7 +617,7 @@ def tables(view,cells, table_only=False, *, marks=None):
         if marks is not None:common_mobile.insert(2,35)
         mobile_widths=common_mobile+[max(78,round(c[3]*.91)) for c in cols[len(common_mobile):]]
         if marks is not None and key=='basic':
-            notes[key]+=' 印は評価の見方：◎ AI1位・推定勝率1位・純能力または3層AI3位以内。未達は◎なし。○▲△は現行AI上位5頭、☆は上位5頭外の注目馬（参考）。'
+            notes[key]+=' 印は評価の見方：◎ AI1位・推定勝率1位・純能力または3層AI3位以内。長期休養（180日以上）は最高○。未達は◎なし。○▲△は現行AI上位5頭、☆は上位5頭外の注目馬（参考）。'
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')
         for h in sorted(view,key=lambda h:int(h['no'])):
             row=cells[str(h['no'])]

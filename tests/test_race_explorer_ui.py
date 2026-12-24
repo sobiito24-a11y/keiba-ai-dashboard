@@ -2469,6 +2469,25 @@ def test_auto_marks_display_only_complete_field_and_no_axis_when_disagreement(mo
     assert display_marks(v,c)=={}
 
 
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+@pytest.mark.parametrize('days,expected',[(None,'◎'),(70,'◎'),(179,'◎'),(180,'○'),(245,'○')])
+def test_auto_marks_long_layoff_caps_confidence_without_reordering(mode,days,expected):
+    from core.race_compact_ui import display_marks
+    v=[{'no':i,'mode':mode,'axis_kind':'new_reference','axis_layer':i} for i in range(1,8)]
+    probs=[31,25,15,12,9,5,3]
+    c={str(i):{'unified_ai_display_rank':i,'ability':70-i,'compact_win':probs[i-1]} for i in range(1,8)}
+    c['1']['rest_days']=days
+    c['2']['rest_days']=300
+    before=deepcopy((v,c))
+    m=display_marks(v,c)
+    assert [m[str(i)][0] for i in range(1,8)]==(['◎','○','▲','△','△','',''] if expected=='◎' else ['○','▲','△','△','△','',''])
+    if expected=='○':
+        assert '長期休養' in m['1'][1] and str(days) in m['1'][1]
+    assert [i for i in m if m[i][2]]==['6','7']
+    assert (v,c)==before
+
+
 def test_streamlined_mark_column_shared_between_tabs_and_matchup():
     from core.prestart_display import KEY
     _,_,info,view=field('jra',7)
@@ -2510,3 +2529,24 @@ def test_compact_weight_wraps_independent_badges_and_preserves_long_interval_rea
     label=BeautifulSoup(basic_weight(row,'nar_body_weight'),'html.parser').select_one('.compact-weight-rest')
     assert label.text=='245日ぶり' and 'compact-warning' in label['class']
     assert label['title']=='休み明け 245日'
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+def test_streamlined_long_layoff_cap_is_shared_across_rendered_tabs(mode):
+    from core.prestart_display import KEY
+    rows,_,info,_=field(mode,7)
+    for run,day in zip(rows[0]['_past_runs'],['2026-02-19','2026-01-19','2025-12-19']):
+        run['race_date']=day
+    records=prediction_table_records(rows,rows,info,mode)
+    view=build_view(rows,records,rows,mode,info)
+    for i,h in enumerate(view):
+        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+                 axis_kind='new_reference',axis_layer=i+1)
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
+        marks=pane.select('.compact-auto-mark')
+        assert [m.text for m in marks]==['○','▲','△','△','△','—','—']
+        assert '245日' in marks[0]['title']
+    assert '長期休養（180日以上）は最高○' in doc.text
+    assert view==before
