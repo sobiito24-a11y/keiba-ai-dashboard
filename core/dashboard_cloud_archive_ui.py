@@ -4,8 +4,9 @@ from __future__ import annotations
 import time
 import os
 
-from .dashboard_cloud_archive import (ArchiveError, ArchiveConflict, Store,
+from .dashboard_cloud_archive import (ArchiveError, ArchiveConflict, DeviceLoginExpired, Store,
     authorized, config, key_matches, safe_connection_issue)
+from . import dashboard_device_login as device
 
 
 def forget_private(state, *, keep_auth=True):
@@ -18,7 +19,9 @@ def forget_private(state, *, keep_auth=True):
         return
     preserve={"dashboard_action"}
     if keep_auth:
-        preserve.add("_cloud_archive_authorized")
+        preserve.update(("_cloud_archive_authorized","_cloud_archive_device_digest",
+                         "_cloud_archive_device_expires","_cloud_archive_device_checked",
+                         "_cloud_archive_device_command","_cloud_archive_issue_device"))
     for key in list(state.keys()):
         if key not in preserve:
             state.pop(key, None)
@@ -33,6 +36,12 @@ def _login(st,cfg):
             return
         if key_matches(key,cfg.admin_hash):
             state["_cloud_archive_authorized"]=cfg.admin_hash
+            state["_cloud_archive_device_checked"]=True
+            state.pop("_cloud_archive_device_command",None)
+            if bool(state.pop("_cloud_archive_remember_input",False)):
+                state["_cloud_archive_issue_device"]=True
+            else:
+                device.queue(state,"clear")
             state.pop("_cloud_archive_login_error",None)
             state.pop("_cloud_archive_failed",None)
         else:
@@ -44,9 +53,89 @@ def _login(st,cfg):
             state["_cloud_archive_login_error"]="管理者キーが一致しません。"
     with st.form("cloud_archive_admin"):
         st.text_input("管理者キー",type="password",key="_cloud_archive_access_input")
+        st.checkbox("この端末で7日間ログインを維持",key="_cloud_archive_remember_input",value=False,
+                    help="信頼できる個人端末のみ。管理者キーは保存せず、期限付きのログイン用トークンを保存します。")
         st.form_submit_button("管理者ログイン",on_click=submit)
     if state.get("_cloud_archive_login_error"):
         st.error(state["_cloud_archive_login_error"])
+
+
+def _logout_request(state):
+    digest=state.get("_cloud_archive_device_digest")
+    forget_private(state,keep_auth=False)
+    state["_cloud_archive_device_checked"]=True
+    if digest:state["_cloud_archive_revoke_digest"]=digest
+    device.queue(state,"clear")
+
+
+def _device_session(st,store):
+    """One read/issue/clear acknowledgement per browser session operation."""
+    state=st.session_state
+    cfg=store.cfg
+    if state.get("_cloud_archive_authorized") and not authorized(state,cfg):
+        _logout_request(state)
+    digest=state.pop("_cloud_archive_revoke_digest",None)
+    if digest:
+        try:
+            store.revoke_device(digest)
+        except Exception:
+            state["_cloud_archive_device_notice"]=("warning","管理者ログアウトしましたが、サーバ側の端末解除は確認できませんでした。")
+    if state.pop("_cloud_archive_issue_device",False) and authorized(state,cfg):
+        try:
+            token,digest,expiry=store.issue_device_token()
+            state["_cloud_archive_device_digest"]=digest
+            state["_cloud_archive_device_expires"]=expiry
+            device.queue(state,"write",token)
+        except Exception:
+            state["_cloud_archive_device_notice"]=("warning","端末ログイン維持を作成できませんでした。現在のログインは有効です。")
+    if not authorized(state,cfg) and not state.get("_cloud_archive_device_checked"):
+        state["_cloud_archive_device_checked"]=True
+        device.queue(state,"read")
+    message=device.bridge(st)
+    if message:
+        op,ok=message.get("op"),message.get("ok") is True
+        if op=="read" and not authorized(state,cfg) and ok and message.get("token"):
+            try:
+                remembered=store.restore_device_token(message["token"])
+                if remembered:
+                    digest,expiry=remembered
+                    state["_cloud_archive_authorized"]=cfg.admin_hash
+                    state["_cloud_archive_device_digest"]=digest
+                    state["_cloud_archive_device_expires"]=expiry
+                else:
+                    device.queue(state,"clear")
+            except Exception:
+                state["_cloud_archive_device_notice"]=("warning","保存済みログインを確認できませんでした。再読込するか、管理者キーでログインしてください。")
+        elif op=="write":
+            if ok:
+                try:
+                    if message.get("replaced"):store.revoke_browser_token(message["replaced"])
+                except Exception:
+                    pass
+                state["_cloud_archive_device_notice"]=("success","この端末のログインを7日間維持します。")
+            else:
+                digest=state.pop("_cloud_archive_device_digest",None)
+                state.pop("_cloud_archive_device_expires",None)
+                try:
+                    if digest:store.revoke_device(digest)
+                except Exception:
+                    pass
+                state["_cloud_archive_device_notice"]=("warning","この端末ではログイン維持を保存できませんでした。現在のログインは有効です。")
+        elif op=="clear":
+            try:
+                if message.get("token"):store.revoke_browser_token(message["token"])
+            except Exception:
+                state["_cloud_archive_device_notice"]=("warning","端末ログインのサーバ側解除を確認できませんでした。")
+            if not ok:
+                state["_cloud_archive_device_notice"]=("warning","ブラウザの保存情報を削除できませんでした。共有端末ではブラウザのサイトデータも削除してください。")
+    notice=state.pop("_cloud_archive_device_notice",None)
+    if notice:
+        (st.success if notice[0]=="success" else st.warning)(notice[1])
+
+
+def _remember_args(state):
+    digest=state.get("_cloud_archive_device_digest")
+    return {"remember_digest":digest} if digest else {}
 
 
 def render(st, load_payload):
@@ -76,28 +165,35 @@ def render(st, load_payload):
         forget_private(state,keep_auth=False)
         st.info("クラウド保管の接続設定が未完了です。通常の.keiba読み込みは引き続き使えます。")
         return None
+    store=Store(cfg)
+    _device_session(st,store)
     if not authorized(state,cfg):
         if state.get("_cloud_archive_open"):
             forget_private(state,keep_auth=False)
         _login(st,cfg)
         return None
     st.button("管理者ログアウト",key="cloud_archive_logout",
-              on_click=lambda:forget_private(state,keep_auth=False))
-    store=Store(cfg)
+              on_click=lambda:_logout_request(state))
     active=state.get("_cloud_archive_open") or {}
+    auth_args=_remember_args(state)
     try:
-        archives=store.list_archives()
+        archives=store.list_archives(**auth_args)
+    except DeviceLoginExpired:
+        _logout_request(state)
+        st.rerun()
+        return None
     except Exception as exc:
         st.warning("保管先に接続できません。読み込み済みデータは消去しません。診断："+safe_connection_issue(exc))
-        return store if active else None
+        # A restored device token must be verified before exposing private data.
+        return store if active and not auth_args else None
 
     with st.expander("新規.keiba登録",expanded=not archives):
         st.caption("原本を保管します。利用者への公開は行いません。")
         upload=st.file_uploader("登録する.keiba",key="cloud_archive_file",accept_multiple_files=False)
         if st.button("登録して開く",disabled=upload is None,key="cloud_archive_register",use_container_width=True) and upload is not None:
             try:
-                aid,created=store.register(upload.name,upload.getvalue())
-                archives=store.list_archives()
+                aid,created=store.register(upload.name,upload.getvalue(),**auth_args)
+                archives=store.list_archives(**auth_args)
                 state["cloud_archive_picker"]=aid
                 state["_cloud_archive_force_reload"]=True
                 st.success("登録しました。" if created else "登録済みのファイルを開きます。")
@@ -122,7 +218,7 @@ def render(st, load_payload):
     force_reload=state.pop("_cloud_archive_force_reload",False)
     if aid and (active.get("id")!=aid or force_reload or reload_clicked):
         try:
-            name,raw,revisions=store.open(aid)
+            name,raw,revisions=store.open(aid,**auth_args)
             if not load_payload(name,raw):
                 state.pop("_cloud_archive_open",None)
                 return None
@@ -147,7 +243,7 @@ def save_refresh(st,store,race_id,event):
         return False
     revisions=dict(active.get("revisions") or {})
     try:
-        revision,changed=store.save_race(active["id"],race,revisions.get(str(race_id),0))
+        revision,changed=store.save_race(active["id"],race,revisions.get(str(race_id),0),**_remember_args(state))
         revisions[str(race_id)]=revision
         state["_cloud_archive_open"]=dict(active,revisions=revisions)
         if changed:

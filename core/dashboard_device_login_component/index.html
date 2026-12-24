@@ -1,0 +1,35 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><script>
+"use strict";
+// Only an opaque, revocable 7-day credential. Never store the admin key.
+// This iframe and its parent are the same application origin.
+const key="keiba-owner-device-login-v1";
+const origin=location.origin;
+let lastId="";
+const send=(type,extra={})=>parent.postMessage({isStreamlitMessage:true,type,...extra},origin);
+function emit(id,op,extra){
+  send("streamlit:setComponentValue",{value:{id,op,...extra},dataType:"json"});
+}
+const valid=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{43}$/.test(v);
+window.addEventListener("message",event=>{
+  if(event.source!==parent||event.origin!==origin||event.data?.type!=="streamlit:render")return;
+  const {id,op,token}=event.data.args||{};
+  if(typeof id!=="string"||id===lastId||!["read","write","clear"].includes(op))return;
+  lastId=id;
+  try{
+    if(op==="read"){
+      const value=localStorage.getItem(key);
+      emit(id,op,{token:valid(value)?value:null,ok:true});
+    }else if(op==="write"){
+      if(!valid(token))throw Error("invalid");
+      const old=localStorage.getItem(key);
+      localStorage.setItem(key,token);
+      emit(id,op,{ok:localStorage.getItem(key)===token,replaced:valid(old)&&old!==token?old:null});
+    }else{
+      const value=localStorage.getItem(key);localStorage.removeItem(key);
+      emit(id,op,{ok:true,token:valid(value)?value:null});
+    }
+  }catch(error){emit(id,op,{ok:false});}
+});
+send("streamlit:componentReady",{apiVersion:1});
+send("streamlit:setFrameHeight",{height:0});
+</script></html>
