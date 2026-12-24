@@ -474,6 +474,28 @@
           const match=byNo.get(row.dataset.horse);
           if (match) {match.hidden=state.view==='compact-matchup'&&row.hidden;mb.appendChild(match);}
         }
+        const table=mb.closest('table');
+        if (table.classList.contains('matchup-compact-columns')) {
+          // Keep the original race data intact; hide only columns with no
+          // confirmed record among the currently displayed horses.
+          const heads=[...table.querySelectorAll('th[data-matchup-race]')];
+          const visibleRaces=new Set([...mb.querySelectorAll('tr:not([hidden]) td.matchup-result')].map(td=>td.dataset.matchupCol));
+          const filtered=state.view==='compact-matchup';
+          let count=0;
+          for (const head of heads) {
+            const id=head.dataset.matchupRace;
+            const hide=filtered&&!visibleRaces.has(id);
+            head.hidden=hide;
+            for (const el of table.querySelectorAll('[data-matchup-col]')) {
+              if(el.dataset.matchupCol===id)el.hidden=hide;
+            }
+            if(!hide)count++;
+          }
+          table.style.setProperty('--matchup-width',(Number(table.dataset.matchupBaseWidth)+count*Number(table.dataset.matchupRaceWidth))+'px');
+          table.style.setProperty('--matchup-mobile-width',(Number(table.dataset.matchupMobileBase)+count*Number(table.dataset.matchupMobileRaceWidth))+'px');
+          const empty=byId('matchup-no-visible-race');
+          if(empty)empty.hidden=!filtered||count>0;
+        }
       }
     }
     if (!compactActive && window.keibaCloseCompact) window.keibaCloseCompact(true);

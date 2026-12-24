@@ -2209,7 +2209,8 @@ def test_compact_body_color_independent_of_existing_red_warning_and_detail(prefi
         assert bool(doc.select('.compact-weight-good'))==inside
         assert bool(doc.select('.compact-weight-delta-large'))==large
         assert bool(doc.select('.compact-warning'))==warning
-        assert '取得元' not in doc.text and '連対時範囲内' not in doc.text and '参考' not in doc.text
+        assert '取得元' not in doc.text and '連対時範囲内' not in doc.text
+        assert ('参考' in doc.text)==(low is not None and (count==1 or count is None and low==high))
         assert '取得元' in BeautifulSoup(body_info(row,prefix),'html.parser').text
         assert row==before
 
@@ -2550,3 +2551,39 @@ def test_streamlined_long_layoff_cap_is_shared_across_rendered_tabs(mode):
         assert '245日' in marks[0]['title']
     assert '長期休養（180日以上）は最高○' in doc.text
     assert view==before
+
+
+@pytest.mark.parametrize('count,expected',[(1,'1走・参考'),(None,'件数不明・参考'),(2,'2走')])
+def test_body_tab_distinguishes_weight_sample_from_recent_finish_count(count,expected):
+    from core.race_compact_ui import body_info
+    from core.decision_evidence import body_range_label
+    row=dict(nar_body_weight=453,nar_body_weight_change=11,nar_body_weight_min=427,
+             nar_body_weight_max=427,nar_body_weight_paired_count=count,
+             recent_paired_count=1,recent_finish_count=3,
+             body_range_status=body_range_label(453,427,427,count))
+    before=deepcopy(row)
+    doc=BeautifulSoup(body_info(row,'nar_body_weight',table=True),'html.parser')
+    assert '連対時 427〜427kg（'+expected+'）' in doc.text
+    assert '近3走連対 1/3' in doc.text
+    assert bool(doc.select('.compact-weight-outside'))==(count==2)
+    assert doc.select_one('.compact-weight-delta-large').text=='（+11）'
+    assert row==before
+    row['recent_finish_count']=None
+    assert '近3走連対 —' in BeautifulSoup(body_info(row,'nar_body_weight',table=True),'html.parser').text
+
+
+def test_matchup_compact_race_columns_have_matching_keys_and_widths():
+    from core.race_matchup_display import matrix_html
+    from core.nar_verified_class_history import ROWS, verified_histories
+    names={no:name for no,name,_,_ in ROWS}
+    history=verified_histories("202644120212",names,"2026-12-02")
+    view=[dict(no=no,name=name,mode="nar",race_context={"race_date":"2026-12-02"},
+               explorer_facts={"saved_class_history":history[no]}) for no,name in names.items()]
+    cells={str(no):dict(frame=1,jockey="塚本征吾",weight=55,weight_delta=3) for no in names}
+    doc=BeautifulSoup(matrix_html(view,cells=cells,marks={}),"html.parser")
+    table=doc.select_one('.matchup-table')
+    ids=[th['data-matchup-race'] for th in table.select('th[data-matchup-race]')]
+    assert ids==[c['data-matchup-col'] for c in table.select('col[data-matchup-col]')]
+    assert all(ids==[td['data-matchup-col'] for td in tr.select('td[data-matchup-col]')] for tr in table.select('tbody tr'))
+    assert table['data-matchup-base-width']=='575' and table['data-matchup-mobile-base']=='457'
+    assert doc.select_one('#matchup-no-visible-race').has_attr('hidden')

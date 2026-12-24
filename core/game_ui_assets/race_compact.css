@@ -404,3 +404,51 @@
  .race-explorer #compact-lineup .compact-current-weight .compact-weight-good{padding:2px 3px}
  .race-explorer #compact-lineup .compact-current-weight .compact-weight-delta-large{padding:2px 3px}
 }
+
+
+/* Match the main compact grid: explicit column widths, stable frozen horse
+   identifiers, vertically stacked jockey/weight and centered race headings. */
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns{
+ --matchup-frame:43px;--matchup-number:49px;--matchup-mark:43px;
+ width:var(--matchup-width)!important;min-width:var(--matchup-width)!important;table-layout:fixed!important
+}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns :is(th,td){
+ width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;
+ text-align:center!important;vertical-align:middle!important;white-space:normal!important;
+ overflow-wrap:anywhere;line-height:1.4!important;padding:7px 4px!important
+}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns thead th{
+ position:sticky!important;top:0!important;z-index:3!important;vertical-align:middle!important
+}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns :is(th,td):first-child{
+ position:sticky!important;left:0!important;inset-inline-start:0!important;z-index:4!important
+}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns :is(th,td):nth-child(2){
+ position:sticky!important;left:var(--matchup-frame)!important;inset-inline-start:var(--matchup-frame)!important;z-index:4!important
+}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns thead th:nth-child(-n+2){z-index:5!important}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-frame-col{width:var(--matchup-frame)}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-number-col{width:var(--matchup-number)}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-mark-col{width:var(--matchup-mark)}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .compact-jockey,
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .compact-jockey-weight{
+ display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center
+}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .matchup-odds .compact-odds-win{white-space:normal}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .matchup-check-target{min-width:0}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns tbody tr:nth-child(even)>:not(.matchup-blank){background:#f7f8fa!important}
+.race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns tbody tr.user-selected>:not(.matchup-blank){background:#e6eefb!important}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns{
+  --matchup-frame:32px;--matchup-number:40px;--matchup-mark:35px;
+  width:var(--matchup-mobile-width)!important;min-width:var(--matchup-mobile-width)!important
+ }
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-compact-name-col{width:160px}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-jockey-col{width:100px}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-odds-col{width:90px}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-race-col{width:112px}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns :is(th,td){font-size:12px!important;padding:5px 3px!important}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns thead :is(span,small,strong){font-size:11px!important}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .compact-jockey{font-size:12px}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .compact-frame{width:24px;height:24px;min-width:24px;font-size:12px}
+}

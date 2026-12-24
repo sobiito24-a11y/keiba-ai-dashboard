@@ -188,6 +188,9 @@ def project(source, runs, current_date):
     layoff = (f"{'-'.join(map(str, counts))}（{n}走／間隔判明{known}走・{scope}）"
               if n else f"70日以上の確認なし（間隔判明{known}走・{scope}）"
               if known else "休み明け実績未取得（間隔不明）")
+    # The count of confirmed finishes is separate from the weight-range sample.
+    recent_starts = [v for label, v in slots.items() if label in LABELS]
+    recent_paired = sum(v[1] in (1, 2) for v in recent_starts)
     # Only same dated/finished raw records can contribute a weight.
     paired = []
     for label, (d, f, _, r) in slots.items():
@@ -229,6 +232,7 @@ def project(source, runs, current_date):
         history.insert(0, next(iter(explicit)))
     return dict(layoff_history=layoff, layoff_counts=counts, layoff_known=known,
                 saved_body_weight_label=body_label, saved_paired_weights=weights,
+                recent_paired_count=recent_paired, recent_finish_count=len(recent_starts),
                 prior_class_context="／".join(history) or None)
 
 

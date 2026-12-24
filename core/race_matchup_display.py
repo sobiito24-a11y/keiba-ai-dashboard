@@ -230,9 +230,13 @@ def matrix_html(view, *, cells=None, marks=None):
                    if common_odds else '<col class="matchup-horse-col">')
     identity_head=('<th>枠</th><th>馬番</th>'+mark_head+'<th>馬名</th><th>騎手</th><th class="matchup-odds">単複オッズ</th>'
                    if common_odds else '<th scope="col" class="matchup-identity">✓・馬番・馬名</th>')
+    base_width=43+49+(43 if marks is not None else 0)+210+122+108 if common_odds else 146
+    mobile_base=32+40+(35 if marks is not None else 0)+160+100+90 if common_odds else 146
+    race_width=122 if common_odds else 104
+    mobile_race_width=112 if common_odds else 104
     out = ['<section id="matchup-panel" class="matchup-panel" aria-label="対戦表" hidden>',
-           '<p class="matchup-note">今回の出走馬が同じ過去レースで対戦した記録（近5走・新しい順）。自分の✓は全頭比較と共通です。加点なし。</p>',
-           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table'+(' matchup-compact-columns' if common_odds else '')+'" style="--matchup-width:'+str((43+49+(43 if marks is not None else 0)+210+122+108+len(columns)*122) if common_odds else (146+len(columns)*104))+'px"><colgroup>'+identity_cols+('<col class="matchup-race-col">'*len(columns))+'</colgroup><thead><tr>'+identity_head]
+           '<p class="matchup-note">今回の出走馬が同じ過去レースで対戦した記録（近5走・新しい順）。自分の✓は全頭比較と共通です。加点なし。横にスワイプで過去レースを比較。</p>',
+           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table'+(' matchup-compact-columns' if common_odds else '')+'" style="--matchup-width:'+str(base_width+len(columns)*race_width)+'px;--matchup-mobile-width:'+str(mobile_base+len(columns)*mobile_race_width)+'px" data-matchup-base-width="'+str(base_width)+'" data-matchup-mobile-base="'+str(mobile_base)+'" data-matchup-race-width="'+str(race_width)+'" data-matchup-mobile-race-width="'+str(mobile_race_width)+'"><colgroup>'+identity_cols+''.join('<col class="matchup-race-col" data-matchup-col="'+p(r['id'])+'">' for r in columns)+'</colgroup><thead><tr>'+identity_head]
     for race in columns:
         condition = f'{race["venue"]} {race["surface"]} {race["distance"]}m'.replace("  "," ")
         title = race["title"] or race["label"] or (str(int(race["id"][-2:]))+"R")
@@ -254,15 +258,17 @@ def matrix_html(view, *, cells=None, marks=None):
         for race in columns:
             run = race["entries"].get(no)
             if not run:
-                out.append('<td class="matchup-blank"></td>')
+                out.append('<td class="matchup-blank" data-matchup-col="'+p(race['id'])+'"></td>')
                 continue
             finish = run["finish"]
             kind = "first" if finish==1 else "second" if finish==2 else "third" if finish==3 else "other"
             time = '<span class="matchup-time">'+p(run["time"])+'</span>' if run["time"] else '<span class="matchup-time matchup-time-missing">—</span>'
             details = '<small style="display:block" title="馬場状態・勝馬差・上がり（順位/頭数）">'+p(run.get('going') or '—')+' / '+p(_winner_gap(run) or '—')+'秒<br>'+p(_late_text(run))+'</small>'
-            out.append('<td class="matchup-result"><span class="matchup-finish matchup-'+kind+'">'+str(finish)+'</span>'+time+details+'</td>')
+            out.append('<td class="matchup-result" data-matchup-col="'+p(race['id'])+'"><span class="matchup-finish matchup-'+kind+'">'+str(finish)+'</span>'+time+details+'</td>')
         out.append('</tr>')
     out.append('</tbody></table></div>')
+    if common_odds and columns:
+        out.append('<p id="matchup-no-visible-race" class="matchup-note" hidden>表示中の馬に照合済みの過去対戦記録はありません。</p>')
     if not columns:
         out.append('<p class="matchup-note">照合できた共通の過去レースはありません。</p>')
     entries = [r for race in columns for r in race["entries"].values()]
