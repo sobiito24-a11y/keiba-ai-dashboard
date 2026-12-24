@@ -70,7 +70,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert '--evaluation-mobile-width:' in lineup.select_one('.explorer-table')['style']
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate', 'odds', 'compact_win', 'compact_top3', 'distance', 'course', 'star', 'average', 'rest_days']
+        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate', 'odds', 'compact_win', 'compact_top3', 'compact_recent_star_max', 'distance', 'course', 'star', 'average', 'rest_days']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -96,8 +96,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#lineup-sort option[value="evidence_late_count"]').text == '末脚（上がり3位内）'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
-    assert [option['value'] for option in lineup.select('#filter-column option')]==keys+['compact_win','compact_top3']
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate','odds','compact_win','compact_top3','distance','course','star','average','rest_days'}
+    assert [option['value'] for option in lineup.select('#filter-column option')]==keys+['compact_recent_star_max','compact_win','compact_top3']
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate','odds','compact_win','compact_top3','compact_recent_star_max','distance','course','star','average','rest_days'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
@@ -136,8 +136,8 @@ def test_normal_workspace_hides_final_scores_and_shows_ten_independent_analyses(
     assert payload['active_model'] == 'A'
     assert payload['experience'] == 'race-comparison'
     assert [horse['sort']['score'] for horse in payload['horses']] == [formal_score(horse) for horse in view]
-    assert payload['columns'][:-2]==live_columns(view)
-    assert [x['key'] for x in payload['columns'][-2:]]==['compact_win','compact_top3']
+    assert payload['columns'][:-3]==live_columns(view)
+    assert [x['key'] for x in payload['columns'][-3:]]==['compact_recent_star_max','compact_win','compact_top3']
     assert all(horse['values']['user'] is False for horse in payload['horses'])
     assert [horse['values']['score'] for horse in payload['horses']]==[formal_score(horse) for horse in view]
     table_rows = doc.select('#lineup-workspace tr[data-horse]')
@@ -1971,11 +1971,11 @@ def test_regional_main_table_survives_secondary_panel_failure(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["jra","nar"])
 @pytest.mark.parametrize("kg,lo,hi,count,warn", [
-    (469,470,500,2,True), (470,470,500,2,False), (500,470,500,2,False),
-    (501,470,500,2,True), (514,470,500,2,True), (515,470,500,2,True),
+    (469,470,500,2,False), (460,470,500,2,False), (459,470,500,2,True), (470,470,500,2,False), (500,470,500,2,False),
+    (501,470,500,2,False), (510,470,500,2,False), (511,470,500,2,True), (514,470,500,2,True), (515,470,500,2,True),
     (501,470,500,1,False), (501,470,500,0,False), (None,470,500,2,False),
     (501,None,500,2,False), (501,500,470,2,False),
-    (501,470,500,None,True), (501,500,500,None,False), (501,500,500,2,True),
+    (511,470,500,None,True), (501,500,500,None,False), (511,500,500,2,True),
 ])
 def test_ver11_weight_warning_same_in_all_horses_and_pickup(mode, kg, lo, hi, count, warn):
     from core.decision_evidence import body_range_warning
@@ -2001,7 +2001,7 @@ def test_ver11_tabs_and_weight_warning_html(mode):
     _,_,info,view=field(mode,6)
     from core.unified_ai_score import annotate_view
     shown=annotate_view(view,{"status":"ready","rows":[{"no":int(h["no"]),"name":h["name"],"score":70-int(h["no"])} for h in view]})
-    shown[0][mode+"_body_weight_research"]={"current_kg":501,"change_kg":0,"paired_min_kg":470,"paired_max_kg":500,"paired_count":2}
+    shown[0][mode+"_body_weight_research"]={"current_kg":511,"change_kg":0,"paired_min_kg":470,"paired_max_kg":500,"paired_count":2}
     before=deepcopy(shown)
     doc=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
     assert doc.select_one("#lineup-view-course") and doc.select_one("#lineup-view-distance")
@@ -2009,11 +2009,11 @@ def test_ver11_tabs_and_weight_warning_html(mode):
     assert not doc.select(".horse-ai-evaluation")
     cell=doc.select_one(f'tr[data-horse="1"] td.col-{mode}_body_weight')
     assert "focus-risk" in cell["class"]
-    assert "1kg外" in cell["title"]
-    assert "1kg外" in cell.select_one(".body-range-warning").text
+    assert "11kg外" in cell["title"]
+    assert "11kg外" in cell.select_one(".body-range-warning").text
     assert all(not e.has_attr("open") for e in doc.select(".lineup-explanation"))
     data=json.loads(doc.select_one("#axis-panel")["data-source"])
-    assert "連対時の範囲から1kg外（上限比 +1kg）" in data["rows"][0]["pick"]["checks"]
+    assert "連対時の範囲から11kg外（上限比 +11kg）" in data["rows"][0]["pick"]["checks"]
     assert data["rows"][0]["ai"] == 1
     assert shown==before
 
@@ -2094,3 +2094,21 @@ def test_compact_paper_colors_and_fit_rows_use_saved_rank_and_records():
     detail=BeautifulSoup(condition_detail(h,row),'html.parser')
     assert '28%' in detail.select_one('.compact-condition-detail').text
     assert (h,row)==before
+
+def test_ver14_recent_star_max_and_history_presentation():
+    from core.race_compact_ui import probability_projection, _history_table
+    h={'no':'1','race_context':{'race_date':'2026-12-24','race_data':'ダ1400m 右'},
+       'explorer_facts':{'current_condition':{'venue':'水沢','surface':'ダ','distance':1400}}}
+    base={'venue':'水沢','surface':'ダ','distance':'1400m','turn':'右','finish':'2着'}
+    runs=[dict(base,date=f'2026-12-{d:02}',label=label) for d,label in [(21,'前走'),(15,'2走前'),(11,'3走前')]]
+    runs[1]['venue']='大井'  # ☆, not eligible even if higher
+    h['explorer_facts']['runs']=runs
+    h['explorer_facts']['saved_class_history']=[dict(base,date='2026-12-05'),dict(base,date='2026-12-01')]
+    before=deepcopy(h)
+    _,cells=probability_projection([h],[],{'1':{'run_old':-3,'run_middle':99,'run_latest':-2}})
+    assert cells['1']['compact_recent_star_max']==-2
+    _,cells=probability_projection([h],[],{'1':{'run_middle':99}})
+    assert cells['1']['compact_recent_star_max'] is None
+    html=BeautifulSoup(_history_table(h),'html.parser')
+    assert [r.td.text for r in html.select('tbody tr')]==['12-01','12-05','12-11','12-15','12-21']
+    assert h==before

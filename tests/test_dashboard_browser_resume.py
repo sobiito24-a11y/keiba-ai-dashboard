@@ -175,3 +175,29 @@ def test_lineup_release_replaces_cached_html_and_component_once(monkeypatch):
     after = render()
     assert before[0] != after[0] and after[1] == "new-release"
     assert render() == after and len(calls) == 2
+
+
+def test_horizontal_race_picker_selection_and_restore():
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_string("""
+import streamlit as st
+from core.dashboard_application import _render_race_navigation
+st.session_state.setdefault('dashboard_selected_race_id','race9')
+races=[dict(race_id='race'+str(i),race_number=str(i)+'R',date='2026-12-20',race_mode='nar',venue='水沢') for i in (9,1,12,2)]
+if st.button('restore'):
+    st.session_state.dashboard_selected_race_id='race12'
+r=_render_race_navigation(races)
+st.write(r['race_id'])
+""")
+    app.run(timeout=30)
+    assert not app.exception
+    picker=app.radio[-1]
+    assert picker.options==['1R','2R','9R','12R']
+    assert picker.value=='race9'
+    picker.set_value('race2').run(timeout=30)
+    assert not app.exception
+    assert app.session_state['dashboard_selected_race_id']=='race2'
+    app.button[0].click().run(timeout=30)
+    assert not app.exception
+    assert app.radio[-1].value=='race12'
+    assert app.session_state['dashboard_selected_race_id']=='race12'
