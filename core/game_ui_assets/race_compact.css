@@ -168,7 +168,7 @@
 }
 .race-explorer #compact-lineup .compact-table col{width:var(--col-desktop)}
 .race-explorer #compact-lineup .compact-rest{display:flex;flex-wrap:wrap;gap:0 8px}
-.race-explorer #compact-lineup .compact-rest>span{white-space:nowrap}
+.race-explorer #compact-lineup .compact-rest>span{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .race-explorer #compact-lineup .compact-history{min-width:602px!important;width:max(100%,602px)!important}
 .race-explorer #lineup-workspace #compact-lineup .compact-history :is(th,td){
  white-space:nowrap!important;overflow-wrap:normal!important;line-height:1.3!important;
@@ -318,7 +318,7 @@
 .race-explorer #compact-lineup .compact-comment-jockey{border-color:#9567b2;background:#f1eaf8;color:#63378b}
 .race-explorer #compact-lineup .compact-comment-running{border-color:#b57b25;background:#fff2df;color:#845012}
 
-.race-explorer #lineup-workspace #compact-lineup [data-compact-pane="compact-basic"] .compact-table td.compact-weight-cell{white-space:nowrap!important;text-align:center!important}
+.race-explorer #lineup-workspace #compact-lineup [data-compact-pane="compact-basic"] .compact-table td.compact-weight-cell{white-space:normal!important;text-align:center!important;overflow:hidden}
 
 /* First, second and third place share the established speed-rank palette. */
 .race-explorer #lineup-workspace .compact-finish-rank{font-weight:800;white-space:nowrap}
@@ -327,8 +327,8 @@
 .race-explorer #lineup-workspace .compact-finish-third{color:#2457a7}
 
 /* Put race interval on the weight line's second row; keep horse name compact. */
-.race-explorer #compact-lineup .compact-basic-weight{display:grid;justify-items:center;gap:2px}
-.race-explorer #compact-lineup .compact-weight-rest{display:block;white-space:nowrap;line-height:1.2}
+.race-explorer #compact-lineup .compact-basic-weight{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;min-width:0;justify-items:stretch;gap:2px}
+.race-explorer #compact-lineup .compact-weight-rest{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 
 /* Keep the sex/age chip beside the first name line even for long horses. */
 .race-explorer #compact-lineup .compact-name{display:inline-flex;align-items:flex-start;gap:4px;min-width:0}
@@ -386,3 +386,21 @@
 .race-explorer #lineup-workspace .compact-auto-mark.mark-none{color:#b3bac4;font-size:14px;font-weight:500}
 .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns col.matchup-mark-col{width:43px}
 @media(max-width:700px){.race-explorer #lineup-workspace .compact-auto-mark{font-size:16px}}
+
+
+/* Keep even long source labels and both weight badges inside their own cell
+   at phone widths. Wrap intact number/sign chips rather than clipping data. */
+.race-explorer #compact-lineup .compact-current-weight{
+ display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 4px;min-width:0;max-width:100%;white-space:normal
+}
+.race-explorer #compact-lineup .compact-current-weight :is(.compact-weight-kg,.compact-weight-delta){
+ display:inline-block;max-width:100%;white-space:nowrap
+}
+.race-explorer #compact-lineup .compact-jockey,.race-explorer #compact-lineup .compact-jockey-weight{
+ min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere
+}
+@media(max-width:700px){
+ .race-explorer #compact-lineup .compact-current-weight{gap:2px 3px}
+ .race-explorer #compact-lineup .compact-current-weight .compact-weight-good{padding:2px 3px}
+ .race-explorer #compact-lineup .compact-current-weight .compact-weight-delta-large{padding:2px 3px}
+}

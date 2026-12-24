@@ -144,9 +144,22 @@ def jockey_identity(h,row):
             '"'+(' title="'+plain(warning)+'"' if warning else '')+'>'
             +plain((f'{weight:.1f}' if weight is not None else '—')+' ('+d+')')+'</small>')
 
-def rest_interval(row):
+def rest_interval(row, *, compact=False):
     rest=text(row.get('rest_label'));days=row.get('rest_days')
+    if compact and days is None and rest.startswith(('未取得（','未取得(')):
+        return '間隔未取得'
+    # Keep the exact day count once; do not duplicate "245日ぶり（245日）".
+    if compact and days is not None and rest==text(days)+'日ぶり':
+        return rest
     return rest+('（'+text(days)+'日）' if days is not None else '')
+
+
+def rest_display(row):
+    full=rest_interval(row)
+    short=rest_interval(row,compact=True)
+    warning=_warning_prefix(row,'休み明け')
+    title=warning or (str(row.get('rest_label') or '') if short!=full else '')
+    return short,warning,title
 
 
 def identity(h,row,*,basic=False):
@@ -154,10 +167,9 @@ def identity(h,row,*,basic=False):
     def count(key,nkey):
         a,b=row.get(key),row.get(nkey)
         return f'{a}/{b}' if a is not None and b else '—'
-    rest=rest_interval(row)
-    rest_warning=_warning_prefix(row,'休み明け')
-    rest_html=('<span class="compact-inline-warning" title="'+plain(rest_warning)+'">'+rest+'</span>'
-               if rest_warning else '<span>'+rest+'</span>')
+    rest,rest_warning,rest_title=rest_display(row)
+    rest_html=('<span class="compact-rest-value'+(' compact-inline-warning' if rest_warning else '')+'"'
+               +(' title="'+plain(rest_title)+'"' if rest_title else '')+'>'+rest+'</span>')
     fourth='—' if row.get('corner') is None else text(row['corner'])+'番手'
     # The compact projection keeps each existing warning beside its value.
     # Body-range facts are visible in the basic/body tabs and horse detail.
@@ -303,19 +315,19 @@ def body_weight_value(row,key,*,missing='当日未取得'):
         row.get(key),row.get(key+'_min'),row.get(key+'_max'),row.get(key+'_paired_count'))==0)
     large=(not row.get('withdrawn') and delta is not None and abs(delta)>=10)
     warning=body_range_warning(row,key)
-    actual=('<span class="compact-weight-good" title="確認済み連対時範囲内">'+plain(f'{current:g}kg')+'</span>'
-            if inside else '<span class="compact-weight-outside compact-inline-warning" title="'+plain(warning)+'">'+plain(f'{current:g}kg')+'</span>'
-            if warning else plain(f'{current:g}kg'))
-    return actual+(' <span class="compact-weight-delta-large" title="前走比 ±10kg以上">'+plain(sign)+'</span>'
-                   if large else plain(sign))
+    actual=('<span class="compact-weight-kg'+(' compact-weight-good' if inside else ' compact-weight-outside compact-inline-warning' if warning else '')+'"'
+            +(' title="確認済み連対時範囲内"' if inside else ' title="'+plain(warning)+'"' if warning else '')
+            +'>'+plain(f'{current:g}kg')+'</span>')
+    return actual+(' <span class="compact-weight-delta'+(' compact-weight-delta-large' if large else '')+'"'
+                   +(' title="前走比 ±10kg以上"' if large else '')+'>'+plain(sign)+'</span>' if sign else '')
 
 
 def basic_weight(row,key):
-    warning=_warning_prefix(row,'休み明け')
+    rest,warning,title=rest_display(row)
     return ('<div class="compact-basic-weight"><span class="compact-current-weight">'+
             body_weight_value(row,key,missing='—')+'</span><small class="compact-weight-rest '+
             ('compact-warning' if warning else 'compact-sub')+'"'+
-            (' title="'+plain(warning)+'"' if warning else '')+'>'+rest_interval(row)+'</small></div>')
+            (' title="'+plain(title)+'"' if title else '')+'>'+rest+'</small></div>')
 
 def body_info(row,key,*,table=False):
     current=number(row.get(key));delta=number(row.get(key+'_change'))
