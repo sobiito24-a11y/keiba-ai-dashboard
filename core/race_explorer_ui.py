@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-16"
+COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-17"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -578,7 +578,7 @@ def _four_trial_button(no, trial):
 
 def lineup_html(view, *, projection=None, race_key="", table_only=False, external_banner=False):
     from .axis_panel import panel_html
-    from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner, display_marks
+    from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner, display_marks, mark_guide_html
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     from .race_matchup_display import matrix_html
@@ -727,6 +727,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             ('' if table_only else '<button type="button" id="axis-launch" aria-controls="axis-panel" aria-expanded="false">'+('注目馬ピックアップ' if external_banner else '注目馬・4軸比較')+' ▾</button>')+'</fieldset>'
             '</div>'
             +('' if table_only else panel_html(view, cells, race_key, streamlined=external_banner))+
+            (mark_guide_html() if marks is not None else '')+
             '<details class="lineup-explanation"><summary>比較の見方・赤色警告の条件</summary>'
             '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は確認できる連対時の範囲から10kgを超えて外れた場合。連対実績1走・不明な範囲・当日未取得は警告なし）。灰色は未確認。AI評価は変わりません。</div>'
             '</details>'

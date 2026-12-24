@@ -452,3 +452,20 @@
  .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .compact-jockey{font-size:12px}
  .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns .compact-frame{width:24px;height:24px;min-width:24px;font-size:12px}
 }
+
+/* Collapsed mark legend: no additional table columns or horizontal width. */
+.race-explorer #lineup-workspace .mark-reading-guide .mark-guide-content{font-size:13px;line-height:1.55;color:#25344d;padding:8px 4px 2px;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.race-explorer #lineup-workspace .mark-guide-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 8px;padding:0}
+.race-explorer #lineup-workspace .mark-guide-entry{min-width:0;padding:6px 8px;border:1px solid #e1e5eb;border-radius:5px;background:#f7f8fa}
+.race-explorer #lineup-workspace .mark-guide-entry dt{font-weight:750;margin:0;color:#25344d}
+.race-explorer #lineup-workspace .mark-guide-entry dd{margin:2px 0 0;color:#42546b}
+.race-explorer #lineup-workspace .mark-guide-symbol{display:inline-block;min-width:1em;text-align:center;font-weight:800;font-size:16px}
+.race-explorer #lineup-workspace .mark-guide-axis{color:#b42318}
+.race-explorer #lineup-workspace .mark-guide-second{color:#253b7a}
+.race-explorer #lineup-workspace .mark-guide-third{color:#aa4e0b}
+.race-explorer #lineup-workspace .mark-guide-partner{color:#536884}
+.race-explorer #lineup-workspace .mark-guide-star{color:#a87805}
+.race-explorer #lineup-workspace .mark-guide-none{color:#59677c}
+.race-explorer #lineup-workspace .mark-guide-rule,.race-explorer #lineup-workspace .mark-guide-caution{margin:5px 0;color:#42546b}
+.race-explorer #lineup-workspace .mark-guide-caution{border-top:1px solid #e1e5eb;padding-top:6px}
+@media(max-width:700px){.race-explorer #lineup-workspace .mark-guide-list{grid-template-columns:minmax(0,1fr)}}
