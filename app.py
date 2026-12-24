@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver12-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver13-1"
 
 
 def prepare_batch_history_view(result, archive):
@@ -1786,7 +1786,7 @@ def render_game_prediction(result, *, show_header=False):
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "decision_evidence", "race_display_highlights", "runner_strengths", "race_explorer_columns", "race_explorer_cards", "course_evidence_comparison",
-                     "class_margin_comparison", "class_margin_newspaper", "lineup_four_axes", "position_lanes", "axis_panel", "race_compact_ui", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_alternates", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
+                     "class_margin_comparison", "class_margin_newspaper", "lineup_four_axes", "position_lanes", "axis_panel", "race_compact_ui", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_odds_ui_live", "race_auto_refresh", "jra_body_weight", "jra_body_weight_alternates", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
             importlib.reload(importlib.import_module("core." + name))
         comparison_ui._dashboard_release_refreshed = release
     from core.game_race_ui import build_view, render_component, frame_number
@@ -1860,8 +1860,17 @@ def render_game_prediction(result, *, show_header=False):
         quick = st.button("簡易更新（オッズ・馬体重・地方公式出馬表）", key="race_quick_update_"+rid, use_container_width=True)
         detail_update = st.button("レース情報を一括更新（オッズ・馬体重・過去走・適性実績）", key="race_update_all_"+rid, use_container_width=True)
         update_all = quick or detail_update
+        auto_enabled = st.checkbox("当日オッズをレースを開いた時に自動更新", value=True, key="dashboard_auto_odds_enabled")
+        st.caption("自動更新は当日・選択レースの単複オッズのみ（JRA同レース3分、地方は2分単位の公式ZIPキャッシュ）。過去走・馬体重・適性は従来の更新ボタンで取得します。")
+        from core.race_auto_refresh import due as auto_odds_due
+        auto_odds = auto_odds_due(st.session_state, race_id=rid, mode=result_race_mode(result),
+            race_info=result.race_info or {}, opened=bool(getattr(result,"_dashboard_race_opened",False)),
+            enabled=auto_enabled, practice=bool(getattr(result,"_prediction_practice_context",None)), manual=update_all)
+        if auto_odds:
+            st.caption("当日オッズを自動更新しています。取得できなければ保存時の表示を維持します。")
         st.caption("簡易更新は取得済み過去走を活用します。未取得の上がり順位・通算適性などは一括更新で補完。")
-        view = render_prices(result, view, compact=True, live_requested=update_all)
+        view = render_prices(result, view, compact=True, live_requested=update_all or auto_odds,
+                             live_only=auto_odds and not update_all)
         if update_all and result_race_mode(result)=="nar":
             from core.nar_official_card_reference import fetch as fetch_official_card
             result._nar_card_reference = None

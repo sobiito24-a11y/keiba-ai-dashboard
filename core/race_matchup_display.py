@@ -222,12 +222,15 @@ def same_condition_html(horses,history):
 def matrix_html(view, *, cells=None):
     horses,columns,history = race_columns(view)
     p = plain
-    from .race_compact_ui import odds
+    from .race_compact_ui import odds, frame_badge, jockey_identity
     common_odds = cells is not None
+    identity_cols=('<col class="matchup-frame-col"><col class="matchup-number-col"><col class="matchup-compact-name-col"><col class="matchup-jockey-col"><col class="matchup-odds-col">'
+                   if common_odds else '<col class="matchup-horse-col">')
+    identity_head=('<th>枠</th><th>馬番</th><th>馬名</th><th>騎手</th><th class="matchup-odds">単複オッズ</th>'
+                   if common_odds else '<th scope="col" class="matchup-identity">✓・馬番・馬名</th>')
     out = ['<section id="matchup-panel" class="matchup-panel" aria-label="対戦表" hidden>',
            '<p class="matchup-note">今回の出走馬が同じ過去レースで対戦した記録（近5走・新しい順）。自分の✓は全頭比較と共通です。加点なし。</p>',
-           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table" style="--matchup-width:'+str(146+len(columns)*104+(86 if common_odds else 0))+'px"><colgroup><col class="matchup-horse-col">'+('<col class="matchup-odds-col">' if common_odds else '')+('<col class="matchup-race-col">'*len(columns))+'</colgroup><thead><tr><th scope="col" class="matchup-identity">✓・馬番・馬名</th>']
-    if common_odds:out.append('<th class="matchup-odds">単複オッズ</th>')
+           '<div class="matchup-scroll" tabindex="0" aria-label="対戦表・横スクロール"><table class="matchup-table'+(' matchup-compact-columns' if common_odds else '')+'" style="--matchup-width:'+str((43+49+210+122+108+len(columns)*122) if common_odds else (146+len(columns)*104))+'px"><colgroup>'+identity_cols+('<col class="matchup-race-col">'*len(columns))+'</colgroup><thead><tr>'+identity_head]
     for race in columns:
         condition = f'{race["venue"]} {race["surface"]} {race["distance"]}m'.replace("  "," ")
         title = race["title"] or race["label"] or (str(int(race["id"][-2:]))+"R")
@@ -235,11 +238,16 @@ def matrix_html(view, *, cells=None):
     out.append('</tr></thead><tbody>')
     for horse in horses:
         no = str(horse["no"])
-        out.append('<tr data-matchup-horse="'+p(no)+'"><th scope="row" class="matchup-identity"><label class="matchup-check-target">'
-                   '<input type="checkbox" class="user-horse-check matchup-horse-check" data-matchup-check="'+p(no)+'"'
-                   ' aria-label="自分のチェック '+p(no)+' '+p(horse.get("name"))+'">'+number_badge(horse)
-                   +'<span class="matchup-name">'+p(horse.get("name"))+'</span></label></th>')
-        if common_odds:out.append('<td class="matchup-odds">'+odds(cells.get(no,{}))+'</td>')
+        row=cells.get(no,{}) if common_odds else {}
+        check=('<label class="matchup-check-target"><input type="checkbox" class="user-horse-check matchup-horse-check" data-matchup-check="'+p(no)+'"'
+               ' aria-label="自分のチェック '+p(no)+' '+p(horse.get("name"))+'">')
+        if common_odds:
+            out.append('<tr data-matchup-horse="'+p(no)+'"><td>'+frame_badge(horse,row)+'</td><td><b>'+p(no)+'</b></td>'
+                       '<th scope="row" class="matchup-compact-name">'+check+'<span class="matchup-name">'+p(horse.get("name"))+'</span></label></th>'
+                       '<td>'+jockey_identity(horse,row)+'</td><td class="matchup-odds">'+odds(row)+'</td>')
+        else:
+            out.append('<tr data-matchup-horse="'+p(no)+'"><th scope="row" class="matchup-identity">'+check+number_badge(horse)
+                       +'<span class="matchup-name">'+p(horse.get("name"))+'</span></label></th>')
         for race in columns:
             run = race["entries"].get(no)
             if not run:

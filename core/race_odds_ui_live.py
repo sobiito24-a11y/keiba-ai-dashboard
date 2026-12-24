@@ -20,7 +20,7 @@ def compact_observation(state, active_id):
     return ("saved", saved) if saved is not None else ("missing", None)
 
 
-def render(result, view, *, compact=False, live_requested=None):
+def render(result, view, *, compact=False, live_requested=None, live_only=False):
     import streamlit as st
     def caption(value):
         st.caption(str(value))
@@ -65,6 +65,8 @@ def render(result, view, *, compact=False, live_requested=None):
             return bool(live_requested) and not disabled
         return live_col.button('当日リアルオッズ取得', key=key, disabled=disabled)
     def past_action(key, disabled):
+        if live_only:
+            return False
         if live_requested is not None:
             return bool(live_requested) and not disabled
         return past_col.button('過去オッズ取得', key=key, disabled=disabled)

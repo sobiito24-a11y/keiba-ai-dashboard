@@ -2033,13 +2033,16 @@ def test_compact_tabs_display_existing_odds_and_probabilities_without_model_chan
     assert len(panes)==8
     first=panes[0]
     assert first['data-compact-pane']=='compact-basic' and not first.has_attr('hidden')
-    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['馬名・騎手','単複オッズ','純能力','推定勝率','推定3着内率']
+    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['枠','馬番','馬名','騎手','単複オッズ','純能力','推定勝率','推定3着内率']
     for pane in panes:
         assert [r['data-compact-no'] for r in pane.select('tbody tr')]==['1','2','3','4','5']
-        assert '単複オッズ' in pane.select('thead th')[1].text
+        assert '単複オッズ' in pane.select('thead th')[4].text
         assert '想定4角' in pane.select_one('.compact-rest').text
-        assert '単 ' in pane.select_one('tbody tr td:nth-child(2)').text
+        assert '単 ' in pane.select_one('tbody tr td:nth-child(5)').text
         assert pane.select_one('[data-compact-check]') and pane.select_one('[data-compact-open]')
+        assert pane.select_one('tbody tr td:nth-child(1) .compact-frame').text=='2'
+        assert pane.select_one('tbody tr td:nth-child(2)').text=='1'
+        assert pane.select_one('tbody tr td:nth-child(4) .compact-jockey')
     assert doc.select_one('#matchup-panel .matchup-odds') is not None
     assert len(first.select('.compact-gauge'))>=2
     assert '12.3%' in first.text and '45.6%' in first.text
@@ -2070,3 +2073,24 @@ def test_compact_condition_symbol_and_history_are_evidence_only():
     schema,cells=probability_projection([dict(h,prestart_win_reference=.4,prestart_top3_tenths=800)],[],source)
     assert cells['1']['compact_win'] is None and cells['1']['compact_top3'] is None
     assert source=={'1':{'ability':10,'withdrawn':True}}
+
+
+def test_compact_paper_colors_and_fit_rows_use_saved_rank_and_records():
+    from core.race_compact_ui import gauge_color, fit_records, condition_detail, identity
+    assert [gauge_color(x) for x in [1,3,4,6,7,9,10,None]]==[
+        'gauge-red','gauge-red','gauge-orange','gauge-orange','gauge-blue','gauge-blue','gauge-gray','gauge-gray']
+    _,_,_,view=field('nar',3)
+    h=view[0]
+    row={'frame':3,'no':1,'jockey':'保存騎手','record_venue':'3-5-6-36（通算）',
+         'record_distance':'2-3-4-10（通算）','record_venue_distance':'2-3-4-10（通算）',
+         'record_turn':'3-7-6-37（通算）','condition_turn':'右'}
+    before=deepcopy((h,row))
+    fit=BeautifulSoup(fit_records(h,row),'html.parser')
+    lines=fit.select('.compact-fit-line')
+    assert len(lines)==4
+    assert '3-5-6-36' in lines[0].b.text and '2-3-4-10' in lines[1].b.text
+    assert '3-7-6-37' in lines[-1].b.text
+    assert fit.select_one('.compact-fit-note')
+    detail=BeautifulSoup(condition_detail(h,row),'html.parser')
+    assert '28%' in detail.select_one('.compact-condition-detail').text
+    assert (h,row)==before

@@ -120,7 +120,8 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     # Ordinary Dashboard intentionally exposes only the two price fetch
     # buttons, not the standalone price-value research panel.
     assert "render_value_research(result)" not in app
-    assert "view = render_prices(result, view, compact=True, live_requested=update_all)" in app
+    assert "view = render_prices(result, view, compact=True, live_requested=update_all or auto_odds," in app
+    assert "live_only=auto_odds and not update_all" in app
     assert "from core import jra_body_weight_ui as body_weight_ui_module" in app
     assert "from core import nar_body_weight_ui as body_weight_ui_module" in app
     assert "view = body_weight_ui_module.render(result, view, compact=True, update_requested=update_all)" in app
@@ -134,3 +135,36 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     odds_ui=(Path(__file__).resolve().parents[1]/"core/race_odds_ui.py").read_text(encoding="utf-8")
     assert "build_observation(typed, identity" in odds_ui
     assert "外部サイト" in odds_ui
+
+
+def test_open_today_auto_refresh_is_navigation_only_and_never_past_or_practice():
+    from core.race_auto_refresh import due,JST,KEY
+    from datetime import datetime,timedelta
+    now=datetime(2026,12,24,12,30,tzinfo=JST)
+    session={}
+    def request(**kwargs):
+        params=dict(race_id='202650122401',mode='nar',race_info={'race_date':'2026-12-24'},opened=True,now=now)
+        params.update(kwargs)
+        return due(session,**params)
+    assert not request(opened=False)
+    assert not request(enabled=False)
+    assert not request(practice=True)
+    assert not request(manual=True)
+    assert not request(race_info={'race_date':'2026-12-23'})
+    assert not request(race_info={'race_date':'2026-12-25'})
+    assert not request(race_id='unknown')
+    assert not request(race_info={})
+    assert session=={}
+    assert request()
+    assert not request()
+    assert request(race_id='202650122402')
+    assert not request(now=now+timedelta(seconds=119))
+    assert request(now=now+timedelta(seconds=120))
+    assert not request(opened=False,now=now+timedelta(seconds=500))
+    assert not request(now=now+timedelta(days=1))
+    assert len(session[KEY])==2
+    session['_jra_free_odds_global_request']=now
+    assert not request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=29))
+    assert request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=30))
+    assert not request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=209))
+    assert request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=210))

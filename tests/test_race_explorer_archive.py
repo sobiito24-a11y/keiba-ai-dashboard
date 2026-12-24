@@ -147,6 +147,10 @@ def test_ordinary_app_route_never_requests_or_projects_research_b(mode, failure,
     checkboxes = []
 
     def disabled_research(label, *args, **kwargs):
+        # Only the new read-only current-odds convenience option is on.
+        if kwargs.get("key") == "dashboard_auto_odds_enabled":
+            assert kwargs.get("value") is True
+            return True
         assert kwargs.get("value", False) is False
         checkboxes.append(label)
         return False
