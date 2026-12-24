@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver17-8"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver17-9"
 
 
 def _render_race_update_actions(rid):
@@ -1860,7 +1860,6 @@ def render_game_prediction(result, *, show_header=False):
         # independently recomputed rankings, outcomes, or market odds.
         from core.game_race_ui import race_header
         st.markdown(race_header(result, view), unsafe_allow_html=True)
-    decision_area = st.container()
     # Streamlit reruns app.py but keeps imported core modules in sys.modules.
     # In a warm cloud worker the outer expander can update while the inner
     # odds UI still renders the old connector-only disabled button.
@@ -1871,7 +1870,18 @@ def render_game_prediction(result, *, show_header=False):
     render_prices = odds_ui_module.render
     # Two normal-use odds buttons only; the underlying historical/current
     # acquisition, provenance checks and overlay are preserved.
+    from core.race_development import KEY as pace_key
+    from core.race_compact_ui import display_race_pace, race_banner
+    banner_pace = display_race_pace(result.race_info, (result.debug_info or {}).get(pace_key), sources)
+    banner_view = [dict(view[0], compact_banner_pace=banner_pace)] if view else []
+    banner_slot = st.empty()
+    initial_banner = race_banner(banner_view,rid)
+    banner_slot.markdown('<div class="dashboard-native-race-banner">'+initial_banner+'</div>',unsafe_allow_html=True)
     quick, detail_update = _render_race_update_actions(rid)
+    # Place the principal comparison immediately after the actions. Secondary
+    # settings, acquisition details, and diagnostics remain accessible below.
+    comparison_area = st.container()
+    decision_area = st.container()
     update_all = quick or detail_update
     with st.expander("レース情報更新の設定・詳細", expanded=False):
         st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
@@ -2022,16 +2032,16 @@ def render_game_prediction(result, *, show_header=False):
         from core.runner_strengths import apply_e
         comparison_view = apply_e(comparison_view)
     # Banner-only forecast reading; no mutation of view, saved inputs, or scores.
-    from core.race_development import KEY as pace_key
-    from core.race_compact_ui import display_race_pace
-    banner_pace = display_race_pace(result.race_info, (result.debug_info or {}).get(pace_key), sources)
     comparison_view = [dict(h, compact_banner_pace=banner_pace) for h in comparison_view]
-    result._practice_submission = render_component(comparison_view, rid, None,
-        # Quick refresh changes data, not the iframe identity. The document
-        # cache detects changed rows; preserve the mounted list while prices
-        # and weight refresh. Full update and manual redraw still remount.
-        postrace=getattr(result, '_postrace_review', None), refresh=detail_update,
-        practice=getattr(result, '_prediction_practice_context', None))
+    final_banner = race_banner(comparison_view,rid)
+    if final_banner != initial_banner:
+        banner_slot.markdown('<div class="dashboard-native-race-banner">'+final_banner+'</div>',unsafe_allow_html=True)
+    with comparison_area:
+        result._practice_submission = render_component(comparison_view, rid, None,
+            # Quick refresh changes data, not the iframe identity. Full update
+            # and manual redraw still remount as before.
+            postrace=getattr(result, '_postrace_review', None), refresh=detail_update,
+            practice=getattr(result, '_prediction_practice_context', None), external_banner=True)
     if (getattr(result, "_prediction_practice_context", None)
             and isinstance(result._practice_submission, dict)
             and result._practice_submission.get("practice")):
@@ -2090,7 +2100,7 @@ def render_game_commentary(result, view=None):
 def render_colab_style_result(result: PredictionResult) -> Any:
     from core.game_race_ui import theme_css
     st.markdown(theme_css(), unsafe_allow_html=True)
-    render_game_prediction(result, show_header=True)
+    render_game_prediction(result)
  
     # Old independent purchase decision is no longer generated during display.
     return None

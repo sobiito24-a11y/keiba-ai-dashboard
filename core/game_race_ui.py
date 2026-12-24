@@ -365,14 +365,14 @@ def _legacy_document(view, race_key='', paper_decision=None, portable=None):
             +'<noscript>馬別カードを表示するにはJavaScriptを有効にしてください。</noscript></main><script type="application/json" id="race-data">'+data+'</script><script>'+script+'</script></body></html>')
 
 
-def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False):
+def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False, external_banner=False):
     # B remains available only through the explicit research route. Ordinary
     # predictions reach this function with their unchanged A projection.
     from .unified_ai_score import active
     if not active(view) and view and view[0].get('active_model')=='B':
         return _legacy_document(view,race_key,paper_decision,portable)
     from .race_explorer_ui import document as comparison_document
-    return comparison_document(view,race_key,paper_decision,portable,postrace=postrace,practice=practice,compact=compact)
+    return comparison_document(view,race_key,paper_decision,portable,postrace=postrace,practice=practice,compact=compact,external_banner=external_banner)
 
 
 def theme_css():
@@ -516,14 +516,14 @@ def lineup_acknowledged(value, token):
     return isinstance(value,dict) and value.get("ready")==token
 
 
-def cached_lineup_document(session, view, race_key, paper_decision, portable, postrace, practice, *, refresh=False):
+def cached_lineup_document(session, view, race_key, paper_decision, portable, postrace, practice, *, refresh=False, external_banner=False):
     """Reuse identical display HTML in this session, never share user data."""
     import hashlib
     import pickle
     from .race_explorer_ui import COMPARISON_UI_RELEASE
     try:
         signature = hashlib.sha256(pickle.dumps(
-            (COMPARISON_UI_RELEASE, race_key, view, paper_decision, portable, postrace, practice), protocol=4)).hexdigest()
+            (COMPARISON_UI_RELEASE, race_key, view, paper_decision, portable, postrace, practice, external_banner), protocol=4)).hexdigest()
     except Exception:
         signature = None
     cache = session.get("_compact_lineup_document_195") or {}
@@ -531,7 +531,7 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
         return cache["html"]
     try:
         html = document(view, race_key, paper_decision, portable,
-                        postrace=postrace, practice=practice, compact=True)
+                        postrace=postrace, practice=practice, compact=True, external_banner=external_banner)
     except Exception:
         if not view or view[0].get("active_model") == "B":
             raise
@@ -539,13 +539,13 @@ def cached_lineup_document(session, view, race_key, paper_decision, portable, po
         logging.getLogger(__name__).exception("Retrying normal lineup without secondary panels")
         from .race_explorer_ui import document as comparison_document
         # Never cache the reduced document. Retry all panels on the next render.
-        return comparison_document(view, race_key, compact=True, table_only=True)
+        return comparison_document(view, race_key, compact=True, table_only=True, external_banner=external_banner)
     if signature:
         session["_compact_lineup_document_195"] = {"signature":signature,"html":html}
     return html
 
 
-def render_component(view, race_key, paper_decision=None, postrace=None, *, refresh=False, practice=None):
+def render_component(view, race_key, paper_decision=None, postrace=None, *, refresh=False, practice=None, external_banner=False):
     # Declare from an importable module: Streamlit's __main__ can be transient.
     import streamlit.components.v1 as components
     import streamlit as st
@@ -554,43 +554,47 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     signature_key="lineup_archive_signature_"+race_key
     archive_changed=st.session_state.get(signature_key)!=archive_signature
     st.session_state[signature_key]=archive_signature
+    from contextlib import nullcontext
+    main_area=st.container() if external_banner else nullcontext()
     redraw=st.button("馬一覧を再表示（通信・再取得なし）", key="lineup_redraw_"+race_key, use_container_width=True)
     token=lineup_mount(st.session_state,race_key,refresh or archive_changed or redraw)
-    if st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key):
-        try:
-            from .lineup_mark_display import lineup_mark_status
-            from .race_explorer_columns import records
-            if lineup_mark_status(view, records(view, career=True)) == "no_axis":
-                st.info("◎ 本命不在 — 軸信頼性の条件未達")
-        except Exception:
-            pass
-        st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
-        return None
-    component = components.declare_component("game_race_lineup", path=str(ASSETS))
-    portable=None
-    # Legacy research upload is available only through the explicit B route.
-    if view and "unified_ai_score_display" not in view[0] and view[0].get("active_model") == "B":
-        try:
-            from .research_portable import upload
-            portable=upload(race_key)
-        except Exception:
-            st.caption("研究JSONの復旧欄を利用できません。")
-    try:
-        shown = component(html=cached_lineup_document(st.session_state, view, race_key, paper_decision, portable, postrace, practice, refresh=refresh or archive_changed or redraw),
-                          mount_token=token, key=token, default=None)
-        # No extra click is required even if the custom iframe never starts.
-        if not lineup_acknowledged(shown,token):
-            st.caption("通常一覧の表示確認前のため、簡易一覧を自動表示しています。")
+    recovery=st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key)
+    with main_area:
+        if recovery:
+            try:
+                from .lineup_mark_display import lineup_mark_status
+                from .race_explorer_columns import records
+                if lineup_mark_status(view, records(view, career=True)) == "no_axis":
+                    st.info("◎ 本命不在 — 軸信頼性の条件未達")
+            except Exception:
+                pass
             st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
-    except Exception as exc:
-        import logging
-        logging.getLogger(__name__).exception("Lineup rendering failed")
-        st.warning("通常の一覧を描画できませんでした。簡易一覧を表示します。")
-        st.caption("表示診断 " + type(exc).__name__ + " ／ 馬一覧を再表示で再試行できます。")
-        st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
-        return None
+            return None
+        component = components.declare_component("game_race_lineup", path=str(ASSETS))
+        portable=None
+        # Legacy research upload is available only through the explicit B route.
+        if view and "unified_ai_score_display" not in view[0] and view[0].get("active_model") == "B":
+            try:
+                from .research_portable import upload
+                portable=upload(race_key)
+            except Exception:
+                st.caption("研究JSONの復旧欄を利用できません。")
+        try:
+            shown = component(html=cached_lineup_document(st.session_state, view, race_key, paper_decision, portable, postrace, practice, refresh=refresh or archive_changed or redraw, external_banner=external_banner),
+                              mount_token=token, key=token, default=None)
+            # No extra click is required even if the custom iframe never starts.
+            if not lineup_acknowledged(shown,token):
+                st.caption("通常一覧の表示確認前のため、簡易一覧を自動表示しています。")
+                st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).exception("Lineup rendering failed")
+            st.warning("通常の一覧を描画できませんでした。簡易一覧を表示します。")
+            st.caption("表示診断 " + type(exc).__name__ + " ／ 馬一覧を再表示で再試行できます。")
+            st.dataframe(safe_recovery_rows(view), hide_index=True, use_container_width=True)
+            return None
 
-    return shown
+        return shown
 
 
 def metric_html(item,label):

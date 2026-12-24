@@ -201,3 +201,26 @@ st.write(r['race_id'])
     assert not app.exception
     assert app.radio[-1].value=='race12'
     assert app.session_state['dashboard_selected_race_id']=='race12'
+
+
+def test_native_race_banner_does_not_duplicate_comparison_or_cache(monkeypatch):
+    from bs4 import BeautifulSoup
+    from core import game_race_ui as ui
+    from tests.test_race_explorer_ui import field
+    _,_,info,view=field('nar',3)
+    session={}
+    def doc(external):
+        return BeautifulSoup(ui.cached_lineup_document(session,view,info['race_id'],None,None,None,None,
+                            external_banner=external),'html.parser')
+    embedded=doc(False)
+    assert embedded.select_one('.compact-race-banner')
+    native=doc(True)
+    assert not native.select('.compact-race-banner')
+    assert len(native.select('[data-compact-pane="compact-basic"] tbody tr'))==3
+    assert doc(False).select_one('.compact-race-banner')
+    from pathlib import Path
+    app=(Path(__file__).resolve().parents[1]/'app.py').read_text()
+    part=app[app.index('def render_game_prediction('):app.index('def render_full_field_commentary(')]
+    assert part.index('banner_slot.markdown') < part.index('quick, detail_update = _render_race_update_actions(rid)') < part.index('comparison_area = st.container()')
+    assert 'external_banner=True' in part
+    assert 'render_game_prediction(result, show_header=True)' not in app

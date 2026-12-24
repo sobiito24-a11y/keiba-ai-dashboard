@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-8"
+COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver17-9"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -576,7 +576,7 @@ def _four_trial_button(no, trial):
             +'" aria-label="4能力試験ランク '+plain(status+grade)+' の根拠を表示"><b>'
             +plain(status+grade)+'</b><small>根拠 ›</small></button>')
 
-def lineup_html(view, *, projection=None, race_key="", table_only=False):
+def lineup_html(view, *, projection=None, race_key="", table_only=False, external_banner=False):
     from .axis_panel import panel_html
     from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner
     # Final presentation boundary: preserve the last full-field overlay.
@@ -702,7 +702,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False):
     nar_help = ('<p class="help">研究用の「今回評価」は横一覧から非表示にしました。'
                 '馬名の詳細で根拠を確認できます。印・正式順位・純能力は変更しません。</p>'
                 if view and view[0].get("mode") == "nar" else '')
-    return ('<section class="lineup-workspace" id="lineup-workspace" data-compact-view="true">'+race_banner(view,race_key)+'<div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
+    return ('<section class="lineup-workspace" id="lineup-workspace" data-compact-view="true">'+('' if external_banner else race_banner(view,race_key))+'<div class="explorer-section-heading"><div><span class="eyebrow">COMPARE ALL RUNNERS</span><h2>全頭比較 ― 項目別実績</h2></div><span class="count">全'+str(len(view))+'頭</span></div>'
             '<p class="comparison-release">画面バージョン '+COMPARISON_UI_RELEASE+'　｜　今回クラス：<strong>'+plain(current_label or "未確認")+'</strong></p>'
              +('' if score_mode else retro_note)+axis_notice+
             '<div class="lineup-control-panel"><div class="lineup-toolbar"><label>表示 <select id="lineup-filter"><option value="all">全頭表示</option><option value="selected">自分の✓だけ表示</option></select></label>'
@@ -774,7 +774,7 @@ def compact_horse_note(horse, cells):
     return ''.join(parts)
 
 
-def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False, table_only=False):
+def document(view, race_key='', paper_decision=None, portable=None, postrace=None, practice=None, *, compact=False, table_only=False, external_banner=False):
     from .postrace_review_ui import review_html
     from .game_race_ui import ASSETS, comparison_data, comparison_html, odds_status
     from .race_condition_index_display import restore_display_indices
@@ -808,7 +808,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     script = '\n'.join((ASSETS/name).read_text(encoding='utf-8') for name in ('race_comparison.js', 'race.js', 'race_development.js', 'axis_panel.js'))
     return ('<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><body class="race-explorer"><main>'
             +('<p class="help">一部の追加資料を省略しました。馬一覧を再表示で再試行できます。</p>' if table_only else '')
-            +odds_status(view)+('' if score_mode else '<details class="compact-course-research"><summary>コース研究（参考）</summary>'+course_html(view, cells)+'</details>')+lineup_html(view, race_key=race_key, projection=(schema,cells), table_only=table_only)
+            +odds_status(view)+('' if score_mode else '<details class="compact-course-research"><summary>コース研究（参考）</summary>'+course_html(view, cells)+'</details>')+lineup_html(view, race_key=race_key, projection=(schema,cells), table_only=table_only, external_banner=external_banner)
             +('' if table_only else '<details class="basic-detail-panel" id="additional-evidence"><summary>追加の実績・展開資料（参考）</summary>'
             +class_margin_html(view,cells)+evidence_tabs(view,cells)+board_html(view, race_info=context, race_key=race_key)+'</details>'
             +(review_html(view, postrace) if postrace else '')
