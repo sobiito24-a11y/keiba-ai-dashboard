@@ -106,7 +106,11 @@ def comparison_warnings(row):
         warnings.append(f"斤量前走比 +{delta:g}kg")
     extra = row.get("existing_negative_evidence")
     if isinstance(extra, (list, tuple)):
-        warnings.extend(x for x in extra if isinstance(x, str) and x)
+        # C remains saved evidence, but it is no longer a red display warning.
+        # Render the current verified D grade even without a candidate packet.
+        warnings.extend(x for x in extra if isinstance(x, str) and x and x not in ("調教C", "調教D"))
+    if row.get("training") == "D":
+        warnings.append("調教D")
     return list(dict.fromkeys(warnings))
 
 

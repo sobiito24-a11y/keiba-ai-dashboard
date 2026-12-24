@@ -91,12 +91,18 @@ def identity(h,row,*,basic=False):
         return f'{a}/{b}' if a is not None and b else '—'
     rest=rest_interval(row)
     fourth='—' if row.get('corner') is None else text(row['corner'])+'番手'
-    warnings=''.join('<small class="compact-warning">'+plain(w)+'</small>' for w in comparison_warnings(row))
+    warnings=''.join('<small class="compact-warning">'+plain(w)+'</small>' for w in comparison_warnings(row) if w!='調教D')
+    training = ''
+    if h.get('mode')=='jra':
+        grade=row.get('training')
+        grade=grade if grade in ('A','B','C','D') else '—'
+        kind='compact-warning' if grade=='D' and not row.get('withdrawn') else 'compact-sub'
+        training='<small class="compact-training-grade '+kind+'">調教'+(' '+grade if grade=='—' else grade)+'</small>'
     return ('<div class="compact-identity"><input type="checkbox" data-compact-check="'+no+'" aria-label="自分のチェック '+no+' '+plain(h.get('name'))+'">'
             '<div class="compact-identity-info"><div class="compact-name-row"><button type="button" class="compact-name" data-compact-open="'+no+'" aria-expanded="false">'
             + '<span class="compact-name-text">'+text(h.get('name'))+'</span> <span class="compact-age">'+text(row.get('age'))+'</span></button></div>'
             +('' if basic else '<small class="compact-sub compact-rest"><span>'+rest+'</span><span>想定4角 '+fourth+'</span></small>')
-            +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+'</div></div>')
+            +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+training+'</div></div>')
 
 def gauge_color(rank):
     r=number(rank)
@@ -253,7 +259,11 @@ def body_info(row,key,*,table=False):
             +'</div>')
 
 def _training(h,row):
-    return n(h.get('training_short') or row.get('training'))+''.join(
+    grade = row.get('training')
+    label = h.get('training_short') or grade
+    grade_html = ('<b class="compact-training-grade compact-warning">'+text(label)+'</b>'
+                  if grade=='D' and not row.get('withdrawn') else n(label))
+    return grade_html+''.join(
         '<small class="compact-warning">'+plain(x)+'</small>' for x in comparison_warnings(row) if x.startswith('調教：'))
 
 def _stable(h):
@@ -349,7 +359,7 @@ def detail(h,row,legacy=''):
             +'<p><b>推定勝率 '+(f'{row["compact_win"]:.1f}%' if row.get('compact_win') is not None else '—')+'</b>　推定3着内率 '+(f'{row["compact_top3"]:.1f}%' if row.get('compact_top3') is not None else '—')+'</p>'
             +'<h3>基本情報</h3><dl class="compact-dl">'+''.join('<dt>'+plain(k)+'</dt><dd>'+text(v)+'</dd>' for k,v in (
                 ('性齢',row.get('age')),('今回クラス',row.get('current_class_label')),('前走',row.get('run_latest_finish')),('間隔',row.get('rest_label')),('斤量',row.get('weight_label')),('騎手変更',row.get('jockey_change')),('純能力',row.get('ability')),('想定4角',row.get('corner')),('脚質',row.get('style'))))+'</dl>'
-            +body_info(row,paired)+''.join('<small class="compact-warning">'+plain(x)+'</small>' for x in comparison_warnings(row) if x!=body_range_warning(row,paired))
+            +body_info(row,paired)+''.join('<small class="compact-warning">'+plain(x)+'</small>' for x in comparison_warnings(row) if x!=body_range_warning(row,paired) and x!='調教D')
             +'<h3>近走実績（最大5走・取得済み）</h3>'+_history_table(h)+'<h3>条件別実績</h3>'+condition_detail(h,row)+'<div class="compact-condition-note">'+_lineup_cell(h,row,'exact_condition_status')+_earlier_condition_html(h)+'</div>'
             +('<h3>調教・厩舎</h3>'+_training(h,row)+_stable(h)+'<details><summary>保存調教原文</summary>'+text(h.get('training_full'))+'</details>' if h.get('mode')=='jra' else '')
             +'<details><summary>詳細資料・既存研究の根拠</summary><div data-compact-existing-detail>'+legacy+'</div></details></div>')
@@ -495,7 +505,7 @@ def tables(view,cells, table_only=False):
       'jockey':[entry('斤量 / 前走比','weight',lambda h,r:n(r.get('weight_label'))+sub(r.get('weight_delta_label'))+sub('前走 '+str((h.get('explorer_facts') or {}).get('previous_weight') or '—')),138),entry('騎手変更','jockey_change',lambda h,r:n(r.get('jockey_change')),150),entry('騎手複勝率','jockey_place_rate',jockey,142)],
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。中央の調教はDのみ赤字。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue

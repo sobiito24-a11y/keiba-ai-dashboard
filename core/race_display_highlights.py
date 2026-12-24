@@ -101,8 +101,8 @@ def highlight(horse,row,key):
         warning = next((x for x in (row.get("existing_negative_evidence") or []) if x.startswith("展開：")), None)
         if warning:
             return "focus-risk", warning
-    if key == "training" and any(x.startswith("調教") for x in (row.get("existing_negative_evidence") or [])):
-        return "focus-caution", "保存済み調教C/Dの確認材料"
+    if key == "training" and horse.get("mode")=="jra" and row.get("training")=="D":
+        return "focus-risk", "保存済み調教Dの確認材料"
     if key == "rest_days":
         note = attention(row.get(key),horse.get("mode"),row.get("training"))
         if note:
