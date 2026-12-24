@@ -242,14 +242,55 @@ def _history_table(h):
         rows.append('<tr>'+''.join('<td>'+(late if i==7 else text(x)+(mark_html(h,r) if i==5 else ''))+'</td>' for i,x in enumerate(vals))+'</tr>')
     return '<div class="compact-history-scroll"><table class="compact-history"><colgroup>'+''.join('<col style="width:'+str(w)+'px">' for w in (56,60,65,44,43,50,64,89,57,74))+'</colgroup><thead><tr>'+''.join('<th>'+x+'</th>' for x in ('日付','場','距離','馬場','着','指数','タイム','上り(順位)','序/4角','体重'))+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
 
+def display_race_pace(info, saved, sources=()):
+    """Use the saved pace projection only, never infer pace from scores/styles."""
+    if isinstance(saved,dict):
+        pace=str(saved.get('pace_prediction') or '').strip().upper()
+        if pace in ('S','M','H'):
+            return pace
+    keys=('netkeiba_pace','_netkeiba_pace','predicted_pace','pace_prediction','予測ペース','pace','provider_pace_market')
+    known={str(source.get(key) or '').strip().upper() for source in [info or {},*sources]
+           if isinstance(source,dict) for key in keys}
+    known&={'S','M','H'}
+    return next(iter(known)) if len(known)==1 else None
+
+
 def race_banner(view,race_key=''):
     h=view[0] if view else {};ctx=h.get('race_context') or {}
     no=str(ctx.get('race_id') or (race_key if re.fullmatch(r'20\d{10}',str(race_key)) else ''))[-2:]
-    race_no=(str(int(no))+'R') if no.isdigit() and int(no)>0 else ''
+    race_no=(str(int(no))+'R') if no.isdigit() and int(no)>0 else str(ctx.get('race_number') or '')
     venue=ctx.get('racecourse') or ctx.get('venue');name=ctx.get('race_name')
     race_name=' '.join(str(x) for x in (venue,race_no,name) if x) or '出走馬比較'
-    subtitle=ctx.get('distance_label') or ' '.join(str(ctx.get(k) or '') for k in ('surface','distance'))
-    return '<header class="compact-race-banner"><strong>'+plain(race_name)+'</strong><small>'+plain(subtitle)+'　'+plain(ctx.get('race_date') or ctx.get('date') or '')+'</small></header>'
+    distance=ctx.get('distance_label')
+    if not distance:
+        raw_distance=str(ctx.get('distance') or '').removesuffix('m')
+        distance= str(ctx.get('surface') or '')+raw_distance+'m' if raw_distance.isdigit() else '距離未取得'
+    raw=str(ctx.get('race_data') or ctx.get('raw') or '')
+    post=None
+    for value_ in (ctx.get('post_time'),ctx.get('start_time'),ctx.get('発走時刻')):
+        match=re.fullmatch(r'([01]?\d|2[0-3]):([0-5]\d)(?:\s*発走)?',str(value_ or '').strip())
+        if match:
+            post=f'{int(match[1]):02}:{match[2]}';break
+    if not post:
+        match=re.search(r'(?<!\d)([01]?\d|2[0-3]):([0-5]\d)\s*発走',raw)
+        if match:post=f'{int(match[1]):02}:{match[2]}'
+    from .past_clock_evidence import going
+    track=going(ctx.get('going')) or going(ctx.get('馬場状態'))
+    going_label='馬場状態'
+    if not track:
+        match=re.search(r'馬場(?:状態)?\s*[:：]?\s*(稍重|不良|良|稍|重|不)(?=\s|/|[）)]|$)',raw)
+        if match:track=going(match[1])
+    if not track:
+        match=re.search(r'予報\s*[:：]?\s*(稍重|不良|良|稍|重|不)(?=\s|/|[）)]|$)',raw)
+        if match:track=going(match[1]);going_label='馬場予報'
+    pace=h.get('compact_banner_pace') or display_race_pace(ctx,None)
+    pace_text={'H':'H（ハイ）','M':'M（ミドル）','S':'S（スロー）'}.get(pace,'未取得')
+    def chip(label,val):return '<small><span>'+plain(label)+'</span><b>'+plain(val or '未取得')+'</b></small>'
+    return ('<header class="compact-race-banner"><div class="compact-banner-title"><strong>'+plain(race_name)+
+            '</strong><span class="compact-banner-distance">'+plain(distance)+'</span></div>'
+            '<div class="compact-banner-meta">'+chip('開催日',ctx.get('race_date') or ctx.get('date'))
+            +chip('発走',post)+chip(going_label,track)+chip('想定ペース',pace_text)+'</div></header>')
+
 
 def detail(h,row,legacy=''):
     from .race_explorer_ui import _earlier_condition_html,_lineup_cell

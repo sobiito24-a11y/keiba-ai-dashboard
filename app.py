@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver16-2"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver17-1"
 
 
 def _render_race_update_actions(rid):
@@ -2017,6 +2017,11 @@ def render_game_prediction(result, *, show_header=False):
         comparison_view = display_view(st, result, view, rid)
         from core.runner_strengths import apply_e
         comparison_view = apply_e(comparison_view)
+    # Banner-only forecast reading; no mutation of view, saved inputs, or scores.
+    from core.race_development import KEY as pace_key
+    from core.race_compact_ui import display_race_pace
+    banner_pace = display_race_pace(result.race_info, (result.debug_info or {}).get(pace_key), sources)
+    comparison_view = [dict(h, compact_banner_pace=banner_pace) for h in comparison_view]
     result._practice_submission = render_component(comparison_view, rid, None,
         postrace=getattr(result, '_postrace_review', None), refresh=update_all,
         practice=getattr(result, '_prediction_practice_context', None))

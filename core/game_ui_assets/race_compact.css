@@ -223,3 +223,45 @@
  .race-explorer #compact-lineup .compact-condition-detail small{font-size:11px}
  .race-explorer #compact-lineup .compact-note{font-size:11px;line-height:1.35;padding:2px 0}
 }
+
+/* Race briefing: explicit saved facts, including forecast vs confirmed going. */
+.race-explorer #lineup-workspace .compact-banner-title{display:flex;flex-wrap:wrap;gap:6px 15px;align-items:baseline}
+.race-explorer #lineup-workspace .compact-banner-distance{font-size:18px;font-weight:750;color:#fff;white-space:nowrap}
+.race-explorer #lineup-workspace .compact-banner-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:3px}
+.race-explorer #lineup-workspace .compact-banner-meta small{display:inline-flex;gap:6px;align-items:baseline;border:1px solid #ffffff38;background:#ffffff14;border-radius:5px;padding:3px 8px;font-size:13px;white-space:nowrap}
+.race-explorer #lineup-workspace .compact-banner-meta small span{color:#e0e3f1}
+.race-explorer #lineup-workspace .compact-banner-meta small b{color:#fff;font-weight:700}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace .compact-banner-title{gap:2px 10px}
+ .race-explorer #lineup-workspace .compact-banner-distance{font-size:14px}
+ .race-explorer #lineup-workspace .compact-banner-meta{gap:4px 5px}
+ .race-explorer #lineup-workspace .compact-banner-meta small{font-size:11px;padding:3px 5px;gap:4px}
+}
+/* Match large monitors rather than spreading tiny mobile-style values. */
+@media(min-width:1000px){
+ .race-explorer #lineup-workspace .compact-race-banner strong{font-size:clamp(24px,1.7vw,30px)}
+ .race-explorer #lineup-workspace .compact-banner-distance{font-size:clamp(18px,1.25vw,23px)}
+ .race-explorer #lineup-workspace .compact-banner-meta small{font-size:clamp(14px,1.05vw,18px);padding:5px 10px}
+ .race-explorer #lineup-workspace .explorer-section-heading h2{font-size:clamp(24px,1.6vw,29px)}
+ .race-explorer #lineup-workspace .comparison-release{font-size:13px}
+ .race-explorer #lineup-workspace .lineup-toolbar label,.race-explorer #lineup-workspace .lineup-toolbar select,.race-explorer #lineup-workspace .lineup-toolbar button{font-size:15px;min-height:37px}
+ .race-explorer #lineup-workspace .lineup-view-tabs label span{font-size:15px;padding:9px 14px}
+ .race-explorer #compact-lineup .compact-note{font-size:14px}
+ .race-explorer #lineup-workspace #compact-lineup .compact-table :is(th,td){font-size:clamp(15px,1.04vw,18px)!important;padding:10px 9px!important}
+ .race-explorer #lineup-workspace #compact-lineup .compact-table thead th{font-size:clamp(14px,.98vw,16px)!important;padding:10px 6px!important}
+ .race-explorer #compact-lineup .compact-frame{width:30px;height:30px;min-width:30px;font-size:15px}
+ .race-explorer #compact-lineup .compact-name{font-size:clamp(17px,1.15vw,20px)}
+ .race-explorer #compact-lineup .compact-age{font-size:13px}
+ .race-explorer #compact-lineup .compact-identity input{width:18px;height:18px}
+ .race-explorer #compact-lineup .compact-jockey{font-size:clamp(16px,1.1vw,19px)}
+ .race-explorer #compact-lineup .compact-sub,.race-explorer #compact-lineup .compact-warning{font-size:clamp(13px,.93vw,15px);line-height:1.4}
+ .race-explorer #compact-lineup .compact-number,.race-explorer #compact-lineup .compact-odds-win,.race-explorer #compact-lineup .compact-gauge{font-size:clamp(16px,1.15vw,20px)}
+ .race-explorer #compact-lineup .compact-track{min-width:30px;max-width:clamp(80px,7.1vw,135px);height:10px;flex-basis:100px}
+ .race-explorer #compact-lineup .compact-fit-records,.race-explorer #compact-lineup .compact-fit-line>b,.race-explorer #compact-lineup .compact-index-line>span{font-size:14px}
+ .race-explorer #compact-lineup .compact-fit-note,.race-explorer #compact-lineup .compact-condition-note{font-size:13px}
+ .race-explorer #compact-lineup .compact-stable,.race-explorer #compact-lineup .compact-condition-detail{font-size:15px}
+ .race-explorer #compact-lineup #compact-detail{width:min(900px,100%)}
+ .race-explorer #lineup-workspace #compact-lineup .compact-history :is(th,td){font-size:14px!important;padding:8px 5px!important}
+ .race-explorer #lineup-workspace #matchup-panel .matchup-table.matchup-compact-columns :is(th,td){font-size:14px!important}
+ .race-explorer #lineup-workspace #matchup-panel .same-condition-table :is(th,td){font-size:13px!important}
+}
