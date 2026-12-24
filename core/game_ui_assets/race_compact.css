@@ -325,3 +325,12 @@
 .race-explorer #lineup-workspace .compact-finish-first{color:#c02622}
 .race-explorer #lineup-workspace .compact-finish-second{color:#a64900}
 .race-explorer #lineup-workspace .compact-finish-third{color:#2457a7}
+
+/* Put race interval on the weight line's second row; keep horse name compact. */
+.race-explorer #compact-lineup .compact-basic-weight{display:grid;justify-items:center;gap:2px}
+.race-explorer #compact-lineup .compact-weight-rest{display:block;white-space:nowrap;line-height:1.2}
+
+/* Keep the sex/age chip beside the first name line even for long horses. */
+.race-explorer #compact-lineup .compact-name{display:inline-flex;align-items:flex-start;gap:4px;min-width:0}
+.race-explorer #compact-lineup .compact-name-text{min-width:0;flex:0 1 auto;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#687a9866;text-underline-offset:2px}
+.race-explorer #compact-lineup .compact-name .compact-age{flex:0 0 auto;white-space:nowrap;align-self:flex-start;margin-top:1px}
