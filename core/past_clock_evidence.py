@@ -38,6 +38,38 @@ def corner4(value, heads=None):
     field=positive_integer(heads)
     return n if n and n<=40 and (field is None or n<=field) else None
 
+def published_corner_labels(soup):
+    """Explicit labels on result tables; NAR publishes ３角/４角."""
+    corners=set()
+    for node in soup.select("th,td"):
+        label=re.sub(r"\s+","",text(node.get_text(" ",strip=True)))
+        match=re.fullmatch(r"(?:第)?([1-4])(?:コーナー|角)",label)
+        if match:
+            corners.add(int(match[1]))
+    return corners
+
+
+def result_corner4(value, corners=(), heads=None):
+    """Map two/three recorded positions only if the published turns agree.
+
+    A bare short sequence is not proof of 4角. A four-slot sequence stays
+    eligible under the existing position-slot convention.
+    """
+    raw=text(value)
+    if re.fullmatch(r"\d+(?:\s*[-－]\s*\d+){1,3}",raw):
+        parts=re.split(r"\s*[-－]\s*",raw)
+    elif re.fullmatch(r"\d+(?:\s+\d+){1,3}",raw):
+        parts=raw.split()
+    else:
+        return corner4(raw,heads)
+    field=positive_integer(heads)
+    vals=[int(x) for x in parts]
+    if not all(1<=x<=40 and (field is None or x<=field) for x in vals):
+        return None
+    known=set(corners)
+    return vals[-1] if len(vals)==4 or (4 in known and len(vals)==len(known)) else None
+
+
 def passing_endpoints(value, heads=None):
     """First and last recorded positions; neither is a sectional time."""
     raw=text(value)

@@ -19,7 +19,7 @@ def coverage(view):
 def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None):
     """Accept only the requested result page; use explicit published fields."""
     from .youth_past_evidence import parse_late3f, positive_integer
-    from .past_clock_evidence import going, pace, corner4, initial_position, last_position
+    from .past_clock_evidence import going, pace, initial_position, last_position, published_corner_labels, result_corner4
     soup = BeautifulSoup(html or "", "html.parser")
     ids = set()
     for node in soup.select('link[rel="canonical"], meta[property="og:url"]'):
@@ -46,8 +46,7 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
     pace_text=" ".join(node.get_text(" ",strip=True) for node in soup.select(".Race_HaronTime, .Race_HaronTime_Title, .RaceData01, .Pace"))
     pace_values={pace(v) for v in re.findall(r"ペース\s*[:：]\s*([SMH])\b",pace_text)}
     actual_pace=next(iter(pace_values)) if len(pace_values)==1 else None
-    corner_labels={normalize_name(n.get_text(" ",strip=True)) for n in soup.select("th,td")}
-    recorded_corners={i for i in range(1,5) if f"{i}コーナー" in corner_labels or f"第{i}コーナー" in corner_labels}
+    recorded_corners=published_corner_labels(soup)
     found, duplicates = {}, set()
     # Only a complete field with an explicit published field size may be ranked.
     sizes={int(n) for node in soup.select(".RaceData02")
@@ -110,14 +109,7 @@ def result_clock_facts(html, race_id, *, expected_heads=None, response_url=None)
                 last=last_position(cells[indices["passing"]].get_text(" ",strip=True),expected)
             if c is None and "passing" in indices:
                 raw=cells[indices["passing"]].get_text(" ",strip=True)
-                # Four explicit numeric positions only; two or three positions
-                # do not prove which physical corners were passed.
-                if re.fullmatch(r"\s*[1-9]\d*(?:\s*[-－]\s*[1-9]\d*){3}\s*",raw):
-                    raw=re.sub(r"\s*[-－]\s*"," ",raw)
-                c=corner4(raw)
-                if c is None and 4 in recorded_corners and re.fullmatch(r"[1-9]\d*(?:[-－][1-9]\d*){1,2}",raw):
-                    positions=re.split(r"[-－]",raw)
-                    if len(positions)==len(recorded_corners):c=positive_integer(positions[-1])
+                c=result_corner4(raw,recorded_corners,expected)
             row=dict(finish=int(finish),finish_time=time,past_late3f_seconds=late)
             if "incident_note" in indices:
                 from .past_finish_margin import short_note
@@ -152,10 +144,12 @@ def result_times(html, race_id):
     return {n:(r["finish"],r["finish_time"]) for n,r in result_clock_facts(html,race_id).items()}
 
 
-def complete_running_observation(row, known=()):
-    # Do not end fallback lookup after ranking alone.
+def complete_running_observation(row, known=(), *, require_corner4=True):
+    # A known last recorded position is not necessarily the physical 4角.
     available=set(known) | {k for k,v in row.items() if v is not None}
-    return {"past_late3f_rank","past_initial_position","past_last_position"}.issubset(available)
+    required={"past_late3f_rank","past_initial_position","past_last_position"}
+    if require_corner4:required.add("past_corner4")
+    return required.issubset(available)
 
 
 def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout=12, audit=None):
@@ -175,6 +169,8 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
     from .past_clock_evidence import facts
     known_fields={}
     known_heads={}
+    known_turns={}
+    from .running_evidence import _consistent_turn
     from .youth_past_evidence import parse_head_count
     required=("finish_time","past_late3f_seconds","past_late3f_rank","past_pace","past_going","past_last_position","past_initial_position")
     for h in view:
@@ -182,8 +178,17 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             if isinstance(run,dict):
                 k=(str(h.get("no")),str(run.get("race_id")))
                 known_fields.setdefault(k,set()).update(k for k,v in facts(run).items() if v is not None)
+                turn=_consistent_turn(run.get("past_turn"),run.get("turn"))
+                if turn:known_turns.setdefault(k,set()).add(turn)
                 count=parse_head_count(run.get("past_head_count"),run.get("finish"))
                 if count:known_heads.setdefault(k[1],set()).add(count)
+    def needs_corner4(no,rid):
+        # A verified straight course has no physical fourth corner.
+        return known_turns.get((str(no),rid))!={"直"}
+    def incomplete(no,rid):
+        fields=set(required)
+        if needs_corner4(no,rid):fields.add("past_corner4")
+        return not fields.issubset(known_fields.get((str(no),rid),set()))
     jobs = []
     for race in columns:
         rid = race["id"]
@@ -197,7 +202,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
             host = "race.netkeiba.com"
         else:
             continue
-        missing = {no:r for no,r in race["entries"].items() if (not r["time"] or not set(required).issubset(known_fields.get((str(no),rid),set()))) and names.get(no)}
+        missing = {no:r for no,r in race["entries"].items() if (not r["time"] or incomplete(no,rid)) and names.get(no)}
         if missing:
             jobs.append((rid,host,missing))
     def get(job):
@@ -217,7 +222,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
         urls=((alt,)+primary if alt else primary)
         for url in urls:
             provider=urlparse(url).hostname
-            status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0,matched_rank=0,matched_positions=0)
+            status=dict(provider=provider,race_id=rid,rows=0,sectional_rows=0,matched=0,matched_sectional=0,matched_rank=0,matched_positions=0,matched_corner4=0)
             diagnostics.append(status)
             try:
                 request_headers=headers
@@ -247,6 +252,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 status["matched_sectional"]+=published.get("past_late3f_seconds") is not None
                 status["matched_rank"]+=published.get("past_late3f_rank") is not None
                 status["matched_positions"]+=all(published.get(k) is not None for k in ("past_initial_position","past_last_position"))
+                status["matched_corner4"]+=published.get("past_corner4") is not None
                 previous=out.get(no)
                 if previous and any(previous.get(k) is not None and published.get(k) is not None and previous[k]!=published[k]
                                     for k in ("finish_time","past_late3f_seconds","past_late3f_rank")):
@@ -256,7 +262,7 @@ def fetch_missing_times(view, current_rid, target_date, *, headers=None, timeout
                 row.update({k:v for k,v in published.items() if k!="finish" and v is not None})
                 if previous:row={**row,**previous,**{k:v for k,v in row.items() if previous.get(k) is None}}
                 out[no]=row
-            if all(no in out and complete_running_observation(out[no],known_fields.get((str(no),rid),set())) for no in missing):break
+            if all(no in out and complete_running_observation(out[no],known_fields.get((str(no),rid),set()),require_corner4=needs_corner4(no,rid)) for no in missing):break
         return list(out.items()),diagnostics
     histories = {}
     # Bound the number of concurrent public requests; no background worker.
