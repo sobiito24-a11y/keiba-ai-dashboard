@@ -174,6 +174,27 @@ def build_view(rows, records, source_rows=(), mode='jra', race_info=None, materi
     for h in out:
         h['final_metrics']=candidate_metrics(h,evidence_sources[h['no']])
         h['explorer_facts']=explorer_facts(h,sources.get(h['no'],{}),race_info or {})
+        # Display-only source material. Neither short training text nor past
+        # weight strings feed the evaluation or the existing evidence rules.
+        raw_source=sources.get(h['no'],{})
+        if mode == 'jra':
+            full=text(pick(raw_source,'training_market','調教評価','追切評価'))
+            short=text(pick(raw_source,'調教評価','追切評価')) or full
+            h['training_short']=re.split(r'[｜|]',short,1)[0].strip()
+            h['training_full']=full
+        from .candidate_profile import day
+        from .past_clock_evidence import going
+        raw_runs=raw_source.get('_past_runs')
+        date_weight={}
+        if isinstance(raw_runs,(list,tuple)):
+            for raw_run in raw_runs:
+                if not isinstance(raw_run,dict):continue
+                d=day(raw_run.get('race_date')); b=text(raw_run.get('previous_body_weight'))
+                if d:
+                    weight=b if re.fullmatch(r'\d{3}(?:kg)?(?:\([+−±-]?\d{1,2}\))?',b) else None
+                    date_weight.setdefault(d.isoformat(),[]).append((str(raw_run.get('position')),weight,going(raw_run.get('going'))))
+        h['display_past_weights']={d: vals[0] for d,vals in date_weight.items() if len(vals)==1}
+
         h['race_context']=dict(race_info or {})
         if mode == 'nar' and h['explorer_facts'].get('rest_days') is None:
             from .axis_panel import confirmed_jra_gap

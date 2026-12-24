@@ -70,7 +70,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert '--evaluation-mobile-width:' in lineup.select_one('.explorer-table')['style']
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate']
+        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate', 'odds', 'compact_win', 'compact_top3', 'distance', 'course', 'star', 'average', 'rest_days']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -96,8 +96,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#lineup-sort option[value="evidence_late_count"]').text == '末脚（上がり3位内）'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
-    assert [option['value'] for option in lineup.select('#filter-column option')]==keys
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate'}
+    assert [option['value'] for option in lineup.select('#filter-column option')]==keys+['compact_win','compact_top3']
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate','odds','compact_win','compact_top3','distance','course','star','average','rest_days'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
@@ -136,7 +136,8 @@ def test_normal_workspace_hides_final_scores_and_shows_ten_independent_analyses(
     assert payload['active_model'] == 'A'
     assert payload['experience'] == 'race-comparison'
     assert [horse['sort']['score'] for horse in payload['horses']] == [formal_score(horse) for horse in view]
-    assert payload['columns']==live_columns(view)
+    assert payload['columns'][:-2]==live_columns(view)
+    assert [x['key'] for x in payload['columns'][-2:]]==['compact_win','compact_top3']
     assert all(horse['values']['user'] is False for horse in payload['horses'])
     assert [horse['values']['score'] for horse in payload['horses']]==[formal_score(horse) for horse in view]
     table_rows = doc.select('#lineup-workspace tr[data-horse]')
@@ -158,7 +159,7 @@ def test_normal_workspace_hides_final_scores_and_shows_ten_independent_analyses(
         assert not section.select('.mark,.focus-badge,.medal-card,.candidate-group')
         for rank in section.select('.metric-rank'):
             rank.extract()  # Index ranks are distinct from hidden formal marks.
-        assert not any(mark in section.text for mark in ('◎', '○', '▲', '✔', '△'))
+        assert not any(mark in section.select_one('.explorer-table').text for mark in ('◎', '○', '▲', '✔', '△'))
     # Material stays out of the main table and is available in the selected detail.
     assert '保存済みの距離実績' not in doc.select_one('#lineup-workspace').text
     assert any('保存済みの距離実績' in card for card in payload['cards'])
@@ -678,8 +679,8 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     assert not lineup.select(".runner-strengths")
     assert COMPARISON_UI_RELEASE in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "course", "distance"] + (["training"] if mode == "jra" else []) + ["recent", "position", "matchup"]
-    assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
+    assert [r["value"] for r in radios if not r["value"].startswith("compact-")] == ["all", "summary", "power", "fit", "course", "distance"] + (["training"] if mode == "jra" else []) + ["recent", "position", "matchup"]
+    assert [r["value"] for r in radios if r.has_attr("checked")] == ["compact-basic"]
     for key in ("no", "name", "odds", "ability", "evidence_ai_points", "evidence_formal_rank"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
     for key, group in (("jockey","fit"), ("record_venue_distance","fit"),
@@ -752,7 +753,7 @@ def test_readable_groups_keep_jockey_change_filter_and_move_condition_counts_nex
     assert keys[-2:] == ["condition_attention","class_attention"]
     for key in ("record_venue","record_distance","record_venue_distance"):
         assert lineup.select_one(f'#filter-column option[value="{key}"]')
-    assert len(lineup.select(".stacked-condition-line")) == len(view)*4
+    assert len(lineup.select(".explorer-table .stacked-condition-line")) == len(view)*4
     assert lineup.select_one("th.col-distance.column-section-start")
     assert lineup.select_one("th.col-run_old.column-section-start")
     assert view == before
@@ -796,7 +797,7 @@ def test_four_ability_overview_keeps_lineup_and_current_grades():
     soup=BeautifulSoup(document(view,info["race_id"]),"html.parser")
     lineup=soup.select_one("#lineup-workspace")
     assert not lineup.select_one("#lineup-view-compact")
-    assert lineup.select_one("#lineup-view-all").has_attr("checked")
+    assert lineup.select_one("#lineup-view-compact-basic").has_attr("checked")
     assert len(lineup.select("tr[data-horse]"))==9
     assert not lineup.select(".four-slot-cell,.four-original-cell,.four-slot-heading")
     assert len(lineup.select("input[data-user-check]"))==9
@@ -813,7 +814,7 @@ def test_four_trial_rank_button_has_matching_explanation_and_preserves_grade():
     buttons=soup.select("#lineup-workspace [data-four-rank-open]")
     assert not buttons and "four_trials" not in payload
     assert not soup.select_one("#lineup-view-four")
-    assert soup.select_one("#lineup-view-all").has_attr("checked")
+    assert soup.select_one("#lineup-view-compact-basic").has_attr("checked")
     from core.race_explorer_ui import horse_number_order
     by_no={str(h["no"]):h["values"] for h in payload["horses"]}
     assert [r["data-horse"] for r in soup.select("#lineup-workspace tr[data-horse]")] == sorted(
@@ -1120,10 +1121,10 @@ def test_full_lineup_restored_without_overview_and_keeps_evidence():
         before=deepcopy(view)
         doc=BeautifulSoup(document(view,info["race_id"]),"html.parser")
         lineup=doc.select_one("#lineup-workspace")
-        assert lineup.select_one("#lineup-view-all").has_attr("checked")
+        assert lineup.select_one("#lineup-view-compact-basic").has_attr("checked")
         assert not lineup.select_one("#lineup-view-overview")
         assert len(lineup.select("tbody tr[data-horse]"))==14
-        assert len(lineup.select(".stacked-condition-line"))==56
+        assert len(lineup.select(".explorer-table .stacked-condition-line"))==56
         assert lineup.select("td.col-condition_attention .raw-trend-label")
         assert len(lineup.select("td.col-ability .lineup-pure-value")) == (13 if mode == "nar" else 14)
         if mode == "nar":
@@ -1536,7 +1537,7 @@ def test_all_default_keeps_all_horses_and_detailed_data(mode):
     original = deepcopy(view)
     doc = BeautifulSoup(document(view, info["race_id"]), "html.parser")
     lineup = doc.select_one("#lineup-workspace")
-    assert lineup.select_one("#lineup-view-all").has_attr("checked")
+    assert lineup.select_one("#lineup-view-compact-basic").has_attr("checked")
     assert not lineup.select_one("#lineup-view-basic")
     assert "--basic-width:" in lineup.select_one(".explorer-table")["style"]
     assert "--basic-mobile-width:" in lineup.select_one(".explorer-table")["style"]
@@ -1854,13 +1855,13 @@ def test_axis_panel_is_independent_and_collapsed():
     panel = doc.select_one('#axis-panel')
     launch = doc.select_one('#lineup-workspace .lineup-view-tabs #axis-launch')
     assert launch['aria-controls'] == panel['id'] and launch['aria-expanded'] == 'false'
-    assert launch.find_previous_sibling('label').input['value'] == 'all'
+    assert launch.find_previous_sibling('details').select_one('#lineup-view-all')['value'] == 'all'
     assert panel.find_previous_sibling().get('class') == ['lineup-control-panel']
     assert not panel.has_attr('open')
     assert panel.select_one('.ax-swap') is not None
     assert not panel.select('[data-user-check], [name=lineup-view]')
     assert len(json.loads(panel['data-source'])['rows']) == 6
-    assert doc.select_one('#lineup-view-all').has_attr('checked')
+    assert doc.select_one('#lineup-view-compact-basic').has_attr('checked')
     assert len(doc.select('#lineup-workspace [data-user-check]')) == 6
     assert view == before
 
@@ -2015,3 +2016,57 @@ def test_ver11_tabs_and_weight_warning_html(mode):
     assert "連対時の範囲から1kg外（上限比 +1kg）" in data["rows"][0]["pick"]["checks"]
     assert data["rows"][0]["ai"] == 1
     assert shown==before
+
+def test_compact_tabs_display_existing_odds_and_probabilities_without_model_changes():
+    from core.prestart_display import KEY, PLACE_KEY
+    _,_,info,view=field('jra',5)
+    view[0][KEY]=0.12345
+    view[0][PLACE_KEY]=456
+    view[0]['training_short']='B 態勢整う'
+    view[0]['training_full']='B 態勢整う｜86.6(18.1)'
+    view[0]['stable']='○'
+    view[0]['explorer_facts']['stable_comment_raw']='調整良好'
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser')
+    assert view==before
+    panes=doc.select('#compact-lineup [data-compact-pane]')
+    assert len(panes)==8
+    first=panes[0]
+    assert first['data-compact-pane']=='compact-basic' and not first.has_attr('hidden')
+    assert [th.get_text(strip=True).removesuffix('↕').strip() for th in first.select('thead th')]==['馬名・騎手','単複オッズ','純能力','推定勝率','推定3着内率']
+    for pane in panes:
+        assert [r['data-compact-no'] for r in pane.select('tbody tr')]==['1','2','3','4','5']
+        assert '単複オッズ' in pane.select('thead th')[1].text
+        assert '想定4角' in pane.select_one('.compact-rest').text
+        assert '単 ' in pane.select_one('tbody tr td:nth-child(2)').text
+        assert pane.select_one('[data-compact-check]') and pane.select_one('[data-compact-open]')
+    assert doc.select_one('#matchup-panel .matchup-odds') is not None
+    assert len(first.select('.compact-gauge'))>=2
+    assert '12.3%' in first.text and '45.6%' in first.text
+    training=doc.select_one('[data-compact-pane="compact-training"]')
+    assert 'B 態勢整う' in training.text and '86.6' not in training.text
+    assert '○' in training.text and '調整良好' in training.text
+    payload=json.loads(doc.select_one('#race-data').string)
+    assert '86.6' in payload['compact_cards'][0]
+    assert '近走実績（最大5走・取得済み）' in payload['compact_cards'][0]
+    assert payload['horses'][0]['values']['compact_win']==12.345
+    assert payload['horses'][0]['values']['compact_top3']==45.6
+
+
+def test_compact_condition_symbol_and_history_are_evidence_only():
+    from core.race_compact_ui import condition_mark, history, probability_projection
+    h={'no':'1','race_context':{'race_date':'2026-12-24','race_data':'ダ1400m 右'},
+       'explorer_facts':{'current_condition':{'venue':'水沢','current_turn':'右','surface':'ダ','distance':1400}}}
+    r={'venue':'水沢','surface':'ダ','distance':'1400m','turn':'右'}
+    assert condition_mark(h,r)=='★'
+    assert condition_mark(h,dict(r,venue='大井'))=='☆'
+    assert condition_mark(h,dict(r,venue='盛岡',turn='左'))==''
+    assert condition_mark(h,dict(r,surface='芝'))==''
+    assert condition_mark(h,dict(r,distance='1300m'))==''
+    all_runs=[dict(r,date=f'2026-12-{day:02}',finish='2着') for day in (1,2,3,4,5,6,24)]
+    h['explorer_facts']['saved_class_history']=all_runs
+    assert [r['date'] for r in history(h)]==['2026-12-06','2026-12-05','2026-12-04','2026-12-03','2026-12-02']
+    source={'1':{'ability':10,'withdrawn':True}}
+    schema,cells=probability_projection([dict(h,prestart_win_reference=.4,prestart_top3_tenths=800)],[],source)
+    assert cells['1']['compact_win'] is None and cells['1']['compact_top3'] is None
+    assert source=={'1':{'ability':10,'withdrawn':True}}
