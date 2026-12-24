@@ -1749,7 +1749,20 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver14-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver15-1"
+
+
+def _render_race_update_actions(rid):
+    """Keep the two existing acquisition actions visible on all screen widths."""
+    with st.container(key="race_update_actions"):
+        quick_col, all_col = st.columns(2, gap="small")
+        quick = quick_col.button("簡易更新", key="race_quick_update_"+rid,
+                                 use_container_width=True,
+                                 help="オッズ・馬体重・地方公式出馬表")
+        detail_update = all_col.button("一括更新", key="race_update_all_"+rid,
+                                       use_container_width=True, type="primary",
+                                       help="オッズ・馬体重・過去走・適性実績")
+    return quick, detail_update
 
 
 def prepare_batch_history_view(result, archive):
@@ -1854,12 +1867,11 @@ def render_game_prediction(result, *, show_header=False):
     render_prices = odds_ui_module.render
     # Two normal-use odds buttons only; the underlying historical/current
     # acquisition, provenance checks and overlay are preserved.
-    with st.expander("レース情報更新", expanded=True):
+    quick, detail_update = _render_race_update_actions(rid)
+    update_all = quick or detail_update
+    with st.expander("レース情報更新の設定・詳細", expanded=False):
         st.caption("表示版 "+DASHBOARD_DISPLAY_RELEASE)
         st.caption("過去開催も更新可能。取得済み情報は保存・再表示します。過去の掲載値は当日リアル値と区別します。")
-        quick = st.button("簡易更新（オッズ・馬体重・地方公式出馬表）", key="race_quick_update_"+rid, use_container_width=True)
-        detail_update = st.button("レース情報を一括更新（オッズ・馬体重・過去走・適性実績）", key="race_update_all_"+rid, use_container_width=True)
-        update_all = quick or detail_update
         auto_enabled = st.checkbox("当日オッズをレースを開いた時に自動更新", value=True, key="dashboard_auto_odds_enabled")
         st.caption("自動更新は当日・選択レースの単複オッズのみ（JRA同レース3分、地方は2分単位の公式ZIPキャッシュ）。過去走・馬体重・適性は従来の更新ボタンで取得します。")
         from core.race_auto_refresh import due as auto_odds_due

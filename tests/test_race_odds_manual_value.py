@@ -131,7 +131,10 @@ def test_actual_game_ui_contains_price_panel_without_rewriting_prediction():
     assert "timeout=FETCH_TIMEOUT_SECONDS, update_requested=history_requested" in app
     assert 'st.button("過去走（末脚・先行粘り）を更新"' not in app
     assert 'st.button("適性実績（通算）だけ取得・再確認"' not in app
-    assert "レース情報を一括更新（オッズ・馬体重・過去走・適性実績）" in app
+    assert 'quick_col.button("簡易更新", key="race_quick_update_"+rid' in app
+    assert 'all_col.button("一括更新", key="race_update_all_"+rid' in app
+    assert 'quick, detail_update = _render_race_update_actions(rid)' in app
+    assert 'with st.expander("レース情報更新の設定・詳細", expanded=False)' in app
     odds_ui=(Path(__file__).resolve().parents[1]/"core/race_odds_ui.py").read_text(encoding="utf-8")
     assert "build_observation(typed, identity" in odds_ui
     assert "外部サイト" in odds_ui
@@ -168,3 +171,19 @@ def test_open_today_auto_refresh_is_navigation_only_and_never_past_or_practice()
     assert request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=30))
     assert not request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=209))
     assert request(mode='jra',race_id='202606050601',now=now+timedelta(seconds=210))
+
+def test_v15_update_actions_are_only_two_short_buttons_and_independent():
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_string("""
+import streamlit as st
+from app import _render_race_update_actions
+quick, full = _render_race_update_actions('202650122401')
+st.write(f'{quick}/{full}')
+""").run(timeout=30)
+    assert not app.exception
+    assert [button.label for button in app.button] == ["簡易更新", "一括更新"]
+    assert app.markdown[-1].value == "False/False"
+    app.button(key="race_quick_update_202650122401").click().run(timeout=30)
+    assert not app.exception and app.markdown[-1].value == "True/False"
+    app.button(key="race_update_all_202650122401").click().run(timeout=30)
+    assert not app.exception and app.markdown[-1].value == "False/True"
