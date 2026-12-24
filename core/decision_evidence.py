@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 from datetime import date
 import re
+from math import isfinite
 
 from .past_race_date import history_date
 
@@ -34,6 +35,79 @@ def _finish(value):
 def _body_kg(value):
     match = re.fullmatch(r"(\d{3})(?:\.0)?(?:\s*kg)?(?:\s*[（(][+−±-]?\d{1,2}[）)])?", _present(value))
     return int(match[1]) if match and 250 <= int(match[1]) <= 750 else None
+
+
+def body_range_departure(current, low, high, count):
+    """Signed kg outside a verified top-two interval; None if not comparable.
+
+    A publisher's actual nonzero-width interval implies at least two distinct
+    observations even if the publisher omits the count. A one-point interval
+    needs an explicit count of at least two. No single-start warning.
+    """
+    kg = (current, low, high)
+    if not all(type(x) in (int, float) and isfinite(x) and 250 <= x <= 750 for x in kg):
+        return None
+    if low > high or (count is not None and
+                      (type(count) not in (int, float) or not isfinite(count) or count < 2)):
+        return None
+    if count is None and low == high:
+        return None
+    return current - low if current < low else current - high if current > high else 0
+
+
+def body_range_warning(row, prefix):
+    """Same display-only warning for the main table and pickup evidence."""
+    if row.get("withdrawn"):
+        return ""
+    d = body_range_departure(*(row.get(prefix + suffix)
+                               for suffix in ("", "_min", "_max", "_paired_count")))
+    if d is None or abs(d) < 1:
+        return ""
+    return f"連対時の範囲から{abs(d):g}kg外（{'上限' if d > 0 else '下限'}比 {d:+g}kg）"
+
+
+def existing_negative_evidence(horse):
+    """Only already-adjudicated model-independent warning evidence.
+
+    Development must come from the existing provider/course audit, not
+    inferred from the number of leaders or missing pace/position values.
+    """
+    evidence = horse.get("candidate_evidence") or {}
+    if not isinstance(evidence, Mapping):
+        return []
+    minus = evidence.get("minus")
+    audit = evidence.get("audit")
+    if not isinstance(minus, (list, tuple)) or not isinstance(audit, Mapping):
+        return []
+    dev = audit.get("development")
+    development_verified = (isinstance(dev, Mapping) and dev.get("source") == "course_development_mark/reason"
+                            and bool(dev.get("reason")) and bool(dev.get("facts")) and bool(dev.get("bias")))
+    return list(dict.fromkeys(x for x in minus if isinstance(x, str) and
+                             ((development_verified and x.startswith("展開："))
+                              or (horse.get("mode") == "jra" and horse.get("training") in ("C", "D")
+                                  and x == "調教" + horse["training"]))))
+
+
+def comparison_warnings(row):
+    """Shared visible warnings; the underlying forecasts are unchanged."""
+    if row.get("withdrawn"):
+        return []
+    warnings = []
+    rest = row.get("rest_days")
+    if type(rest) in (int, float) and isfinite(rest) and rest >= 70:
+        warnings.append(f"休み明け {rest:g}日")
+    for key in ("nar_body_weight", "jra_body_weight"):
+        warning = body_range_warning(row, key)
+        if warning:
+            warnings.append(warning)
+            break
+    delta = row.get("weight_delta")
+    if type(delta) in (int, float) and isfinite(delta) and delta >= 2:
+        warnings.append(f"斤量前走比 +{delta:g}kg")
+    extra = row.get("existing_negative_evidence")
+    if isinstance(extra, (list, tuple)):
+        warnings.extend(x for x in extra if isinstance(x, str) and x)
+    return list(dict.fromkeys(warnings))
 
 
 def body_range_label(current, low, high, count):

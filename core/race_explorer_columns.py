@@ -11,7 +11,7 @@ import unicodedata
 
 from .final_candidate_selection import formal_score
 from .race_condition_index_display import condition_cell, display_facts
-from .decision_evidence import body_range_label
+from .decision_evidence import body_range_label, existing_negative_evidence
 from .race_explorer_common import material_text
 from .ai_evaluation_memo import evaluation_memo
 
@@ -635,6 +635,7 @@ def records(view, *, detail=False, career=False):
             weight_label=_text(facts.get("weight_label")),
             weight_delta_label=_text(facts.get("weight_delta_label")),
             plus=plus, caution=caution,
+            existing_negative_evidence=existing_negative_evidence(horse),
             odds_label=_text(horse.get("odds_label")),
             odds_source=_text(horse.get("odds_source")),
             odds_time=_text(horse.get("odds_time")),

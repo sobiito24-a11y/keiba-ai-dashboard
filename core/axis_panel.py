@@ -8,6 +8,7 @@ import logging
 import re
 
 from .lineup_four_axes import class_notes, numeric
+from .decision_evidence import comparison_warnings
 from .past_race_date import VENUES, history_date
 
 
@@ -126,13 +127,7 @@ def pickup_facts(row, stars):
     valid = stars >= 4 and numeric(row.get("star")) and numeric(star) and star >= 1
     corner = row.get("corner")
     last = row.get("run_latest_finish")
-    checks = []
-    if numeric(row.get("rest_days")) and row["rest_days"] >= 70:
-        checks.append(f"休み明け {row['rest_days']:g}日")
-    for prefix in ("nar_body_weight","jra_body_weight"):
-        kg, lo, hi, count = (row.get(prefix+k) for k in ("","_min","_max","_paired_count"))
-        if all(map(numeric,(kg,lo,hi,count))) and count >= 2 and lo <= hi and max(kg-hi,lo-kg) >= 15:
-            checks.append(f"連対時の範囲から{max(kg-hi,lo-kg):g}kg外")
+    checks = comparison_warnings(row)
     return dict(star=star if valid else None,
                 last=last if last in ("1着","2着","3着") else None,
                 corner=corner if numeric(corner) and corner>=1 else None, checks=checks)
@@ -205,9 +200,8 @@ def panel_html(view, cells, race_key):
     <strong aria-live="polite"></strong>
     <button type="button" data-reset>全頭表示</button>
     <label><input type="checkbox"> 注目馬のみ（上段と同じ）</label>
-    <select aria-label="4軸比較の並び順"><option value="ai">AI順</option>
-    <option value="pure">純能力順</option><option value="layer">3層AI順</option>
-    <option value="no">馬番順</option></select></div>
+    <select aria-label="4軸比較の並び順"><option value="no" selected>馬番順</option>
+    <option value="ai">AI順</option><option value="pure">純能力順</option><option value="layer">3層AI順</option></select></div>
     <p class="ax-cover"></p>
     <div class="ax-list"></div>
     <p>水色は未検証の参考条件。AI4位以下、同場同距離2走以上で3着内50%以上、想定4角4番手以内、確認できた近3走の上がり3位以内50%以上。末脚1走のみの場合も分母を表示します。好材料の個別表示は抽出条件に追加しません。3層AIは参考表示で前向き試験への登録は行いません。馬名から近3走を開けます。「前走日照合」は中央の前走年月日を新聞の月日・レースIDの年・保存日数で照合した参考値です。実績は1着・2着・3着・着外の順。未確認は「—」。取消・除外は対象外です。馬一覧の選択・評価は変わりません。</p>

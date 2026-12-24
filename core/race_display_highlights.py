@@ -4,6 +4,7 @@ import unicodedata
 from collections.abc import Mapping
 from .race_explorer_common import plain, value
 from .rest_interval_attention import attention
+from .decision_evidence import body_range_warning
 
 _JRA = frozenset("札幌 函館 福島 新潟 東京 中山 中京 京都 阪神 小倉".split())
 _NAR = frozenset("帯広 門別 盛岡 水沢 浦和 船橋 大井 川崎 金沢 笠松 名古屋 園田 姫路 高知 佐賀".split())
@@ -90,9 +91,18 @@ def highlight(horse,row,key):
     if key == "class_attention" and (horse.get("profile") or {}).get("class_shift") in ("昇級","降級","クラス昇級","クラス降級"):
         return "focus-info","保存クラス比較："+str(horse["profile"]["class_shift"])
     if key in ("nar_body_weight","jra_body_weight"):
+        warning = body_range_warning(row, key)
+        if warning:
+            return "focus-risk", warning
         n,lo,hi = (_num(row.get(k)) for k in (key,key+"_min",key+"_max"))
         if n is not None and lo is not None and hi is not None and lo <= n <= hi:
             return "focus-positive","確認済み連対時体重範囲内（好走保証なし）"
+    if key == "style":
+        warning = next((x for x in (row.get("existing_negative_evidence") or []) if x.startswith("展開：")), None)
+        if warning:
+            return "focus-risk", warning
+    if key == "training" and any(x.startswith("調教") for x in (row.get("existing_negative_evidence") or [])):
+        return "focus-caution", "保存済み調教C/Dの確認材料"
     if key == "rest_days":
         note = attention(row.get(key),horse.get("mode"),row.get("training"))
         if note:

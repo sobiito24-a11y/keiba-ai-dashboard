@@ -1221,7 +1221,7 @@
 /* Project the same sortable rows; selection, AI order and filters stay shared. */
 #lineup-workspace .axis-notes,#lineup-workspace .axis-guide{display:none}
 .race-explorer #lineup-workspace:has(:is(#lineup-view-all,#lineup-view-summary,#lineup-view-power):checked) .explorer-table :is(th,td).col-ability{display:table-cell!important;width:150px!important;min-width:150px!important;max-width:150px!important}
-.race-explorer #lineup-workspace:has(#lineup-view-summary:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-no,.col-name,.col-ability,.col-record_venue_distance,.col-star,.col-jra_body_weight,.col-nar_body_weight,.col-rest_days,.col-training,.col-style,.col-evidence_late_count)){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-summary:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-no,.col-name,.col-odds,.col-jockey,.col-ability,.col-record_venue_distance,.col-star,.col-jra_body_weight,.col-nar_body_weight,.col-rest_days,.col-training,.col-style,.col-evidence_late_count)){display:none!important}
 .race-explorer #lineup-workspace:has(#lineup-view-power:checked) .explorer-table [data-view-group]:not(:is(.col-user,.col-frame,.col-no,.col-name,.col-ability,.col-prior_class_context,.col-class_attention,.col-evidence_class,.col-average,.col-maximum,.col-run_latest)){display:none!important}
 .race-explorer #lineup-workspace:has(:is(#lineup-view-all,#lineup-view-summary,#lineup-view-power):checked) .explorer-table{width:max-content!important;min-width:0!important;table-layout:auto}
 .race-explorer #lineup-workspace:has(:is(#lineup-view-all,#lineup-view-summary,#lineup-view-power):checked) .axis-notes{display:grid;gap:2px;white-space:normal;font-size:11px;line-height:1.4}
@@ -1262,3 +1262,30 @@
 .race-explorer #lineup-workspace .explorer-table .jockey-weight{display:block;color:#244967;font-size:11px;font-variant-numeric:tabular-nums}
 .race-explorer #lineup-workspace .explorer-table .jockey-weight span{white-space:nowrap}
 .race-explorer #lineup-workspace .explorer-table .stacked-condition-line .turn-partial{color:#435d78;font-size:11px;white-space:nowrap}
+
+
+/* Ver.1.1: independent focus tabs use the same table and sort data. */
+.race-explorer #lineup-workspace:has(#lineup-view-course:checked) .explorer-table [data-view-group]:not([data-view-group~="common"]):not([data-view-group~="course"]),
+.race-explorer #lineup-workspace:has(#lineup-view-distance:checked) .explorer-table [data-view-group]:not([data-view-group~="common"]):not([data-view-group~="distance"]),
+.race-explorer #lineup-workspace:has(#lineup-view-training:checked) .explorer-table [data-view-group]:not([data-view-group~="common"]):not([data-view-group~="training"]){display:none!important}
+.race-explorer #lineup-workspace:has(#lineup-view-course:checked) .explorer-table{width:calc(var(--comparison-course-width) - var(--hidden-desktop));min-width:0}
+.race-explorer #lineup-workspace:has(#lineup-view-distance:checked) .explorer-table{width:calc(var(--comparison-distance-width) - var(--hidden-desktop));min-width:0}
+.race-explorer #lineup-workspace:has(#lineup-view-training:checked) .explorer-table{width:calc(var(--comparison-training-width) - var(--hidden-desktop));min-width:0}
+@media(max-width:700px){
+ .race-explorer #lineup-workspace:has(#lineup-view-course:checked) .explorer-table{width:calc(var(--comparison-course-mobile-width) - var(--hidden-phone));min-width:0}
+ .race-explorer #lineup-workspace:has(#lineup-view-distance:checked) .explorer-table{width:calc(var(--comparison-distance-mobile-width) - var(--hidden-phone));min-width:0}
+ .race-explorer #lineup-workspace:has(#lineup-view-training:checked) .explorer-table{width:calc(var(--comparison-training-mobile-width) - var(--hidden-phone));min-width:0}
+}
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-risk,
+.race-explorer #lineup-workspace .explorer-table tbody tr[data-horse]:nth-child(n)>td[data-view-group].focus-caution{background:#ffede9!important;box-shadow:inset 3px 0 0 #b42318;color:#972e20}
+.race-explorer #lineup-workspace .visual-memo .memo-caution,.race-explorer #lineup-workspace .rest-attention-caution{color:#972e20}
+.race-explorer #lineup-workspace .horse-status{display:block;color:#667686;font-size:10px}
+
+.race-explorer #lineup-workspace .body-range-warning{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.35;color:#972e20;font-weight:600}
+
+/* Keep the explanations available without pushing the mobile roster below the fold. */
+.race-explorer #lineup-workspace .lineup-explanation{margin:4px 0;padding:5px 7px;border:1px solid #d5e1e9;border-radius:6px;background:#fff;font-size:11px;color:#39566c}
+.race-explorer #lineup-workspace .lineup-explanation summary{cursor:pointer;font-weight:650}
+.race-explorer #lineup-workspace .lineup-explanation[open] .axis-guide{display:block;font-size:12px;line-height:1.45}
+.race-explorer #lineup-workspace .explorer-table .nar-bodyweight-inline,
+.race-explorer #lineup-workspace .explorer-table .nar-bodyweight-inline>*{min-width:0;max-width:100%;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word}
