@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver16-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver16-2"
 
 
 def _render_race_update_actions(rid):

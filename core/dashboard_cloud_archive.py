@@ -151,6 +151,34 @@ def _unpack(payload, digest):
     return value
 
 
+def postgres_tls_options(settings):
+    """Use the provider's documented trust anchor for its database hosts."""
+    host=str(settings.get("host") or "").lower().rstrip(".")
+    ca=settings.get("sslrootcert")
+    if not ca and (host.endswith(".pooler.supabase.com") or host.endswith(".supabase.co")):
+        ca=str(Path(__file__).with_name("certificates") / "supabase-prod-ca-2021.crt")
+    return {"sslmode":"verify-full","sslrootcert":ca or "system"}
+
+
+def safe_connection_issue(exc):
+    """Short administrator diagnostic, never include DSNs, secrets or raw errors."""
+    message=str(exc).lower()
+    if isinstance(exc, ImportError):
+        return "PostgreSQL接続ライブラリ未取得"
+    if any(x in message for x in ("certificate","ssl","tls","root cert")):
+        return "SSL証明書の照合に失敗"
+    if any(x in message for x in ("password authentication","authentication credentials","invalid password","tenant or user not found")):
+        return "データベース認証に失敗"
+    if any(x in message for x in ("timeout","timed out","connection refused","network is unreachable","could not translate host","connection failed","no route to host")):
+        return "データベース通信に失敗"
+    if "permission denied" in message or "insufficient privilege" in message:
+        return "データベース権限不足"
+    if "unsupported startup parameter" in message:
+        return "プーラーの接続設定が未対応"
+    state=getattr(exc,"sqlstate",None)
+    return "DB処理エラー"+("（SQLSTATE "+state+"）" if isinstance(state,str) and re.fullmatch(r"[0-9A-Z]{5}",state) else "")
+
+
 class Store:
     def __init__(self, cfg: Config, *, connect=None):
         self.cfg=cfg
@@ -174,9 +202,8 @@ class Store:
                 # TLS certificate verification is mandatory; DSN can provide
                 # the database service's CA explicitly.
                 settings=conninfo_to_dict(self.cfg.location)
-                conn=psycopg.connect(self.cfg.location, connect_timeout=5,
-                    sslmode="verify-full", sslrootcert=settings.get("sslrootcert") or "system",
-                    options="-c statement_timeout=15000 -c lock_timeout=5000")
+                conn=psycopg.connect(self.cfg.location, connect_timeout=10,
+                    **postgres_tls_options(settings))
         try:
             with conn.cursor() if self.cfg.backend=="postgres" else _sqlite_cursor(conn) as cur:
                 if self.cfg.backend=="sqlite":
@@ -184,6 +211,10 @@ class Store:
                     cur.execute("BEGIN IMMEDIATE")
                     binary="BLOB"
                 else:
+                    # Set timeouts after connection, rather than sending a
+                    # startup options string some managed poolers reject.
+                    cur.execute("SET LOCAL statement_timeout = '15000ms'")
+                    cur.execute("SET LOCAL lock_timeout = '5000ms'")
                     cur.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
                     cur.execute(f"REVOKE ALL ON SCHEMA {SCHEMA} FROM PUBLIC")
                     binary="BYTEA"
