@@ -634,7 +634,7 @@ def main() -> None:
         importlib.reload(dashboard_history_batch)
         # Refresh the private archive provider before its UI on warm deploys.
         # Importing these modules does not open the database or authorize guests.
-        for name in ("dashboard_cloud_archive", "dashboard_device_login", "dashboard_cloud_archive_ui"):
+        for name in ("dashboard_cloud_archive", "dashboard_device_login", "dashboard_cloud_archive_ui", "dashboard_mark_refresh"):
             importlib.reload(importlib.import_module("core." + name))
         for name in ("unified_marks_shadow", "unified_marks_archive", "saved_prediction_prices", "unified_race_decision", "unified_ai_score"):
             importlib.reload(importlib.import_module("core." + name))
@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.25-dashboard-ver17-19"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.25-dashboard-ver17-20"
 
 
 def _render_race_update_actions(rid):
@@ -2037,6 +2037,30 @@ def render_game_prediction(result, *, show_header=False):
     marks_ready, marks_note = mark_status(view, rid, mark_date, mark_archive, refreshed=detail_update)
     if detail_update and marks_ready:
         result._dashboard_mark_refresh = mark_receipt(view, rid, mark_date)
+    # Archive observed reference evidence separately from the frozen prediction.
+    # A post-start refresh must never become a pre-start feature.
+    # Merely visiting a race must not create a new observation or trigger export.
+    if update_all or newspaper_import:
+        try:
+            from core.display_evidence_snapshot import observe, new_observations
+            observations = observe(
+                view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
+                (result.debug_info or {}).get("independent_ai_v3"))
+            result._display_evidence_observations = new_observations(observations, same_race[0] if len(same_race)==1 else {})
+            if update_all or newspaper_import:
+                measured=sum(sum(run.get("finish_time") is not None for run in row.get("past_runs",[])) for row in observations)
+                st.caption(f".keiba保存対象：実測走破タイム {measured}走・新規/更新観測 {len(result._display_evidence_observations)}頭。未取得は欠損のまま。")
+            if newspaper_import:
+                st.session_state[newspaper_key] = newspaper_digest
+        except (ValueError, TypeError, KeyError, OSError):
+            st.caption("適性実績の.keiba保存用記録を作成できませんでした。")
+    if detail_update and marks_ready:
+        # The custom component sends a ready acknowledgement that can interrupt
+        # this run. Checkpoint before drawing it, not only in the controller
+        # after the component returns.
+        from core.dashboard_mark_refresh import stage as stage_mark_refresh
+        if not stage_mark_refresh(st.session_state, result, rid):
+            st.caption("印の判定記録を保存できませんでした。取得済みの情報のみ表示します。")
     # Mark readiness is UI metadata only; keep the source view unchanged.
     comparison_view = [dict(h, dashboard_marks_ready=marks_ready,
                             dashboard_marks_note=marks_note) for h in comparison_view]
@@ -2057,23 +2081,6 @@ def render_game_prediction(result, *, show_header=False):
         from core.race_explorer_ui import records as display_records
         from core.race_condition_index_display import restore_display_indices
         result._practice_display = display_records(restore_display_indices(view), career=True)
-    # Archive observed reference evidence separately from the frozen prediction.
-    # A post-start refresh must never become a pre-start feature.
-    # Merely visiting a race must not create a new observation or trigger export.
-    if update_all or newspaper_import:
-        try:
-            from core.display_evidence_snapshot import observe, new_observations
-            observations = observe(
-                view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
-                (result.debug_info or {}).get("independent_ai_v3"))
-            result._display_evidence_observations = new_observations(observations, same_race[0] if len(same_race)==1 else {})
-            if update_all or newspaper_import:
-                measured=sum(sum(run.get("finish_time") is not None for run in row.get("past_runs",[])) for row in observations)
-                st.caption(f".keiba保存対象：実測走破タイム {measured}走・新規/更新観測 {len(result._display_evidence_observations)}頭。未取得は欠損のまま。")
-            if newspaper_import:
-                st.session_state[newspaper_key] = newspaper_digest
-        except (ValueError, TypeError, KeyError, OSError):
-            st.caption("適性実績の.keiba保存用記録を作成できませんでした。")
     # Journal is display research only, after the main lineup is rendered.
     try:
         from core.condition_evidence_capture import render as render_condition_evidence

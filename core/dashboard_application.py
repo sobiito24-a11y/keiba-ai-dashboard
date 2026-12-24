@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.25-dashboard-ver17-19"
+RESUME_RELEASE = "2026.12.25-dashboard-ver17-20"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -159,8 +159,9 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
         changed = _render_event(event, render_mobile_result)
         if cloud_store is not None:
             rid=st.session_state.pop("_cloud_archive_refresh_race",None)
-            if rid and changed:
-                cloud_ui.save_refresh(st,cloud_store,rid,st.session_state.get("dashboard_event_snapshot"))
+            from .dashboard_mark_refresh import pending_cloud_races
+            for pending_rid in pending_cloud_races(st.session_state, rid if changed else None):
+                cloud_ui.save_refresh(st,cloud_store,pending_rid,st.session_state.get("dashboard_event_snapshot"))
         practice_rerun = st.session_state.pop("practice_rerun", False)
         if action == "保存した予想を開く" and (changed or st.session_state.dashboard_event_snapshot is not original_event):
             # Browsing and enrichment update the in-memory archive only.
@@ -325,6 +326,7 @@ def _load_saved_payload(name, payload, *, from_browser=False):
     st.session_state.pop('_compact_lineup_document_195', None)
     for key in ("dashboard_resume_pending", "dashboard_resume_note", "dashboard_resume_disabled", "dashboard_resume_updated"):
         st.session_state.pop(key, None)
+    st.session_state.pop("_cloud_archive_mark_pending", None)
     st.session_state.dashboard_event_snapshot = event
     st.session_state.dashboard_batch_report = None
     st.session_state.dashboard_selected_race_id = ""
@@ -513,7 +515,11 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         result._unified_score_display = current_display_packet(selected)
         from .axis_model.display import for_display
         result._axis_layer_display = for_display(selected, event)
+    # Make the latest frozen/selected event available to the renderer's
+    # before-iframe reference checkpoint. Only the reference packet changes.
+    st.session_state.dashboard_event_snapshot = event
     render_mobile_result(result)
+    staged = st.session_state.dashboard_event_snapshot
     if not practice:
         import json
         from .unified_ai_score import KEY as score_key
@@ -538,9 +544,9 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
         or {}
     )
     updated = (
-        update_user_selection(event, race_id, after_selection)
+        update_user_selection(staged, race_id, after_selection)
         if dict(after_selection) != dict(before_selection)
-        else event
+        else staged
     )
     if practice and not record:
         message = getattr(result, "_practice_submission", None)
