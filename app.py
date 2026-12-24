@@ -1749,7 +1749,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver15-1"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver16-1"
 
 
 def _render_race_update_actions(rid):
@@ -1878,6 +1878,7 @@ def render_game_prediction(result, *, show_header=False):
         auto_odds = auto_odds_due(st.session_state, race_id=rid, mode=result_race_mode(result),
             race_info=result.race_info or {}, opened=bool(getattr(result,"_dashboard_race_opened",False)),
             enabled=auto_enabled, practice=bool(getattr(result,"_prediction_practice_context",None)), manual=update_all)
+        result._dashboard_cloud_refresh_requested = bool(update_all or auto_odds)
         if auto_odds:
             st.caption("当日オッズを自動更新しています。取得できなければ保存時の表示を維持します。")
         st.caption("簡易更新は取得済み過去走を活用します。未取得の上がり順位・通算適性などは一括更新で補完。")

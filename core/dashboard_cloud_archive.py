@@ -1,0 +1,307 @@
+"""Owner-only archive store. Raw prediction snapshots are immutable.
+
+Each race may have a latest reference-update overlay. The original uploaded
+.keiba bytes are never rewritten or exposed to unauthenticated users.
+No shared Streamlit data cache is used for payloads or credentials.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import gzip
+import hashlib
+import hmac
+import io
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+from typing import Any
+
+from .prediction_snapshot import load_keiba, keiba_bytes, validate_event_snapshot
+
+SCHEMA = "keiba_owner_archive_v1"
+MAX_ARCHIVE = 50 * 1024 * 1024
+MAX_RACE_JSON = 24 * 1024 * 1024
+MAX_LIST = 1000
+MODE = "クラウド保管（管理者）"
+
+
+class ArchiveError(ValueError):
+    pass
+
+
+class ArchiveConflict(ArchiveError):
+    pass
+
+
+@dataclass(frozen=True)
+class Config:
+    backend: str
+    location: str = field(repr=False)
+    admin_hash: str = field(repr=False)
+
+
+def config(env=None):
+    env = os.environ if env is None else env
+    dsn = str(env.get("KEIBA_ARCHIVE_POSTGRES_DSN") or "").strip()
+    local = str(env.get("KEIBA_ARCHIVE_LOCAL_SQLITE") or "").strip()
+    admin = str(env.get("KEIBA_ARCHIVE_ADMIN_SHA256") or "").strip().lower()
+    if not dsn and not local and not admin:
+        return None
+    if bool(dsn) == bool(local) or not re.fullmatch(r"[0-9a-f]{64}", admin):
+        raise ArchiveError("クラウド保管の接続・管理者設定が未完了です。")
+    if local:
+        path = Path(local).expanduser()
+        if env.get("KEIBA_ARCHIVE_LOCAL_TEST") != "1" or not path.is_absolute() or not path.parent.is_dir():
+            raise ArchiveError("ローカルDBは明示した開発環境でのみ利用できます。")
+        return Config("sqlite", str(path), admin)
+    return Config("postgres", dsn, admin)
+
+
+def sha(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def key_matches(key, expected):
+    # This is a generated, high-entropy access key, not a reusable password.
+    return (isinstance(key, str) and 32 <= len(key) <= 256
+            and hmac.compare_digest(sha(key.encode("utf-8")), expected))
+
+
+def authorized(state, cfg):
+    return isinstance(state.get("_cloud_archive_authorized"), str) and hmac.compare_digest(
+        state["_cloud_archive_authorized"], cfg.admin_hash)
+
+
+def now_text():
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _json(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+def _frozen(race):
+    """Guard the original prediction and roster; allow reference overlays only.
+
+    Existing archive update code may add diagnostics to debug_info and
+    mobile_snapshot. The prediction tables, marks, race identity and original
+    prestart evidence remain the original stored source.
+    """
+    prediction = race.get("prediction_result") or {}
+    return sha(_json({
+        "identity": {k:race.get(k) for k in ("race_id","race_mode","date","venue","race_number")},
+        "horses": race.get("horses"),
+        "prediction": {k:v for k,v in prediction.items() if k != "debug_info"},
+        "mobile": {k:(race.get("mobile_snapshot") or {}).get(k)
+                   for k in ("horses","prediction","independent_ai_v3","logic_version")},
+        "independent": (prediction.get("debug_info") or {}).get("independent_ai_v3"),
+    }))
+
+
+PROTECTED = ("model_b_prediction", "jra_win_probability_calibration", "nar_winprob_calibration",
+             "unified_ai_score_v1", "unified_race_decision_v1", "unified_marks_v1",
+             "unified_marks_v3_research_v1", "unified_marks_partner_v1",
+             "unified_marks_v2_baseline_v1", "five_way_prestart_v1",
+             "axis_layer_reference_v1", "win_evidence_shadow_v1", "win_evidence_display_v1",
+             "primary_mark_review_v1")
+
+
+def _index(event):
+    return {str(r["race_id"]): {
+                "frozen": _frozen(r), "digest": sha(_json(r)),
+                "protected": {key:sha(_json(r[key])) for key in PROTECTED if key in r},
+            } for r in event["races"]}
+
+
+def _matches_original(race, entry):
+    return (_frozen(race)==entry["frozen"] and
+            all(key in race and sha(_json(race[key]))==digest
+                for key,digest in entry["protected"].items()))
+
+
+def _safe_filename(name):
+    name = re.split(r"[/\\]", str(name or ""))[-1].strip()
+    if not name.lower().endswith(".keiba") or len(name)>255 or any(ord(c)<32 for c in name):
+        raise ArchiveError(".keibaファイルを選択してください。")
+    return name
+
+
+def _race_bytes(race):
+    raw = _json(race)
+    if len(raw)>MAX_RACE_JSON:
+        raise ArchiveError("更新レースのサイズが上限を超えました。元ファイルは保持されています。")
+    return sha(raw), gzip.compress(raw, compresslevel=6, mtime=0)
+
+
+def _unpack(payload, digest):
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(bytes(payload))) as f:
+            raw=f.read(MAX_RACE_JSON+1)
+        if len(raw)>MAX_RACE_JSON or not hmac.compare_digest(sha(raw), digest):
+            raise ArchiveError("保存済み更新データの整合性が不正です。")
+        value=json.loads(raw)
+    except (OSError, EOFError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ArchiveError("保存済み更新データを読み込めません。") from exc
+    if not isinstance(value, dict):
+        raise ArchiveError("保存済み更新データの形式が不正です。")
+    return value
+
+
+class Store:
+    def __init__(self, cfg: Config, *, connect=None):
+        self.cfg=cfg
+        self._connect_override=connect
+        self.a = "archives" if cfg.backend=="sqlite" else SCHEMA+".archives"
+        self.r = "race_updates" if cfg.backend=="sqlite" else SCHEMA+".race_updates"
+
+    def sql(self, query):
+        return query if self.cfg.backend=="sqlite" else query.replace("?", "%s")
+
+    @contextmanager
+    def db(self):
+        if self.cfg.backend=="sqlite":
+            conn=sqlite3.connect(self.cfg.location, timeout=10)
+        else:
+            if self._connect_override:
+                conn=self._connect_override(self.cfg.location)
+            else:
+                import psycopg
+                from psycopg.conninfo import conninfo_to_dict
+                # TLS certificate verification is mandatory; DSN can provide
+                # the database service's CA explicitly.
+                settings=conninfo_to_dict(self.cfg.location)
+                conn=psycopg.connect(self.cfg.location, connect_timeout=5,
+                    sslmode="verify-full", sslrootcert=settings.get("sslrootcert") or "system",
+                    options="-c statement_timeout=15000 -c lock_timeout=5000")
+        try:
+            with conn.cursor() if self.cfg.backend=="postgres" else _sqlite_cursor(conn) as cur:
+                if self.cfg.backend=="sqlite":
+                    cur.execute("PRAGMA foreign_keys=ON")
+                    cur.execute("BEGIN IMMEDIATE")
+                    binary="BLOB"
+                else:
+                    cur.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
+                    cur.execute(f"REVOKE ALL ON SCHEMA {SCHEMA} FROM PUBLIC")
+                    binary="BYTEA"
+                cur.execute(f"""CREATE TABLE IF NOT EXISTS {self.a} (
+                    id TEXT PRIMARY KEY, filename TEXT NOT NULL, first_day TEXT NOT NULL,
+                    last_day TEXT NOT NULL, race_count INTEGER NOT NULL, registered_at TEXT NOT NULL,
+                    payload {binary} NOT NULL, race_index TEXT NOT NULL)""")
+                cur.execute(f"""CREATE TABLE IF NOT EXISTS {self.r} (
+                    archive_id TEXT NOT NULL REFERENCES {self.a}(id),
+                    race_id TEXT NOT NULL, revision INTEGER NOT NULL,
+                    updated_at TEXT NOT NULL, digest TEXT NOT NULL, payload {binary} NOT NULL,
+                    PRIMARY KEY(archive_id, race_id))""")
+                if self.cfg.backend=="postgres":
+                    # Private schema + no public privileges, with no visitor policy.
+                    cur.execute(f"REVOKE ALL ON TABLE {self.a}, {self.r} FROM PUBLIC")
+                    cur.execute(f"ALTER TABLE {self.a} ENABLE ROW LEVEL SECURITY")
+                    cur.execute(f"ALTER TABLE {self.r} ENABLE ROW LEVEL SECURITY")
+                yield cur
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def register(self, filename, payload):
+        name=_safe_filename(filename)
+        if not isinstance(payload, bytes) or not 0<len(payload)<=MAX_ARCHIVE:
+            raise ArchiveError("登録は50MB以下の.keibaに対応します。")
+        event=load_keiba(payload)
+        aid=sha(payload)
+        dates=sorted(str(r.get("date") or "") for r in event["races"])
+        index=_index(event)
+        with self.db() as c:
+            c.execute(self.sql(f"""INSERT INTO {self.a}
+                (id,filename,first_day,last_day,race_count,registered_at,payload,race_index)
+                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING"""),
+                (aid,name,dates[0],dates[-1],len(dates),now_text(),payload,_json(index).decode()))
+            created=c.rowcount==1
+        return aid,created
+
+    def list_archives(self):
+        with self.db() as c:
+            c.execute(f"""SELECT a.id,a.filename,a.first_day,a.last_day,a.race_count,
+                a.registered_at,MAX(r.updated_at) FROM {self.a} a
+                LEFT JOIN {self.r} r ON r.archive_id=a.id
+                GROUP BY a.id,a.filename,a.first_day,a.last_day,a.race_count,a.registered_at
+                ORDER BY a.last_day DESC,a.registered_at DESC,a.id DESC LIMIT {MAX_LIST}""")
+            return [dict(zip(("id","filename","first_day","last_day","race_count","registered_at","updated_at"), row)) for row in c.fetchall()]
+
+    def open(self, aid):
+        with self.db() as c:
+            c.execute(self.sql(f"SELECT filename,payload,race_index FROM {self.a} WHERE id=?"),(aid,))
+            base=c.fetchone()
+            if not base:
+                raise ArchiveError("登録済みファイルが見つかりません。")
+            c.execute(self.sql(f"SELECT race_id,revision,digest,payload FROM {self.r} WHERE archive_id=?"),(aid,))
+            updates=c.fetchall()
+        name, raw, index_json=base
+        raw=bytes(raw)
+        if not hmac.compare_digest(sha(raw), aid):
+            raise ArchiveError("元ファイルの整合性が不正です。")
+        event=load_keiba(raw)
+        index=json.loads(index_json)
+        if index!=_index(event):
+            raise ArchiveError("元ファイルのレース管理情報が一致しません。")
+        revisions={}
+        if updates:
+            by_id={str(r["race_id"]):r for r in event["races"]}
+            for rid,revision,digest,payload in updates:
+                r=_unpack(payload,digest)
+                if (rid not in index or str(r.get("race_id"))!=rid or
+                        not _matches_original(r,index[rid])):
+                    raise ArchiveError("更新レースが元の予想・馬情報に一致しません。")
+                by_id[rid]=r
+                revisions[rid]=int(revision)
+            event=dict(event,races=[by_id[str(r["race_id"])] for r in event["races"]])
+            validate_event_snapshot(event)
+            raw=keiba_bytes(event)
+        return name,raw,revisions
+
+    def save_race(self, aid, race, expected_revision=0):
+        rid=str(race.get("race_id") or "")
+        digest,packed=_race_bytes(race)
+        with self.db() as c:
+            c.execute(self.sql(f"SELECT race_index FROM {self.a} WHERE id=?"),(aid,))
+            base=c.fetchone()
+            if not base:
+                raise ArchiveError("元ファイルが見つかりません。")
+            entry=json.loads(base[0]).get(rid)
+            if not entry or not _matches_original(race,entry):
+                raise ArchiveError("元のAI予想・出走馬と一致しないため保存しません。")
+            c.execute(self.sql(f"SELECT revision,digest FROM {self.r} WHERE archive_id=? AND race_id=?"),(aid,rid))
+            prev=c.fetchone()
+            if prev and prev[1]==digest:
+                return int(prev[0]),False
+            if (prev is None and expected_revision!=0) or (prev is not None and int(prev[0])!=expected_revision):
+                raise ArchiveConflict("別端末で更新済みです。保管データを開き直してください。")
+            if prev is None and digest==entry["digest"]:
+                return 0,False
+            revision=expected_revision+1
+            if prev is None:
+                c.execute(self.sql(f"""INSERT INTO {self.r} (archive_id,race_id,revision,updated_at,digest,payload)
+                    VALUES (?,?,?,?,?,?) ON CONFLICT(archive_id,race_id) DO NOTHING"""),
+                    (aid,rid,revision,now_text(),digest,packed))
+            else:
+                c.execute(self.sql(f"""UPDATE {self.r} SET revision=?,updated_at=?,digest=?,payload=?
+                    WHERE archive_id=? AND race_id=? AND revision=?"""),
+                    (revision,now_text(),digest,packed,aid,rid,expected_revision))
+            if c.rowcount!=1:
+                raise ArchiveConflict("別端末で更新済みです。保管データを開き直してください。")
+        return revision,True
+
+
+@contextmanager
+def _sqlite_cursor(conn):
+    cur=conn.cursor()
+    try:
+        yield cur
+    finally:
+        cur.close()

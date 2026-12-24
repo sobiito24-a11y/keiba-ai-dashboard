@@ -19,7 +19,7 @@ from .prediction_snapshot import (
 )
 
 
-RESUME_RELEASE = "2026.12.24-dashboard-ver15-1"
+RESUME_RELEASE = "2026.12.24-dashboard-ver16-1"
 RenderMobileResult = Callable[[PredictionResult], None]
 
 
@@ -82,15 +82,30 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
         unsafe_allow_html=True,
     )
 
+    from .dashboard_cloud_archive import MODE as CLOUD_MODE
+    from . import dashboard_cloud_archive_ui as cloud_ui
     action = st.radio(
         "操作",
-        ("新規一括予想", "保存した予想を開く"),
+        ("新規一括予想", "保存した予想を開く", CLOUD_MODE),
         horizontal=True,
-        index=1 if st.query_params.get("ka_resume")=="1" else 0,
+        index=(2 if st.query_params.get("ka_cloud")=="1" else
+               1 if st.query_params.get("ka_resume")=="1" else 0),
         label_visibility="collapsed",
         key="dashboard_action",
     )
-    if action == "新規一括予想":
+    cloud_store = None
+    if action != CLOUD_MODE:
+        cloud_ui.forget_private(st.session_state)
+        _init_state()
+        if "ka_cloud" in st.query_params:
+            del st.query_params["ka_cloud"]
+    if action == CLOUD_MODE:
+        if st.query_params.get("ka_cloud")!="1":
+            st.query_params["ka_cloud"]="1"
+        cloud_store = cloud_ui.render(st, _load_saved_payload)
+        if cloud_store is None:
+            return
+    elif action == "新規一括予想":
         if "ka_resume" in st.query_params:
             del st.query_params["ka_resume"]
         st.session_state.pop("research_loaded",None)
@@ -107,7 +122,12 @@ def render_dashboard(render_mobile_result: RenderMobileResult, *, prepare_histor
         if prepare_history_view is not None:
             from .dashboard_history_batch import render_batch
             event = render_batch(st, event, prepare_history_view)
+        st.session_state.pop("_cloud_archive_refresh_race",None)
         changed = _render_event(event, render_mobile_result)
+        if cloud_store is not None:
+            rid=st.session_state.pop("_cloud_archive_refresh_race",None)
+            if rid and changed:
+                cloud_ui.save_refresh(st,cloud_store,rid,st.session_state.get("dashboard_event_snapshot"))
         practice_rerun = st.session_state.pop("practice_rerun", False)
         if action == "保存した予想を開く" and (changed or st.session_state.dashboard_event_snapshot is not original_event):
             # Browsing and enrichment update the in-memory archive only.
@@ -395,7 +415,8 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     # Frozen after-race evidence is strictly separate from prediction_result.
     from .race_result_review import KEY as postrace_key, validate as validate_postrace
     from .prediction_practice import KEY as practice_key, confirm, attach, attach_review
-    saved_mode = st.session_state.get("dashboard_action") == "保存した予想を開く"
+    from .dashboard_cloud_archive import MODE as CLOUD_MODE
+    saved_mode = st.session_state.get("dashboard_action") in ("保存した予想を開く",CLOUD_MODE)
     practice = saved_mode and st.checkbox(
         "予想検証モード（最大5頭・結果は確定後）", key="dashboard_practice_mode")
     record = selected.get(practice_key)
@@ -503,6 +524,9 @@ def _render_event(event: Mapping[str, Any], render_mobile_result: RenderMobileRe
     updated = update_material_reference(updated, race_id, result)
     selected = next((r for r in updated.get("races", []) if str(r.get("race_id")) == race_id), selected)
     st.session_state.dashboard_event_snapshot = updated
+    if (st.session_state.get("dashboard_action")==CLOUD_MODE and not practice
+            and getattr(result,"_dashboard_cloud_refresh_requested",False)):
+        st.session_state["_cloud_archive_refresh_race"]=race_id
     with save_area:
         with st.expander("予想データ保存", expanded=False):
             _render_save_buttons(updated, selected)
