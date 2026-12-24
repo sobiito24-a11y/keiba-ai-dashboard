@@ -494,11 +494,17 @@ def emergency_recovery_rows(view):
 
 def safe_recovery_rows(view):
     try:
-        return recovery_rows(view)
+        rows = recovery_rows(view)
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Detailed recovery failed; showing minimal lineup")
-        return emergency_recovery_rows(view)
+        rows = emergency_recovery_rows(view)
+    if any("dashboard_marks_ready" in h for h in view):
+        # The emergency list cannot reproduce the full compact mark projection.
+        # Never leak the old archived marks while the compact marks are pending.
+        for row in rows:
+            row.pop("印", None)
+    return rows
 
 
 def lineup_mount(session, race_key, refresh=False):
@@ -561,10 +567,12 @@ def render_component(view, race_key, paper_decision=None, postrace=None, *, refr
     recovery=st.checkbox("馬一覧が表示されない場合：簡易一覧", key="lineup_recovery_"+race_key)
     with main_area:
         if recovery:
+            if external_banner and view:
+                st.caption(view[0].get("dashboard_marks_note") or "印判定前。一括更新で照合してください。")
             try:
                 from .lineup_mark_display import lineup_mark_status
                 from .race_explorer_columns import records
-                if lineup_mark_status(view, records(view, career=True)) == "no_axis":
+                if not external_banner and lineup_mark_status(view, records(view, career=True)) == "no_axis":
                     st.info("◎ 本命不在 — 軸信頼性の条件未達")
             except Exception:
                 pass

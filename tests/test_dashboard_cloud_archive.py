@@ -234,3 +234,27 @@ def test_revoked_remembered_device_cannot_read_register_or_save(tmp_path):
                    lambda:store.save_race(aid,race,1,remember_digest=digest)):
         with pytest.raises(cloud.DeviceLoginExpired):action()
     assert store.restore_device_token(token) is None
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_full_update_mark_receipt_survives_saved_file_and_cloud_roundtrip(tmp_path, mode):
+    from core.dashboard_mark_refresh import KEY, receipt, status
+    from core.prediction_snapshot import restore_prediction_result, update_material_reference
+    event = _saved_event(mode)
+    original = event["races"][0]
+    rid, date = original["race_id"], original["date"]
+    view = [dict(no=str(h["horse_no"]), name=h["horse_name"], mode=mode,
+                 race_context={"race_date": date}, explorer_facts={"runs":[]}) for h in original["horses"]]
+    result = restore_prediction_result(original)
+    assert not status(view, rid, date, original)[0]
+    result._dashboard_mark_refresh = receipt(view,rid,date)
+    updated = update_material_reference(event,rid,result)
+    race = load_keiba(keiba_bytes(updated))["races"][0]
+    assert race["display_evidence_v1"][KEY] == receipt(view,rid,date)
+    assert cloud._frozen(race) == cloud._frozen(original)
+    store=cloud.Store(cfg(tmp_path))
+    aid,_=store.register("original.keiba",keiba_bytes(event))
+    assert store.save_race(aid,race,0)==(1,True)
+    saved=load_keiba(cloud.Store(cfg(tmp_path)).open(aid)[1])["races"][0]
+    assert status(view,rid,date,saved)[0]
+    assert status(view,rid,date,saved)[1].startswith("印判定済み（参考）")
+    assert cloud._frozen(saved)==cloud._frozen(original)

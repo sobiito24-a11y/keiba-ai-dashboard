@@ -2493,7 +2493,7 @@ def test_streamlined_mark_column_shared_between_tabs_and_matchup():
     from core.prestart_display import KEY
     _,_,info,view=field('jra',7)
     for i,h in enumerate(view):
-        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+        h.update(dashboard_marks_ready=True, dashboard_marks_note='印判定済み（参考）', unified_ai_score_display=dict(status='ready',score=70-i),
                  axis_kind='new_reference',axis_layer=i+1)
         h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
     before=deepcopy(view)
@@ -2540,7 +2540,7 @@ def test_streamlined_long_layoff_cap_is_shared_across_rendered_tabs(mode):
     records=prediction_table_records(rows,rows,info,mode)
     view=build_view(rows,records,rows,mode,info)
     for i,h in enumerate(view):
-        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+        h.update(dashboard_marks_ready=True, dashboard_marks_note='印判定済み（参考）', unified_ai_score_display=dict(status='ready',score=70-i),
                  axis_kind='new_reference',axis_layer=i+1)
         h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
     before=deepcopy(view)
@@ -2594,7 +2594,7 @@ def test_streamlined_mark_guide_is_collapsed_and_preserves_mark_cells(mode):
     from core.prestart_display import KEY
     _,_,info,view=field(mode,7)
     for i,h in enumerate(view):
-        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+        h.update(dashboard_marks_ready=True, dashboard_marks_note='印判定済み（参考）', unified_ai_score_display=dict(status='ready',score=70-i),
                  axis_kind='new_reference',axis_layer=i+1)
         h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
     before=deepcopy(view)
@@ -2644,7 +2644,7 @@ def test_nar_reference_star_rendered_in_all_tabs_after_confirmed_late_overlay():
     from core.prestart_display import KEY
     _,_,info,view=field('nar',7)
     for i,h in enumerate(view):
-        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+        h.update(dashboard_marks_ready=True, dashboard_marks_note='印判定済み（参考）', unified_ai_score_display=dict(status='ready',score=70-i),
                  axis_kind='new_reference',axis_layer=i+1)
         h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
     # Complete, confirmed numeric pure ability values (AI6 tied with 4th).
@@ -2668,3 +2668,45 @@ def test_nar_reference_star_rendered_in_all_tabs_after_confirmed_late_overlay():
         assert marks[5]['data-auto-star']=='false' and '末脚 2/2' in marks[5]['title']
     assert '地方は純能力5位以内' in doc.select_one('#mark-reading-guide').get_text()
     assert view==before
+
+@pytest.mark.parametrize("mode", ["jra", "nar"])
+def test_dashboard_marks_wait_for_full_refresh_receipt_on_every_tab(mode):
+    from core.dashboard_mark_refresh import KEY, receipt, status
+    from core.prestart_display import KEY as WIN
+    _, _, info, view = field(mode, 7)
+    for i, h in enumerate(view):
+        h.update(unified_ai_score_display=dict(status='ready', score=70-i),
+                 axis_kind='new_reference', axis_layer=i+1)
+        h[WIN] = [.31,.25,.15,.12,.09,.05,.03][i]
+    rid, date = info["race_id"], info["race_date"]
+    before = deepcopy(view)
+    assert status(view, rid, date, {})[0] is False
+    # Even a full request with all measurements missing holds marks.
+    assert status(view, rid, date, {}, refreshed=True)[0] is False
+    view[5]["explorer_facts"]["runs"] = [
+        dict(label="前走", date="2026-10-01", finish=4, past_late3f_seconds=38.3,
+             past_late3f_rank=2, past_late3f_field=12),
+        dict(label="2走前", date="2026-09-01", finish=6, past_late3f_seconds=39.1,
+             past_late3f_rank=3, past_late3f_field=12),
+    ]
+    assert status(view, rid, date, {})[0] is False  # ordinary/quick update
+    ready, note = status(view, rid, date, {}, refreshed=True)
+    assert ready and "2/" in note
+    archive = {"display_evidence_v1": {KEY: receipt(view, rid, date)}}
+    assert status(view, rid, date, archive) == (ready,note)
+    assert not status(view, "202610220102", date, archive)[0]
+    different = deepcopy(view)
+    different[0]["name"] = "別馬"
+    assert not status(different, rid, date, archive)[0]
+    # Marks and browser-controlled stars are blocked until full update.
+    for ready in (False, True):
+        shown = [dict(h, dashboard_marks_ready=ready, dashboard_marks_note=note if ready else "印判定前") for h in view]
+        doc = BeautifulSoup(document(shown, rid, compact=True, external_banner=True), "html.parser")
+        for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
+            marks=pane.select(".compact-auto-mark")
+            if ready:
+                assert [m.text for m in marks[:5]] == ["◎","○","▲","△","△"]
+            else:
+                assert all(m.text=="—" and m["data-auto-star"]=="false" for m in marks)
+        assert ("印判定済み" if ready else "印判定前") in doc.select_one(".dashboard-marks-status").text
+    assert [h["unified_ai_score_display"] for h in view] == [h["unified_ai_score_display"] for h in before]

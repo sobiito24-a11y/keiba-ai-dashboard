@@ -309,6 +309,7 @@ def update_material_reference(event_snapshot, race_id, result):
     additions={k:v for k,v in material_snapshot(result).items()
                if k==condition_key(result.race_mode) or v.get('calculation_context')=='same_day_saved_inputs_reference'}
     observations = getattr(result, "_display_evidence_observations", [])
+    mark_refresh = getattr(result, "_dashboard_mark_refresh", None)
     from .race_reference_archive import update_event
     event_snapshot, reference_changed = update_event(event_snapshot, race_id, result)
     result._reference_archive_changed = reference_changed
@@ -316,7 +317,7 @@ def update_material_reference(event_snapshot, race_id, result):
     observation = getattr(result, "_win_evidence_display", None)
     from .pedigree_reference import KEY as pedigree_key, valid, field_names
     pedigree = getattr(result, "_pedigree_import", None)
-    if not additions and not observations and not observation and not pedigree:
+    if not additions and not observations and not observation and not pedigree and not mark_refresh:
         return event_snapshot
     for original in event_snapshot.get('races',[]):
         if str(original.get('race_id')) != str(race_id):
@@ -334,14 +335,17 @@ def update_material_reference(event_snapshot, race_id, result):
             and (original.get(win_key) or {}).get("status") == "ready"
             and matches_observation(observation, (original.get("mobile_snapshot") or {}).get("independent_ai_v3") or {}, race_id)
         )
-        if not pending and not observations and not candidate_observation:
+        if not pending and not observations and not candidate_observation and not mark_refresh:
             return event_snapshot
         race=dict(original)
         if candidate_observation:
             race[DISPLAY_KEY] = copy.deepcopy(observation)
-        if observations:
+        if observations or mark_refresh:
             from .display_evidence_snapshot import KEY as display_key, append as append_display
+            from .dashboard_mark_refresh import KEY as mark_key
             race[display_key] = _json_ready(append_display(original, result, observations))
+            if mark_refresh:
+                race[display_key][mark_key] = copy.deepcopy(mark_refresh)
         if pending:
             prediction=dict(original.get('prediction_result') or {})
             debug=dict(existing)

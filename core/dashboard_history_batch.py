@@ -87,6 +87,10 @@ def refresh_race(race, prepare, state):
     if not observations:
         raise ValueError("観測対象なし")
     evidence = _json_ready(append(race, result, observations))
+    from .dashboard_mark_refresh import KEY as mark_key, status, receipt
+    marks_ready, _ = status(shown, rid, date, race, refreshed=True)
+    if marks_ready:
+        evidence[mark_key] = receipt(shown, rid, date)
     return evidence, dict(past_runs=total,
                           initial=f"{after['past_initial_position']}/{total}",
                           corner4=f"{after['past_corner4']}/{total}",

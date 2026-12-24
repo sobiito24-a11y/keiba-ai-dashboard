@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.24-dashboard-ver17-18"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.25-dashboard-ver17-19"
 
 
 def _render_race_update_actions(rid):
@@ -1765,7 +1765,7 @@ def _render_race_update_actions(rid):
                                  help="オッズ・馬体重・地方公式出馬表")
         detail_update = all_col.button("一括更新", key="race_update_all_"+rid,
                                        use_container_width=True, type="primary",
-                                       help="オッズ・馬体重・過去走・適性実績")
+                                       help="オッズ・馬体重・過去走・適性実績を照合して印を表示")
     return quick, detail_update
 
 
@@ -1803,7 +1803,7 @@ def render_game_prediction(result, *, show_header=False):
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "decision_evidence", "race_display_highlights", "runner_strengths", "race_explorer_columns", "race_explorer_cards", "course_evidence_comparison",
-                     "class_margin_comparison", "class_margin_newspaper", "lineup_four_axes", "position_lanes", "axis_panel", "race_compact_ui", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_auto_refresh", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_alternates", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
+                     "class_margin_comparison", "class_margin_newspaper", "lineup_four_axes", "position_lanes", "axis_panel", "race_compact_ui", "dashboard_mark_refresh", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_auto_refresh", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_alternates", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
             importlib.reload(importlib.import_module("core." + name))
         comparison_ui._dashboard_release_refreshed = release
     from core.game_race_ui import build_view, render_component, frame_number
@@ -2031,6 +2031,15 @@ def render_game_prediction(result, *, show_header=False):
         comparison_view = display_view(st, result, view, rid)
         from core.runner_strengths import apply_e
         comparison_view = apply_e(comparison_view)
+    from core.dashboard_mark_refresh import receipt as mark_receipt, status as mark_status
+    mark_date = result.race_info.get("race_date") or result.race_info.get("date")
+    mark_archive = same_race[0] if len(same_race) == 1 else {}
+    marks_ready, marks_note = mark_status(view, rid, mark_date, mark_archive, refreshed=detail_update)
+    if detail_update and marks_ready:
+        result._dashboard_mark_refresh = mark_receipt(view, rid, mark_date)
+    # Mark readiness is UI metadata only; keep the source view unchanged.
+    comparison_view = [dict(h, dashboard_marks_ready=marks_ready,
+                            dashboard_marks_note=marks_note) for h in comparison_view]
     # Banner-only forecast reading; no mutation of view, saved inputs, or scores.
     comparison_view = [dict(h, compact_banner_pace=banner_pace) for h in comparison_view]
     final_banner = race_banner(comparison_view,rid)
