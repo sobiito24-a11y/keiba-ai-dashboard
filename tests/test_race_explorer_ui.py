@@ -678,7 +678,7 @@ def test_comparison_group_tabs_have_common_evidence_and_keep_optional_ai_fields(
     assert not lineup.select(".runner-strengths")
     assert COMPARISON_UI_RELEASE in lineup.select_one(".comparison-release").text
     radios = lineup.select('input[name="lineup-view"]')
-    assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "recent", "position", "matchup"]
+    assert [r["value"] for r in radios] == ["all", "summary", "power", "fit", "course", "distance"] + (["training"] if mode == "jra" else []) + ["recent", "position", "matchup"]
     assert [r["value"] for r in radios if r.has_attr("checked")] == ["all"]
     for key in ("no", "name", "odds", "ability", "evidence_ai_points", "evidence_formal_rank"):
         assert lineup.select_one(f'th[data-column="{key}"]')["data-view-group"] == "common"
@@ -1687,7 +1687,8 @@ def test_single_score_display_keeps_score_and_defaults_to_horse_number(mode):
     assert not doc.select_one("#course-research-best")
     assert not {"rank","evidence_formal_rank","evidence_ai_points","evidence_base_mix"} & {x["value"] for x in lineup.select("#lineup-sort option")}
     labels = ["AI 4番手","AI 2番手","AI 3番手","AI 6番手","AI 1番手","AI 5番手","取消・除外"]
-    assert [x.text for x in lineup.select(".horse-ai-evaluation")] == labels
+    assert not lineup.select(".horse-ai-evaluation")
+    assert [x.text for x in lineup.select(".horse-status")] == ["取消・除外"]
     assert not lineup.select(".horse-gauge-track,.horse-gauge-fill,.horse-gauge-value")
     assert "AI点 80.0" not in lineup.text
     payload=json.loads(doc.select_one("#race-data").string)
@@ -1699,7 +1700,7 @@ def test_single_score_display_keeps_score_and_defaults_to_horse_number(mode):
     for fallback in (safe_recovery_rows,emergency_recovery_rows):
         rows=fallback(shown)
         assert [str(x["馬番"]) for x in rows]==order
-        assert [x["AI評価"] for x in rows] == labels
+        assert all("AI評価" not in x for x in rows)
         assert all("AI点" not in x and "印" not in x for x in rows)
     assert shown==before
 
@@ -1710,12 +1711,12 @@ def test_unified_score_missing_does_not_fall_back_to_legacy_gauge():
     doc=BeautifulSoup(document(annotate_view(view,{"status":"unavailable","rows":[]}),info["race_id"]),"html.parser")
     lineup=doc.select_one("#lineup-workspace")
     assert len(lineup.select("tbody tr[data-horse]"))==6
-    assert [x.text for x in lineup.select(".horse-ai-evaluation")] == ["AI 未算出"]*6
+    assert not lineup.select(".horse-ai-evaluation")
     assert not lineup.select(".horse-gauge-track,.horse-gauge-value")
     from core.game_race_ui import safe_recovery_rows, emergency_recovery_rows
     shown=annotate_view(view,{"status":"unavailable","rows":[]})
     for fallback in (safe_recovery_rows,emergency_recovery_rows):
-        assert [x["AI評価"] for x in fallback(shown)] == ["AI 未算出"]*6
+        assert all("AI評価" not in x for x in fallback(shown))
     assert not lineup.select(".unified-forecast-mark")
 
 
@@ -1920,11 +1921,11 @@ def test_pickup_facts_thresholds_and_missing_data():
                nar_body_weight_min=470, nar_body_weight_max=500,
                nar_body_weight_paired_count=2)
     assert pickup_facts(row, 3)["star"] is None
-    assert pickup_facts(row, 4) == dict(star=2, corner=4, last="3着", checks=[])
+    assert pickup_facts(row, 4) == dict(star=2, corner=4, last="3着", checks=["連対時の範囲から14kg外（上限比 +14kg）"])
     row.update(rest_days=70, nar_body_weight=515, run_latest_finish="13着")
     facts = pickup_facts(row, 4)
     assert facts["last"] is None
-    assert facts["checks"] == ["休み明け 70日", "連対時の範囲から15kg外"]
+    assert facts["checks"] == ["休み明け 70日", "連対時の範囲から15kg外（上限比 +15kg）"]
     assert pickup_facts({}, 0)["corner"] is None
     assert pickup_facts({}, 0)["checks"] == []
     from core.axis_panel import evidence
@@ -1962,6 +1963,55 @@ def test_regional_main_table_survives_secondary_panel_failure(monkeypatch):
     html = ui.cached_lineup_document(session, view, info["race_id"], None, None, None, None)
     doc = BeautifulSoup(html, "html.parser")
     assert len(doc.select("#lineup-workspace .explorer-table tbody tr[data-horse]")) == 11
-    assert len(doc.select(".horse-ai-evaluation")) == 11
+    assert not doc.select(".horse-ai-evaluation")
     assert doc.select_one("#lineup-sort") and doc.select_one("#race-data")
     assert "_compact_lineup_document_195" not in session
+
+
+@pytest.mark.parametrize("mode", ["jra","nar"])
+@pytest.mark.parametrize("kg,lo,hi,count,warn", [
+    (469,470,500,2,True), (470,470,500,2,False), (500,470,500,2,False),
+    (501,470,500,2,True), (514,470,500,2,True), (515,470,500,2,True),
+    (501,470,500,1,False), (501,470,500,0,False), (None,470,500,2,False),
+    (501,None,500,2,False), (501,500,470,2,False),
+    (501,470,500,None,True), (501,500,500,None,False), (501,500,500,2,True),
+])
+def test_ver11_weight_warning_same_in_all_horses_and_pickup(mode, kg, lo, hi, count, warn):
+    from core.decision_evidence import body_range_warning
+    from core.axis_panel import pickup_facts
+    from core.lineup_four_axes import compare
+    from core.race_display_highlights import highlight
+    key = mode + "_body_weight"
+    row = {key:kg, key+"_min":lo, key+"_max":hi, key+"_paired_count":count}
+    warning = body_range_warning(row,key)
+    assert bool(warning) is warn
+    _, notes = compare({"1":row})
+    assert ("axis-watch" in notes["1"]) is warn
+    assert bool(pickup_facts(row,4)["checks"]) is warn
+    assert (highlight({"mode":mode},row,key)[0]=="focus-risk") is warn
+    if warn:
+        assert warning in notes["1"]
+        assert pickup_facts(row,4)["checks"] == [warning]
+    assert not body_range_warning(dict(row,withdrawn=True),key)
+
+
+@pytest.mark.parametrize("mode",["jra","nar"])
+def test_ver11_tabs_and_weight_warning_html(mode):
+    _,_,info,view=field(mode,6)
+    from core.unified_ai_score import annotate_view
+    shown=annotate_view(view,{"status":"ready","rows":[{"no":int(h["no"]),"name":h["name"],"score":70-int(h["no"])} for h in view]})
+    shown[0][mode+"_body_weight_research"]={"current_kg":501,"change_kg":0,"paired_min_kg":470,"paired_max_kg":500,"paired_count":2}
+    before=deepcopy(shown)
+    doc=BeautifulSoup(document(shown,info["race_id"]),"html.parser")
+    assert doc.select_one("#lineup-view-course") and doc.select_one("#lineup-view-distance")
+    assert bool(doc.select_one("#lineup-view-training")) == (mode=="jra")
+    assert not doc.select(".horse-ai-evaluation")
+    cell=doc.select_one(f'tr[data-horse="1"] td.col-{mode}_body_weight')
+    assert "focus-risk" in cell["class"]
+    assert "1kg外" in cell["title"]
+    assert "1kg外" in cell.select_one(".body-range-warning").text
+    assert all(not e.has_attr("open") for e in doc.select(".lineup-explanation"))
+    data=json.loads(doc.select_one("#axis-panel")["data-source"])
+    assert "連対時の範囲から1kg外（上限比 +1kg）" in data["rows"][0]["pick"]["checks"]
+    assert data["rows"][0]["ai"] == 1
+    assert shown==before

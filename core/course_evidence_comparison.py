@@ -269,7 +269,7 @@ def live_projection(view, schema, cells):
     if active(view):
         # Retain factual indices and observed race materials, not alternate
         # model rankings or research candidates. Internal score stays intact;
-        # the full-field display rank is sortable and shown under the horse name.
+        # the full-field display rank stays sortable but is not shown under the horse name.
         retired = {"rank","score","reference_score","current_form_rank","current_form_review",
                    "nar_hybrid_score","nar_hybrid_rank","nar_hybrid_reason",
                    "ai_memo","frozen_review","frozen_review_reason",

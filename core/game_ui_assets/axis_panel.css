@@ -88,3 +88,5 @@
 #axis-panel .ax-pair b{color:#476175;font-size:12px}
 #axis-panel .ax-pair .ax-horse{margin:4px 0}
 @media(max-width:600px){#axis-panel .ax-pair{grid-template-columns:1fr}}
+
+#axis-panel small.ax-caution,#axis-panel .ax-pick small.ax-caution{color:#972e20;background:#ffede9;border-radius:3px;padding:2px 4px;overflow-wrap:anywhere}

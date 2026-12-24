@@ -125,7 +125,7 @@ def test_readable_opponent_comparisons():
     assert '全頭中央値（2）±0' in compare({i:dict(ability=v) for i,v in enumerate([2,1,3])})[1][0]
 
 
-@pytest.mark.parametrize('kg,alert', [(477,True),(478,False),(482,False),(522,False),(528,False),(532,False),(533,True)])
+@pytest.mark.parametrize('kg,alert', [(477,True),(478,True),(482,True),(491,True),(492,False),(500,False),(518,False),(519,True),(522,True),(528,True),(532,True),(533,True)])
 def test_body_attention_uses_distance_outside_band(kg,alert):
     from core.lineup_four_axes import compare
     row = dict(jra_body_weight=kg,jra_body_weight_min=492,jra_body_weight_max=518,
@@ -147,3 +147,23 @@ def test_flow_board_separates_forecasts_and_excludes_withdrawals():
     assert '未取得' in doc.select_one('.flow-s1 [data-flow-no="1"]').text
     assert [x['data-flow-no'] for x in doc.select('.flow-stat:first-of-type button')] == ['4','3','2']
     assert cells == original
+
+
+def test_ver11_existing_negative_evidence_not_invented():
+    from core.decision_evidence import existing_negative_evidence, comparison_warnings
+    from core.axis_panel import pickup_facts
+    from core.lineup_four_axes import compare
+    from core.race_display_highlights import highlight
+    horse={"mode":"jra","training":"C","candidate_evidence":{
+        "minus":["展開：コース傾向と脚質（S想定）","調教C"],
+        "audit":{"development":{"source":"course_development_mark/reason","facts":"S想定","reason":"コース傾向と脚質","bias":"前有利"}}}}
+    row={"style":"差","weight_delta":2,"rest_days":70,"existing_negative_evidence":existing_negative_evidence(horse)}
+    warnings=comparison_warnings(row)
+    assert len(warnings)==4
+    assert pickup_facts(row,4)["checks"] == warnings
+    assert all(x in compare({"1":row})[1]["1"] for x in warnings)
+    assert highlight(horse,row,"style")[0]=="focus-risk"
+    horse["candidate_evidence"]["audit"]={}
+    assert existing_negative_evidence(horse)==["調教C"]
+    assert comparison_warnings({"style":"逃","corner":1})==[]
+    assert not comparison_warnings(dict(row,withdrawn=True))

@@ -29,11 +29,11 @@
   const layer = r => ranks ? ranks.get(r.no).layer : r.layer;
   const high = n => n >= 1 && n <= 3;
   const conditions = [
-    ['純能力上位・AI4位以下','純能力3位以内',r => high(r.pure) && ai(r)>=4, r => '純能力'+r.pure+'位・AI'+ai(r)+'位'],
-    data.centralFlat?['中央追加','AI4〜6位・好材料2つ以上',r=>classify(r)?.group===6,r=>'中央追加・AI'+ai(r)+'位']:
+    ['純能力上位・AI4位以下','純能力3位以内',r => high(r.pure) && ai(r)>=4, r => '純能力'+r.pure+'位'],
+    data.centralFlat?['中央追加','AI4〜6位・好材料2つ以上',r=>classify(r)?.group===6,()=> '中央追加']:
     ['前走中央で6着以下','地方出走・純能力3位以内',r => high(r.pure) && r.prev,r => '前走'+r.prev],
     ['休み明けの上位馬','70日以上・純能力3位以内',r => high(r.pure) && r.rest>=70,r => '休み明け '+r.rest+'日'],
-    ['3層AIで上位に浮上','AI4〜6位・3層AI3位以内',r => ai(r)>=4 && ai(r)<=6 && high(layer(r)),r => '3層AI '+layer(r)+'位'],
+    ['3層AIで上位に浮上','AI4〜6位・3層AI3位以内',r => ai(r)>=4 && ai(r)<=6 && high(layer(r)),()=> '3層AI上位'],
     ['適性・展開（参考）','AI4位以下・同条件＋4角＋末脚',r => ai(r)>=4 && r.match===true,()=> '適性・展開／参考']
   ];
   function node(parent, tag, text, cls) {
@@ -133,7 +133,6 @@
       const side=node(pair,'div');
       node(side,'b',r===add?'追加候補':hold?'残す馬':'入れ替えると外れる馬');
       horseLabel(side,r);
-      node(side,'small','AI '+ai(r)+'位'+(layer(r)?' ／ 3層AI '+layer(r)+'位':''));
       if(r===add) {
         for(const w of watch(r)) node(side,'small',w.kind+'　'+w.why);
       } else {
@@ -153,10 +152,10 @@
       const group=groups.get(r.no), top=high(layer(r));
       const extra=watch(r).map(w=>w.kind==='上昇注目馬'?'上昇':'展開');
       if(group===undefined && !top && !extra.length) return;
-      const text=[shortLabels[group],...extra,top?'3層'+layer(r)+'位':''].filter(Boolean).join('・');
+      const text=[shortLabels[group],...extra,top?'3層上位':''].filter(Boolean).join('・');
       const badge=node(btn,'em',text,'flow-rating');
       badge.dataset.role=group??'layer';
-      badge.title=(labels[group]||'')+(group>=3?'（参考）':'')+(layer(r)?'　3層AI '+layer(r)+'位':'');
+      badge.title=(labels[group]||'')+(group>=3?'（参考）':'')+(top?'　3層AI上位':'');
       btn.insertBefore(badge,btn.querySelector('small'));
     });
   }
@@ -189,7 +188,7 @@
       const title=node(card,'div');
       node(title,'span',labels[group]+(group>=3?'・参考':''));
       horseLabel(title,r);
-      node(card,'small','AI '+ai(r)+'位'+(layer(r)?'　3層AI '+layer(r)+'位':''));
+      node(card,'small',r.form?.[r.form.length-1] || '当日馬体重未取得');
       node(card,'div',notes.join(' ／ '),'ax-pick-notes');
       const caveats=[...r.pick.checks];
       if(r.rest>=70 && !caveats.some(t=>t.startsWith('休み明け'))) caveats.push('休み明け '+r.rest+'日');
@@ -243,17 +242,16 @@
     const headers=['馬番・馬名','純能力','適性','状態','展開','注目理由'];
     const head=node(list,'div',null,'ax-grid ax-header');
     headers.forEach(h=>node(head,'b',h));
-    const rank = n => n ? n+'位':'—';
     for(const r of shown){
       const entry=node(list,'details',null,'ax-entry');
       const grid=node(entry,'summary',null,'ax-grid');
       const id=node(grid,'div');
       horseLabel(id,r);
-      node(id,'small','AI '+rank(ai(r))+(layer(r)?'　3層AI '+rank(layer(r)):''));
       [r.power,r.fit,r.form,r.pace].forEach((lines,i)=>{
         const cell=node(grid,'div');
         node(cell,'span',headers[i+1],'ax-mobile');
         lines.forEach((s,j)=>node(cell,j?'small':'b',s));
+        if(i===2) for(const check of r.pick.checks) node(cell,'small',check,'ax-caution');
       });
       const badges=node(grid,'div');
       const pick=classify(r);
@@ -264,7 +262,7 @@
       for(const w of watch(r)) node(badges,'span',w.kind+'　'+w.why,'ax-note');
       conditions.forEach((c,i)=>{ if(!(data.centralFlat && i===1) && c[2](r)) node(badges,'span',c[3](r),'ax-c'+i); });
       if (badges.childElementCount) {
-        if (high(layer(r)) && !conditions[3][2](r)) node(badges,'span','3層AI '+layer(r)+'位','ax-c3');
+        if (high(layer(r)) && !conditions[3][2](r)) node(badges,'span','3層AI上位','ax-c3');
         r.materials.forEach(v=>node(badges,'span',v,'ax-note'));
       }
       if(!badges.childElementCount) badges.textContent='—';

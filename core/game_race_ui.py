@@ -410,7 +410,7 @@ def recovery_rows(view):
     from .running_evidence import summarize, display_counts
     cells=records(view,career=True)
     rows=[]
-    from .unified_ai_score import active, displayed_score
+    from .unified_ai_score import active
     score_mode=active(view)
     for h in sorted(view,key=lambda h: horse_number_order(cells[str(h["no"])])):
         row=cells[str(h["no"])]
@@ -422,20 +422,15 @@ def recovery_rows(view):
             r={k:row.get(key+"_"+k) for k in ("finish_time","past_late3f_seconds","past_late3f_rank","past_late3f_field")}
             return " / ".join(v for v in (r["finish_time"],late_label(r)) if v) or "未取得"
         late, front = display_counts(summarize(h))
-        rows.append({"馬番":h["no"],"馬名":h["name"],"末脚":late,"先行粘り":front,
+        body_key = "jra_body_weight" if h.get("mode") == "jra" else "nar_body_weight"
+        rows.append({"馬番":h["no"],"馬名":h["name"],"状態":"取消・除外" if row.get("withdrawn") else "",
+                     "馬体重":show(body_key),"連対時馬体重":show("body_range_status"),"末脚":late,"先行粘り":front,
                      "3走前タイム・上がり":recent_clock("run_old"),"2走前タイム・上がり":recent_clock("run_middle"),"前走タイム・上がり":recent_clock("run_latest"),
                      "純能力":show("ability"),"条件適性・確認事項":show("condition_attention")+" / "+show("condition_attention_note"),"同会場":show("record_venue"),
                      "同距離":show("record_distance"),"同場同距離":show("record_venue_distance"),
                      "前走着順":show("run_latest_finish"),"前走クラス":show("run_latest_class"),
                      "4・5走前の同条件好走":" / ".join(f"{d.month}/{d.day} {klass} {finish}" for d,finish,klass in earlier_condition_rows(h)) or "—"})
-    if score_mode:
-        scores = {str(h["no"]): displayed_score(h) for h in view}
-        ranks = ai_evaluation_ranks(scores)
-        withdrawals = {str(h["no"]) for h in view
-                       if h.get("withdrawn") is True or h.get("odds") == "取消・除外"}
-        rows = [{"AI評価": ai_evaluation_label(ranks.get(str(row["馬番"])), str(row["馬番"]) in withdrawals),
-                 **row} for row in rows]
-    elif view and all("unified_mark_display" in h for h in view):
+    if not score_mode and view and all("unified_mark_display" in h for h in view):
         marks = {str(h["no"]): h["unified_mark_display"] for h in view}
         rows = [{"印": marks[str(row["馬番"])].get("mark") or ("未算出" if marks[str(row["馬番"])].get("status") != "ready" else ""), **row} for row in rows]
     return rows
@@ -446,19 +441,14 @@ def emergency_recovery_rows(view):
     # The emergency path deliberately does not import optional model modules.
     if view and all("unified_ai_score_display" in h for h in view):
         rows=[]
-        scores={}
         for h in view:
             no=str(h.get("no") or "")
-            p=h.get("unified_ai_score_display") or {}
-            v=p.get("score") if isinstance(p,dict) and p.get("status")=="ready" else None
             withdrawn = h.get("odds")=="取消・除外" or h.get("withdrawn") is True
-            scores[no] = None if withdrawn else v
             rows.append((int(no) if no.isdecimal() else 999, withdrawn,
                          {"馬番":no,"馬名":str(h.get("name") or "未取得"),
                           "純能力":str(h.get("ability") or "未取得"),
                           "騎手":str(h.get("jockey") or "未取得"),"単勝":str(h.get("odds") or "未取得")}))
-        ranks = ai_evaluation_ranks(scores)
-        return [{"AI評価": ai_evaluation_label(ranks.get(row["馬番"]), withdrawn), **row}
+        return [dict(row, 状態="取消・除外") if withdrawn else row
                 for _, withdrawn, row in sorted(rows,key=lambda x:x[0])]
     result = []
     order = {"◎": 1, "○": 2, "▲": 3, "△": 4, "☆": 5}

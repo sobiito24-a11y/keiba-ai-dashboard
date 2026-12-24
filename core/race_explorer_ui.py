@@ -107,10 +107,12 @@ def _cell(horse, cells, key):
         title = ('保存脚質：'+(saved if style_key else '未取得')
                  +'｜序盤予測：'+(str(start) if start is not None else '未取得')
                  +'｜4角予測：'+(str(corner) if corner is not None else '未取得'))
+        warning = next((x for x in (cells.get("existing_negative_evidence") or []) if x.startswith("展開：")), "")
+        warning_html = ('<small class="body-range-warning">'+plain(warning)+'</small>') if warning else ''
         return ('<span class="running-style-cell" title="'+plain(title)+'">'
                 '<span class="running-style-squares" aria-label="保存脚質 '+plain(
                     descriptions.get(style_key, '未取得'))+'">'+squares+'</span>'
-                '<small class="running-style-position">'+positions+'</small></span>')
+                '<small class="running-style-position">'+positions+'</small>'+warning_html+'</span>')
     if key == 'corner':
         main = value(item)+'番手' if item is not None else '<span class="missing-cell">未取得</span>'
         saved_rank = cells.get('ability_rank')
@@ -184,6 +186,8 @@ def _cell(horse, cells, key):
     if key == 'popularity':
         return value(item)+'番人気' if item is not None else '<span class="missing-cell">未取得</span>'
     if key in ('nar_body_weight', 'jra_body_weight'):
+        from .decision_evidence import body_range_warning
+        warning = body_range_warning(cells, key)
         delta = cells.get(key + '_change')
         label = cells.get(key + '_change_label')
         sign = f'({int(delta):+d})' if delta is not None else ('('+plain(label)+')' if label else '')
@@ -197,7 +201,7 @@ def _cell(horse, cells, key):
                    if item is not None else '<span class="missing-cell">未取得</span>')
         return ('<span class="nar-bodyweight-inline">'
                 '<strong>' + current + '</strong>'
-                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+('<small>'+value(cells.get('body_range_status'))+'</small>' if cells.get('body_range_status') else '')+('</span>'))
+                '<small class="nar-bodyweight-paired">連対時 ' + plain(paired) + '</small>'+scope_note+('<small class="body-range-warning">'+plain(warning)+'</small>' if warning else ('<small>'+value(cells.get('body_range_status'))+'</small>' if cells.get('body_range_status') else ''))+('</span>'))
     if key in ('prior_class_context', 'saved_body_weight') and item:
         return ''.join('<small>'+value(part)+'</small>' for part in str(item).split('／'))
     if key == 'rest_days':
@@ -285,7 +289,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.22-lineup-recovery-2"
+COMPARISON_UI_RELEASE = "2026.12.24-dashboard-ver11-1"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -295,6 +299,9 @@ _VIEW_FIELDS = {
     "recent": frozenset(("run_old", "run_middle", "run_latest", "average", "maximum",
                          "rest_days", "layoff_history", "prior_class_context", "training", "weight", "weight_delta", "class_attention", "evidence_late_count", "evidence_clock", "evidence_class")),
     "position": frozenset(("style", "jockey", "jockey_change", "weight", "weight_delta", "evidence_late_count")),
+    "course": frozenset(("course", "star", "career_course", "record_venue_distance", "evidence_class", "evidence_clock")),
+    "distance": frozenset(("distance", "star", "away", "record_venue_distance", "weight", "weight_delta")),
+    "training": frozenset(("training", "rest_days", "layoff_history", "weight", "weight_delta", "run_latest")),
 }
 
 
@@ -607,20 +614,15 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False):
     forecast_status = lineup_mark_status(view, cells)
     has_forecast = forecast_status is not None
     from .unified_ai_score import active
-    from .game_race_ui import ai_evaluation_label
     score_mode = active(view)
     default_sort = "no"
     axis_notice = ('<p class="unified-axis-notice" role="status" style="font-size:16px;font-weight:800;padding:8px 0">◎ 本命不在 — 軸信頼性の条件未達（取消を含む）</p>' if forecast_status == "no_axis" else
                    '<p class="unified-axis-notice" role="status">統一印未算出 — 本命不在とは区別します。</p>' if forecast_status == "unavailable" else '')
     if score_mode:
         axis_notice = ""
-        gauge_html = {
-            no: '<span class="horse-ai-evaluation'+
-                (' horse-ai-evaluation-missing' if row.get("unified_ai_display_rank") is None else '')+
-                '">'+plain(ai_evaluation_label(row.get("unified_ai_display_rank"), bool(row.get("withdrawn"))))+'</span>'
-            for no,row in cells.items()
-        }
-        gauge_legend = '<p class="horse-gauge-legend">馬名下：<strong>AI評価順</strong>（出走・算出済み馬内の相対順位。人気・確率とは異なります）</p>'
+        gauge_html = {no: ('<small class="horse-status">取消・除外</small>' if row.get("withdrawn") else "")
+                      for no, row in cells.items()}
+        gauge_legend = '<p class="horse-gauge-legend">AI評価順の並び替えは利用できます。馬名下のAI順位表示を省略しています。</p>'
     elif has_forecast:
         gauge_html = {no: "" for no in cells}
         forecast_ready = forecast_status in ("axis", "no_axis")
@@ -709,14 +711,20 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False):
             '<fieldset class="lineup-view-tabs"><legend>比較項目</legend>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-all" value="all" checked><span>全項目</span></label>'
             '<button type="button" id="axis-launch" aria-controls="axis-panel" aria-expanded="false">4軸比較 ▾</button>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-summary" value="summary"><span>総合比較</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-summary" value="summary"><span>基本・最終評価</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-power" value="power"><span>純能力</span></label>'
             '<label><input type="radio" name="lineup-view" id="lineup-view-fit" value="fit"><span>適性・騎手</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-course" value="course"><span>コース</span></label>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-distance" value="distance"><span>距離</span></label>'
+            + ('<label><input type="radio" name="lineup-view" id="lineup-view-training" value="training"><span>調教</span></label>' if view and view[0].get("mode") == "jra" else '') +
             '<label><input type="radio" name="lineup-view" id="lineup-view-recent" value="recent"><span>状態・近走</span></label>'
-            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>展開・脚質</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
+            '<label><input type="radio" name="lineup-view" id="lineup-view-position" value="position"><span>4角・展開</span></label><label><input type="radio" name="lineup-view" id="lineup-view-matchup" value="matchup"><span>対戦表</span></label></fieldset>'
             '</div>'
             +('' if table_only else panel_html(view, cells, race_key))+
-            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は連対時の上限・下限から15kg以上外れた場合）。灰色は未確認。AI評価は変わりません。</div>'
+            '<details class="lineup-explanation"><summary>比較の見方・赤色警告の条件</summary>'
+            '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は確認できる連対時の範囲から1kg以上外れた場合。連対実績1走・不明な範囲・当日未取得は警告なし）。灰色は未確認。AI評価は変わりません。</div>'
+            '</details>'
+
             +('' if table_only else lanes_html(view, cells))+
             '<details class="column-filters" id="lineup-filters" data-persist-panel><summary>列で絞り込む <span id="filter-count">条件なし</span></summary><div class="column-filter-editor">'
             '<label>対象列 <select id="filter-column">'+_options(schema)+'</select></label>'
@@ -727,8 +735,9 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False):
             '<button type="button" id="add-column-filter">この条件を適用</button><button type="button" id="clear-column-filters">絞り込み全解除</button></div><p id="column-filter-error" role="status" aria-live="polite"></p>'
             '<p class="help">複数の列を組み合わせられます。間隔は日数、過去走は指数範囲と開催条件で指定できます。未取得は並び順にかかわらず末尾です。</p></details>'
             '<div id="active-column-filters" aria-label="適用中の絞り込み"></div>'
-            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認。左・右回りの数値に付く「※」は確認できた出走分のみを示します。<br><span class="display-focus-legend">青＝注目実績　橙＝注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
-            +gauge_legend+win_legend(view)+review_html(view, basis="unified")
+            '<details class="lineup-explanation"><summary>実績・勝率・並び順の説明</summary>'
+            '<p class="lineup-record-legend">実績：1着－2着－3着－着外（開催日前までの通算）　0-0-0-0＝該当なし／未取得＝未確認。左・右回りの数値に付く「※」は確認できた出走分のみを示します。<br><span class="display-focus-legend">青＝注目実績　赤＝警告・注意　灰青＝条件確認　性齢色＝年齢識別（加点なし）</span></p>'
+            +gauge_legend+win_legend(view)+'</details>'+review_html(view, basis="unified")
             +central_note+
             '<p id="lineup-empty" class="no-data" hidden>条件に合う馬がいません。絞り込みを解除するか、全頭表示に切り替えてください。</p>'
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'

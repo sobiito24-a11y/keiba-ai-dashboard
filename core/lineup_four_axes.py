@@ -3,6 +3,7 @@ from statistics import median
 from decimal import Decimal
 from html import escape
 from math import isfinite
+from .decision_evidence import comparison_warnings
 
 
 def numeric(v):
@@ -78,19 +79,7 @@ def compare(cells):
         rank = row.get('star_rank')
         if stars >= 4 and numeric(row.get('star')) and numeric(rank) and 1 <= rank <= 3:
             labels.append(('good', f'★同条件{rank:g}位'))
-        if numeric(row.get('rest_days')) and row['rest_days'] >= 70:
-            labels.append(('watch',f"休み明け・{row['rest_days']}日ぶり"))
-        # Distance from the published top-two band, not change from last start.
-        for key in ('nar_body_weight', 'jra_body_weight'):
-            kg, lo, hi = (row.get(key+suffix) for suffix in ('', '_min', '_max'))
-            if not all(map(numeric, (kg, lo, hi))) or lo > hi:
-                continue
-            n = row.get(key+'_paired_count')
-            if n in (0, 1) or (lo == hi and n is None):
-                continue
-            if max(kg-hi, lo-kg) >= 15:
-                labels.append(('watch', f'連対時{"上限" if kg>hi else "下限"}比 {kg-hi if kg>hi else kg-lo:+g}kg'))
-                break
+        labels.extend(('watch', warning) for warning in comparison_warnings(row))
         if not any(numeric(row.get(k)) for k in ('nar_body_weight','jra_body_weight')):
             labels.append(('missing','当日体重未確認'))
         if not numeric(row.get('corner')):
