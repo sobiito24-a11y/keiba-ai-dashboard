@@ -277,3 +277,22 @@
 .race-explorer #compact-lineup .running-style-square{display:grid;place-items:center;box-sizing:border-box;width:20px;height:21px;border:1px solid #c4d1db;border-radius:3px;background:#fff;color:#66788a;font-size:12px;font-weight:600;line-height:1}
 .race-explorer #compact-lineup .running-style-square-active{background:#254b65;border-color:#254b65;color:#fff;font-weight:800}
 @media(min-width:1000px){.race-explorer #compact-lineup .running-style-square{width:23px;height:24px;font-size:14px}}
+
+/* Body range and previous-weight difference are independent visual signals. */
+.race-explorer #compact-lineup .compact-weight-good{color:#075e59;background:#d9f2ed;border-radius:4px;padding:2px 5px;white-space:nowrap}
+.race-explorer #compact-lineup .compact-weight-delta-large{color:#944100;background:#ffecd3;border-radius:4px;padding:2px 4px;white-space:nowrap}
+
+/* Prior class results are compact, aligned and readable without long prose. */
+.race-explorer #compact-lineup .compact-prior-classes{display:grid;gap:4px;text-align:left}
+.race-explorer #compact-lineup .compact-prior-row{display:grid;grid-template-columns:3.1em minmax(0,1fr) auto;align-items:center;gap:6px;border-bottom:1px solid #e1e7ef;padding:3px 0;font-size:clamp(11px,.82vw,15px)}
+.race-explorer #compact-lineup .compact-prior-row:last-child{border-bottom:0}
+.race-explorer #compact-lineup .compact-prior-row>span,.race-explorer #compact-lineup .compact-prior-note{color:var(--paper-muted);font-size:.9em}
+.race-explorer #compact-lineup .compact-prior-row>b{font-weight:600;overflow-wrap:anywhere}
+.race-explorer #compact-lineup .compact-prior-finish{white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-explorer #compact-lineup .compact-prior-top{color:#075e59}
+
+/* Highlight only validated finishing-speed rank, not the underlying time. */
+.race-explorer #compact-lineup .compact-late-rank{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.race-explorer #compact-lineup .compact-late-first{color:#c02622}
+.race-explorer #compact-lineup .compact-late-second{color:#a64900}
+.race-explorer #compact-lineup .compact-late-third{color:#2457a7}

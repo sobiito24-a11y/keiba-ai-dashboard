@@ -7,7 +7,7 @@ import re
 from .race_explorer_common import plain, value, number_badge
 from .prediction_table_ui import number
 from .prestart_display import KEY, PLACE_KEY
-from .decision_evidence import comparison_warnings, body_range_warning
+from .decision_evidence import comparison_warnings, body_range_warning, body_range_departure
 from .candidate_profile import day
 from .past_clock_evidence import facts as clock
 
@@ -173,12 +173,16 @@ def recent_box(h,row,key,label):
     comparison=('<span class="compact-class-relation class-relation-'+kind+'" title="今回クラスとの番組上の比較">'+plain(relation)+'</span>') if relation else ''
     finish_line='<small class="compact-sub compact-finish">'+text(finish)+margin_html(row.get(key+'_margin'),finish)+'</small>'
     class_line='<small class="compact-sub compact-class">'+text(cls)+(' '+comparison if comparison else '')+'</small>'
+    late_label='上り '+(f'{late:g}' if late is not None else '—')
+    late_rank=f' ({rank}/{field})' if rank is not None else ' (順位—)'
+    late_color={1:'first',2:'second',3:'third'}.get(rank)
+    late_line='<small class="compact-sub">'+plain(late_label)+(
+        '<span class="compact-late-rank compact-late-'+late_color+'">'+plain(late_rank)+'</span>' if late_color else plain(late_rank))+'</small>'
     return ('<div class="compact-recent-box">'+n(row.get(key))+mark_html(h,r)
             +finish_line+class_line
             +sub(str(r.get('date',''))[-5:]+' '+str(r.get('venue') or '—'))
             +sub(str(r.get('surface') or '')+str(r.get('distance') or '—')+' '+str(observed['finish_time'] or '—'))
-            +sub('上り '+(f'{late:g}' if late is not None else '—')+
-                 (f' ({rank}/{field})' if rank is not None else ' (順位—)'))
+            +late_line
             +sub('序/4角 '+str(initial if initial is not None else '—')+'/'+str(corner if corner is not None else '—'))+'</div>')
 
 def history(h):
@@ -198,7 +202,7 @@ def history(h):
         out.append(r)
     return out
 
-def body_info(row,key):
+def body_info(row,key,*,table=False):
     current=number(row.get(key));delta=number(row.get(key+'_change'))
     low,high=number(row.get(key+'_min')),number(row.get(key+'_max'))
     rng=f'{low:g}〜{high:g}kg' if low is not None and high is not None else '—'
@@ -207,6 +211,24 @@ def body_info(row,key):
           '（'+str(row[key+'_change_label'])+'）' if row.get(key+'_change_label') else '')
     warning=body_range_warning(row,key)
     status=row.get('body_range_status')
+    if table:
+        # Separate the verified historical range from the current change.
+        # The red range warning threshold is unchanged (strictly >10kg).
+        inside=(not row.get('withdrawn') and body_range_departure(
+            row.get(key),row.get(key+'_min'),row.get(key+'_max'),count)==0)
+        large=(not row.get('withdrawn') and current is not None and delta is not None and abs(delta)>=10)
+        actual='<b class="compact-number">'+(
+            '<span class="compact-weight-good" title="確認済み連対時範囲内">'+plain(f'{current:g}kg')+'</span>'
+            if inside else plain(f'{current:g}kg') if current is not None else '当日未取得')
+        if current is not None and sign:
+            actual+=(' <span class="compact-weight-delta-large" title="前走比 ±10kg以上">'+plain(sign)+'</span>'
+                     if large else plain(sign))
+        actual+='</b>'
+        # Keep the range itself; the verbose provenance/reference lines remain
+        # available in the horse detail. A genuine range warning stays visible.
+        concise_status=status if status not in ('連対時範囲内','連対実績1走・参考','連対時の参考値') else None
+        return ('<div class="compact-body-info">'+actual+sub('連対時 '+rng)+
+                ('<small class="compact-warning">'+plain(warning)+'</small>' if warning else sub(concise_status) if concise_status else '')+'</div>')
     return ('<div class="compact-body-info">'+n(f'{current:g}kg'+sign if current is not None else '当日未取得')
             +sub('連対時 '+rng)+(sub(str(scope or '参考')+('・'+str(count)+'走' if count is not None else '')) if scope or count is not None else '')
             +('<small class="compact-warning">'+plain(warning)+'</small>' if warning else sub(status))
@@ -314,6 +336,24 @@ def detail(h,row,legacy=''):
             +('<h3>調教・厩舎</h3>'+_training(h,row)+_stable(h)+'<details><summary>保存調教原文</summary>'+text(h.get('training_full'))+'</details>' if h.get('mode')=='jra' else '')
             +'<details><summary>詳細資料・既存研究の根拠</summary><div data-compact-existing-detail>'+legacy+'</div></details></div>')
 
+def compact_prior_class(row):
+    """Arrange the existing confirmed prior-class context into aligned rows."""
+    raw=row.get('prior_class_context')
+    if not raw:
+        return sub('未取得')
+    parts=[]
+    for part in str(raw).split('／'):
+        match=re.fullmatch(r'(前走|2走前|3走前)\s+(.+?)\s+([1-9]\d*着(?:/[1-9]\d*頭)?)',part.strip())
+        if not match:
+            parts.append('<div class="compact-prior-note">'+plain(part)+'</div>')
+            continue
+        tag,context,finish=match.groups()
+        top=finish.split('着',1)[0] in ('1','2','3')
+        parts.append('<div class="compact-prior-row"><span>'+plain(tag)+'</span><b>'+plain(context)+
+                     '</b><strong class="compact-prior-finish'+(' compact-prior-top' if top else '')+'">'+plain(finish)+'</strong></div>')
+    return '<div class="compact-prior-classes">'+''.join(parts)+'</div>'
+
+
 def tables(view,cells, table_only=False):
     from .race_explorer_ui import _lineup_cell, running_style_squares
     from .race_explorer_cards import _condition_review
@@ -336,9 +376,9 @@ def tables(view,cells, table_only=False):
         return bar(f'{v:.1f}%' if v is not None else None,v or 0,'win' if k=='compact_win' else 'top3','現行の発走前参考推定・未校正')
     def klass(h,r):
         review=_condition_review(r,h.get('explorer_facts') or {},h)
-        return n(review.get('current_class') or r.get('current_class_label'))+sub('前走 '+str(review.get('previous_class') or '—'))+sub(review.get('class_shift'))+sub('同級確認 '+str(review.get('class_top3',0))+'/'+str(review.get('class_n',0))+'走（近走）')
+        return n(review.get('current_class') or r.get('current_class_label'))+sub('前走 '+str(review.get('previous_class') or '—'))
     def body(h,r):
-        return body_info(r,bodykey)
+        return body_info(r,bodykey,table=True)
     def past_weight(h,r):
         prev=history(h)
         return ''.join(sub((str(x.get('date',''))[-5:]+' '+str(x.get('previous_body_weight') or '—'))) for x in prev[:3]) or n(None)
@@ -349,12 +389,12 @@ def tables(view,cells, table_only=False):
       'basic':[entry('脚質','style',lambda h,r:running_style_squares(r.get('style'))[1],116),entry('純能力','ability',ability,132),entry('推定勝率','compact_win',lambda h,r:prob(r,'compact_win'),103),entry('推定3着内率','compact_top3',lambda h,r:prob(r,'compact_top3'),115)],
       'fit':[entry('適性実績（通算）','record_venue_distance',fit_records,205),entry('距離・コース指数','distance',indices,180)],
       'recent':[entry(l,k,lambda h,r,k=k,l=l:recent_box(h,r,k,l),122) for k,l in [('run_old','3走前'),('run_middle','2走前'),('run_latest','前走')]]+[entry('★最高指数','compact_recent_star_max',lambda h,r:n(f"{r['compact_recent_star_max']:g}" if r['compact_recent_star_max'] is not None else None)+('<span class="compact-condition-star">★</span>' if r['compact_recent_star_max'] is not None else ''),94),entry('平均 / 最高','average',lambda h,r:sub('平均')+metric(r,'average')+sub('最高')+metric(r,'maximum')+sub(r.get('current_trend')),132)],
-      'class':[entry('今回 / 前走クラス','class_attention',klass,220),entry('過去クラス実績','prior_class_context',lambda h,r:_lineup_cell(h,r,'prior_class_context'),260)],
+      'class':[entry('今回 / 前走クラス','class_attention',klass,220),entry('過去クラス実績','prior_class_context',lambda h,r:compact_prior_class(r),260)],
       'body':[entry('当日・連対範囲',bodykey,body,240),entry('近3走馬体重','body_range_status',past_weight,180)],
       'jockey':[entry('斤量 / 前走比','weight',lambda h,r:n(r.get('weight_label'))+sub(r.get('weight_delta_label'))+sub('前走 '+str((h.get('explorer_facts') or {}).get('previous_weight') or '—')),138),entry('騎手変更','jockey_change',lambda h,r:n(r.get('jockey_change')),150),entry('騎手複勝率','jockey_place_rate',jockey,142)],
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'確認済み連対範囲から10kgを超えて外れた場合のみ赤表示。1走・未取得は警告なし。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・未取得は赤警告なし）。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
