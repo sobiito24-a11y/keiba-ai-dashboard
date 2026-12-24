@@ -319,3 +319,9 @@
 .race-explorer #compact-lineup .compact-comment-running{border-color:#b57b25;background:#fff2df;color:#845012}
 
 .race-explorer #lineup-workspace #compact-lineup [data-compact-pane="compact-basic"] .compact-table td.compact-cell-3{white-space:nowrap!important;text-align:center!important}
+
+/* First, second and third place share the established speed-rank palette. */
+.race-explorer #lineup-workspace .compact-finish-rank{font-weight:800;white-space:nowrap}
+.race-explorer #lineup-workspace .compact-finish-first{color:#c02622}
+.race-explorer #lineup-workspace .compact-finish-second{color:#a64900}
+.race-explorer #lineup-workspace .compact-finish-third{color:#2457a7}

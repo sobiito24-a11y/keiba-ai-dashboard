@@ -238,12 +238,18 @@ def test_real_jra_result_rows_reach_ordinary_ui(case,monkeypatch):
     calls=[]
     def get(u,**kw):
         calls.append(u)
-        assert u==url
-        assert "Windows" in kw["headers"]["User-Agent"]
-        response=Response();response.url=u;return response
+        response=Response();response.url=u
+        if u==url:
+            assert "Windows" in kw["headers"]["User-Agent"]
+        else:
+            # A short passing sequence without labelled turns is not
+            # enough for 4角; exercise the remaining verified-source fallbacks.
+            response.content=b'<html></html>'
+        return response
     monkeypatch.setattr(refresh.requests,"get",get)
     histories,n=fetch_missing_times([h],"202607040211","2026-12-06")
-    assert n==1 and calls==[url]
+    assert n==1 and calls[0]==url
+    assert len(calls)==(1 if case['name']=='ロードクロンヌ' else 3)
     shown=_overlay([h],histories,"2026-12-06")
     cells=records(shown)[str(h["no"])]
     assert cells["run_latest_past_late3f_seconds"]==case["late"]
@@ -348,5 +354,55 @@ def test_running_observation_does_not_stop_at_rank_only():
     from core.race_matchup_time_refresh import complete_running_observation
     assert not complete_running_observation({"past_late3f_rank":1})
     assert not complete_running_observation({"past_late3f_rank":1,"past_initial_position":2})
-    assert complete_running_observation({"past_late3f_rank":1,"past_initial_position":2,"past_last_position":1})
-    assert complete_running_observation({"past_late3f_rank":1}, {"past_initial_position","past_last_position"})
+    assert not complete_running_observation({"past_late3f_rank":1,"past_initial_position":2,"past_last_position":1})
+    assert complete_running_observation({"past_late3f_rank":1,"past_initial_position":2,"past_last_position":1,"past_corner4":1})
+    assert not complete_running_observation({"past_late3f_rank":1}, {"past_initial_position","past_last_position"})
+    assert complete_running_observation({"past_late3f_rank":1}, {"past_initial_position","past_last_position","past_corner4"})
+    assert complete_running_observation({"past_late3f_rank":1}, {"past_initial_position","past_last_position"},require_corner4=False)
+
+def test_oi_official_short_corner_labels_complete_existing_partial_observation(monkeypatch):
+    """NAR 2026/11/30 Oi 1R: シューキング 6-6, 3角/4角 explicitly published."""
+    from core.historical_result_alternates import alternate_url,parse_result
+    from core.race_matchup_time_refresh import fetch_missing_times
+    import core.race_matchup_time_refresh as refresh
+    rid='202644113001'
+    run=dict(date='2026-11-30',race_id=rid,venue='大井',distance=1200,surface='ダ',
+             finish=2,finish_time='1:15.6',past_going='重',past_pace='M',past_late3f_seconds=38.3,
+             past_late3f_rank=3,past_late3f_field=15,past_head_count=15,
+             past_initial_position=6,past_last_position=6,label='前走')
+    url=alternate_url(rid,run)
+    html='<h4>2026年11月30日（月） 大 井 第1競走 競走成績 15頭</h4>'
+    html+='<table><tr><th>着順</th><th>馬番</th><th>馬名</th><th>所属</th><th>タイム</th><th>上がり3F</th><th>コーナー通過順</th></tr>'
+    html+='<tr><td>1</td><td>8</td><td>ヘニーアイリス</td><td>大井</td><td>1:15.4</td><td>38.8</td><td>1-1</td></tr>'
+    html+='<tr><td>2</td><td>11</td><td>シューキング</td><td>大井</td><td>1:15.6</td><td>38.3</td><td>6-6</td></tr></table>'
+    summary='<h4>全馬コーナー通過順</h4><table><tr><td>３角</td><td>8-3,(5,6),4,11</td></tr><tr><td>４角</td><td>8-3,6,4,5,(14,11,13)</td></tr></table>'
+    partial=parse_result(html,url,rid,run,15)
+    assert 'past_corner4' not in partial['シューキング']
+    parsed=parse_result(html+summary,url,rid,run,15)
+    assert parsed['シューキング']['past_corner4']==6
+    assert parsed['ヘニーアイリス']['past_corner4']==1
+    assert 'past_corner4' not in parse_result(html+summary.replace('４角','２角'),url,rid,run,15)['シューキング']
+    class Response:
+        def __init__(self,u):self.url=u;self.content=(html+summary).encode()
+        def raise_for_status(self):pass
+    calls=[]
+    def get(u,**kwargs):
+        calls.append(u);return Response(u)
+    monkeypatch.setattr(refresh.requests,'get',get)
+    h=dict(no='1',name='シューキング',mode='nar',race_context={'race_date':'2026-12-24'},
+           explorer_facts={'runs':[run]})
+    out,jobs=fetch_missing_times([h],'202644122401','2026-12-24')
+    assert jobs==1 and calls==[url] and out['1'][0]['past_corner4']==6
+    assert run.get('past_corner4') is None
+
+
+def test_result_corner4_requires_published_labels_for_short_sequences():
+    from core.past_clock_evidence import result_corner4
+    assert result_corner4('6-6',{3,4},15)==6
+    assert result_corner4('06-04',{3,4},12)==4
+    assert result_corner4('5-5-2',{2,3,4},15)==2
+    assert result_corner4('1-2',{1,2},15) is None
+    assert result_corner4('1-2',{1,3,4},15) is None
+    assert result_corner4('2-17',{3,4},15) is None
+    assert result_corner4('1-1',set(),15) is None
+    assert result_corner4('- - 8 10',set(),16)==10

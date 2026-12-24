@@ -2311,3 +2311,13 @@ def test_short_comments_career_counts_jockey_and_running_gate_missing():
     assert [x[1].strip() for x in short_comment_labels(h,dict(row,exact_condition_label='同場同距離好走あり',exact_condition_note='通算・3着内4/7回'))]==['★同条件3内4/7','騎手複勝33%']
     h['explorer_facts']['runs'][1]['past_late3f_rank']=None
     assert short_comment_labels(h,{})==[]
+
+@pytest.mark.parametrize('value,kind',[('1着','first'),('2','second'),('3着/12頭','third'),('4着',None),('取消',None),(None,None)])
+def test_finish_rank_colors_only_first_three(value,kind):
+    from core.race_compact_ui import finish_rank_html
+    html=BeautifulSoup(finish_rank_html(value),'html.parser')
+    tag=html.select_one('.compact-finish-rank')
+    assert bool(tag)==bool(kind)
+    if kind:
+        assert 'compact-finish-'+kind in tag['class']
+        assert tag.text==value
