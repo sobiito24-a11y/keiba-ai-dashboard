@@ -2587,3 +2587,26 @@ def test_matchup_compact_race_columns_have_matching_keys_and_widths():
     assert all(ids==[td['data-matchup-col'] for td in tr.select('td[data-matchup-col]')] for tr in table.select('tbody tr'))
     assert table['data-matchup-base-width']=='575' and table['data-matchup-mobile-base']=='457'
     assert doc.select_one('#matchup-no-visible-race').has_attr('hidden')
+
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+def test_streamlined_mark_guide_is_collapsed_and_preserves_mark_cells(mode):
+    from core.prestart_display import KEY
+    _,_,info,view=field(mode,7)
+    for i,h in enumerate(view):
+        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+                 axis_kind='new_reference',axis_layer=i+1)
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    guides=doc.select('#mark-reading-guide')
+    assert len(guides)==1 and not guides[0].has_attr('open')
+    guide=guides[0]
+    assert guide.summary.text=='印の見方・使い方'
+    assert [x.text for x in guide.select('.mark-guide-symbol')]==['◎','○','▲','△','☆','—']
+    for text in ('長期休養（180日以上）は最高○','AI1位が○','上位5頭外','印は購入指示ではありません','高オッズだけで拾わず','未校正'):
+        assert text in guide.get_text()
+    assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+    assert not guide.select('.compact-auto-mark')
+    assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('#mark-reading-guide')
+    assert view==before

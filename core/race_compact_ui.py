@@ -113,6 +113,31 @@ def auto_mark_html(no, marks):
             +' aria-label="'+plain(mark+' '+reason if mark else reason)+'">'+plain(mark or '—')+'</span>')
 
 
+def mark_guide_html():
+    """Read-only legend for the current automatic display marks."""
+    items = (
+        ('◎', '本命・軸', 'AI1位かつ推定勝率1位、純能力または3層AIが3位以内。', 'axis'),
+        ('○', '対抗・軸候補', '有力馬。◎なしの場合はAI1位が○。', 'second'),
+        ('▲', '単穴・有力な相手', '上位評価の相手候補。', 'third'),
+        ('△', '連下・相手候補', '上位評価の補助候補。', 'partner'),
+        ('☆', '注目・再確認', '現行AI上位5頭外で、既存の注目材料がある馬。', 'star'),
+        ('—', '無印・未算出', '根拠がなければ見送り。欠損や取消・除外による未算出も含む。', 'none'),
+    )
+    return ('<details class="lineup-explanation mark-reading-guide" id="mark-reading-guide">'
+            '<summary>印の見方・使い方</summary>'
+            '<div class="mark-guide-content"><dl class="mark-guide-list">'
+            + ''.join('<div class="mark-guide-entry"><dt><span class="mark-guide-symbol mark-guide-'+kind+'">'
+                      + plain(mark) + '</span> ' + plain(label) + '</dt><dd>' + plain(note) + '</dd></div>'
+                      for mark, label, note, kind in items)
+            + '</dl><p class="mark-guide-rule">長期休養（180日以上）は最高○。条件未達のレースに◎を無理に付けません。'
+              '○・▲・△は現行AI上位5頭の表示です。</p>'
+              '<p class="mark-guide-rule"><strong>確認の順番：</strong>まず軸を確認し、相手候補の純能力・同条件実績・展開を比較。'
+              '印外を高オッズだけで拾わず、根拠がある馬だけ再確認します。</p>'
+              '<p class="mark-guide-caution">印は購入指示ではありません。全ての印を買う必要はなく、迷うレースは見送りも選択肢。'
+              '推定勝率・3着内率は未校正の参考値で、的中や利益を保証しません。</p>'
+              '</div></details>')
+
+
 def tabs(view, table_only=False, *, streamlined=False):
     visible=[(k,l) for k,l in TABS if (k!='training' or (view and view[0].get('mode')=='jra'))
              and (not table_only or k!='matchup') and (not streamlined or k!='training')]
@@ -625,7 +650,7 @@ def tables(view,cells, table_only=False, *, marks=None):
         if marks is not None:common_mobile.insert(2,35)
         mobile_widths=common_mobile+[max(78,round(c[3]*.91)) for c in cols[len(common_mobile):]]
         if marks is not None and key=='basic':
-            notes[key]+=' 印は評価の見方：◎ AI1位・推定勝率1位・純能力または3層AI3位以内。長期休養（180日以上）は最高○。未達は◎なし。○▲△は現行AI上位5頭、☆は上位5頭外の注目馬（参考）。'
+            notes[key]+=' 印の意味は上の「印の見方・使い方」で確認できます。'
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')
         for h in sorted(view,key=lambda h:int(h['no'])):
             row=cells[str(h['no'])]
