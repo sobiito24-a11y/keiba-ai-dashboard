@@ -102,10 +102,10 @@ render(st,lambda *a: True)
     assert not app.exception
     assert not (tmp_path/"private.sqlite3").exists()
     app.text_input[0].set_value("wrong")
-    app.button[0].click().run(timeout=30)
+    app.button[1].click().run(timeout=30)
     assert not app.exception and not (tmp_path/"private.sqlite3").exists()
     app.text_input[0].set_value(TOKEN)
-    app.button[0].click().run(timeout=30)
+    app.button[1].click().run(timeout=30)
     assert not app.exception
     assert (tmp_path/"private.sqlite3").exists()
     assert "_cloud_archive_access_input" not in app.session_state
@@ -175,7 +175,10 @@ def test_remembered_device_token_is_opaque_expiring_revocable_and_bound_to_admin
     import sqlite3
     cfg=cloud.Config("sqlite",str(tmp_path/"device.sqlite3"),HASH)
     store=cloud.Store(cfg)
+    import time
+    before=int(time.time())
     token,digest,expiry=store.issue_device_token()
+    assert before+30*86400<=expiry<=int(time.time())+30*86400
     assert len(token)==43 and len(digest)==64 and token not in digest and token!=TOKEN
     assert not cloud.key_matches(token,HASH)
     with sqlite3.connect(cfg.location) as conn:
@@ -312,3 +315,70 @@ def test_mark_stage_precedes_component_and_controller_uses_staged_event():
     controller=(root/"core/dashboard_application.py").read_text()
     assert "staged = st.session_state.dashboard_event_snapshot" in controller
     assert "update_user_selection(staged, race_id, after_selection)" in controller
+
+
+def test_explicit_login_button_remembers_30_days_and_restores_other_session(monkeypatch,tmp_path):
+    from streamlit.testing.v1 import AppTest
+    from core import dashboard_cloud_archive_ui as ui
+    import streamlit.components.v1 as components
+    monkeypatch.setenv("KEIBA_ARCHIVE_LOCAL_SQLITE",str(tmp_path/"private.sqlite3"))
+    monkeypatch.setenv("KEIBA_ARCHIVE_LOCAL_TEST","1")
+    monkeypatch.setenv("KEIBA_ARCHIVE_ADMIN_SHA256",HASH)
+    browser={}
+    # Model the actual component acknowledgment for one browser profile.
+    # No key/hash is ever passed to the browser.
+    def component(**kwargs):
+        op=kwargs.get("op")
+        if not op:return None
+        answer=dict(id=kwargs["id"],op=op,ok=True)
+        if op=="read":answer["token"]=browser.get("token")
+        elif op=="write":
+            token=kwargs["token"]
+            assert len(token)==43 and token not in (TOKEN,HASH)
+            answer["replaced"]=browser.get("token")
+            browser["token"]=token
+        elif op=="clear":answer["token"]=browser.pop("token",None)
+        return answer
+    monkeypatch.setattr(components,"declare_component",lambda *a,**k:component)
+    script="""import streamlit as st
+from core.dashboard_cloud_archive_ui import render
+render(st,lambda *a: True)
+"""
+    app=AppTest.from_string(script).run(timeout=30)
+    assert not app.exception and not browser
+    assert [b.label for b in app.button]==["ログイン（この端末で30日間維持）","今回だけログイン"]
+    assert not app.checkbox
+    app.text_input[0].set_value(TOKEN)
+    app.button[0].click().run(timeout=30)
+    assert not app.exception and browser.get("token")
+    store=cloud.Store(cloud.Config("sqlite",str(tmp_path/"private.sqlite3"),HASH))
+    tok=browser["token"]
+    digest,expiry=store.restore_device_token(tok)
+    assert app.session_state["_cloud_archive_device_digest"]==digest
+    assert any("ログイン維持期限" in c.value for c in app.caption)
+    assert "_cloud_archive_access_input" not in app.session_state
+    # New session in the same browser: no key prompt and no renewed expiry.
+    fresh=AppTest.from_string(script).run(timeout=30)
+    assert not fresh.exception and not fresh.text_input
+    assert fresh.session_state["_cloud_archive_device_expires"]==expiry
+    assert store.restore_device_token(tok)==(digest,expiry)
+    fresh.button(key="cloud_archive_logout").click().run(timeout=30)
+    assert not browser and store.restore_device_token(tok) is None
+    assert fresh.text_input and not fresh.exception
+    # Temporary choice does not write any remembered token.
+    fresh.text_input[0].set_value(TOKEN)
+    fresh.button[1].click().run(timeout=30)
+    assert not fresh.exception and not browser
+    assert "_cloud_archive_device_digest" not in fresh.session_state
+
+
+def test_existing_seven_day_token_keeps_original_expiry(tmp_path,monkeypatch):
+    import sqlite3,time
+    store=cloud.Store(cfg(tmp_path))
+    token,digest,_=store.issue_device_token()
+    old_expiry=int(time.time())+7*86400
+    with sqlite3.connect(store.cfg.location) as conn:
+        conn.execute("UPDATE device_logins SET expires_at=? WHERE digest=?",(old_expiry,digest))
+    assert store.restore_device_token(token)==(digest,old_expiry)
+    monkeypatch.setattr(cloud.time,"time",lambda:old_expiry+1)
+    assert store.restore_device_token(token) is None
