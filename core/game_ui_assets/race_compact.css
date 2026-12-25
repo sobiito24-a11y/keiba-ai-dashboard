@@ -644,3 +644,18 @@
  .race-explorer #compact-lineup .compact-index-label{gap:2px}
  .race-explorer #compact-lineup .compact-index-rank{font-size:10px}
 }
+
+/* Tiny 3-run timeline bars: common signed scale, no wider columns. */
+.race-explorer #compact-lineup .compact-mini-gauge{
+ display:block;position:relative;overflow:hidden;width:36px;max-width:76%;height:4px;
+ margin:2px auto 1px;border-radius:2px;background:#dce3ea
+}
+.race-explorer #compact-lineup .compact-mini-gauge-missing{background:transparent}
+.race-explorer #compact-lineup .compact-mini-gauge .mini-gauge-fill{
+ display:block;position:absolute;top:0;bottom:0;background:#4169a1;border-radius:1px
+}
+.race-explorer #compact-lineup .compact-mini-gauge .mini-gauge-fill.negative{background:#c17b27}
+.race-explorer #compact-lineup .compact-mini-gauge .mini-gauge-zero{
+ position:absolute;top:0;bottom:0;width:1px;transform:translateX(-50%);background:#62748a
+}
+@media(max-width:700px){.race-explorer #compact-lineup .compact-mini-gauge{width:30px;height:3px}}
