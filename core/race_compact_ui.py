@@ -531,13 +531,48 @@ def recent_distance_label(run):
     return '—'
 
 
-def recent_finish_strip(h,row):
+def recent_mini_scale(view,cells):
+    """Common display scale for verified dated indices in the entire field."""
+    vals=[]
+    for h in view:
+        row=cells.get(str(h['no']),{})
+        if row.get('withdrawn'):
+            continue
+        labels={r['label'] for r in _runs(h)}
+        vals.extend(v for k,l in _RECENT_SLOTS if l in labels
+                    if (v:=number(row.get(k))) is not None)
+    lo,hi=min([0,*vals]),max([0,*vals])
+    return (lo,hi) if lo!=hi else (-1,1)
+
+
+def recent_mini_gauge(index,scale):
+    """Tiny zero-based, signed bar; missing is blank rather than zero."""
+    if index is None:
+        return '<span class="compact-mini-gauge compact-mini-gauge-missing" aria-hidden="true"></span>'
+    lo,hi=scale
+    unit=max(abs(lo),abs(hi),1)
+    lo,hi=lo/unit,hi/unit
+    zero=max(0,min(100,100*(-lo)/(hi-lo)))
+    point=max(0,min(100,100*(index/unit-lo)/(hi-lo)))
+    left=min(zero,point)
+    width=abs(point-zero)
+    kind='negative' if index<0 else 'positive'
+    return ('<span class="compact-mini-gauge" aria-hidden="true" title="全頭の近3走指数・共通尺度／0基準">'
+            '<i class="mini-gauge-fill '+kind+'" style="left:'+f'{left:.3f}%'+ ';width:'+f'{width:.3f}%'
+            +'"></i><i class="mini-gauge-zero" style="left:'+f'{zero:.3f}%'+'"></i></span>')
+
+
+def recent_finish_strip(h,row,*,index_scale=None):
     """Display the three dated source slots (oldest -> latest), no guesses."""
     runs={r['label']:r for r in _runs(h)}
     current=(h.get('explorer_facts') or {}).get('current_condition') or {}
     target_distance=number(str(current.get('distance') or '').removesuffix('m'))
     from .past_finish_margin import margin_html
     maximum=recent_all_max(h,row)
+    if index_scale is None:
+        # Standalone card rendering uses its own confirmed values. Production
+        # always supplies the common full-field scale via tables().
+        index_scale=recent_mini_scale([dict(h,no=h.get('no',1))],{str(h.get('no',1)):row})
     parts=[]
     for key,label in _RECENT_SLOTS:
         r=runs.get(label)
@@ -572,12 +607,12 @@ def recent_finish_strip(h,row):
             parts.append('<div class="compact-mini-run"><button type="button" class="compact-mini-trigger"'
                          ' data-compact-past-run="'+plain(key)+'" data-compact-past-title="'+plain(title)+'"'
                          ' aria-haspopup="dialog" aria-label="'+plain(tip+' 詳細を開く')+'" title="'+plain(tip+' 詳細を開く')+'">'
-                         +index_html+'<span class="compact-mini-result"><b>'+finish_rank_html(finish_label)+'</b>'+margin+'</span>'
+                         +index_html+recent_mini_gauge(index,index_scale)+'<span class="compact-mini-result"><b>'+finish_rank_html(finish_label)+'</b>'+margin+'</span>'
                          +'<small class="compact-sub compact-mini-venue-class">'+plain(venue_class)+'</small>'+distance_html+'</button><template class="compact-past-template">'
                          +recent_box(h,detail_row,key,label)+'</template></div>')
         else:
             parts.append('<div class="compact-mini-run" title="'+plain(label+' 未取得')+'"><span class="compact-mini-index"><b>—</b></span>'
-                         '<span class="compact-mini-result"><b>—</b></span>'+sub(None)+'<small class="compact-sub compact-mini-distance">—</small></div>')
+                         +recent_mini_gauge(None,index_scale)+'<span class="compact-mini-result"><b>—</b></span>'+sub(None)+'<small class="compact-sub compact-mini-distance">—</small></div>')
     return '<div class="compact-mini-runs">'+'<span class="compact-mini-arrow" aria-hidden="true">→</span>'.join(parts)+'</div>'
 
 
@@ -1108,12 +1143,13 @@ def tables(view,cells, table_only=False, *, marks=None):
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
     if marks is not None:
+        index_scale=recent_mini_scale(view,cells)
         groups['basic']=[entry('脚質','style',style_position,116),entry('適性・能力指数','distance',basic_indices,166),
-                         entry('近3走 指数／着順・着差',None,recent_finish_strip,280),
+                         entry('近3走 指数／着順・着差',None,lambda h,r:recent_finish_strip(h,r,index_scale=index_scale),280),
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue

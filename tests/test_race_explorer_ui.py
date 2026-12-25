@@ -3130,3 +3130,40 @@ def test_basic_indices_badges_only_for_existing_top_three_distance_and_course():
     assert badges(5)==['3位']
     assert badges(6)==[]
     assert badges(7)==['1位']
+
+
+def test_recent_mini_gauges_share_dated_full_field_scale_and_keep_sign():
+    from core.race_compact_ui import recent_mini_scale,recent_mini_gauge,recent_finish_strip
+    h=dict(no=1,mode='nar',race_context=dict(race_date='2026-12-25'),
+           explorer_facts=dict(runs=[dict(label=l,date=d,finish=4) for l,d in
+               [('3走前','2026-11-15'),('2走前','2026-12-01'),('前走','2026-12-15')]]))
+    view=[h,dict(h,no=2),dict(h,no=3)]
+    cells={'1':dict(run_old=-20,run_middle=0,run_latest=20),
+           '2':dict(run_old=10,run_middle=None,run_latest=40),
+           '3':dict(run_old=-100,run_middle=999,run_latest=50,withdrawn=True)}
+    before=deepcopy((view,cells))
+    scale=recent_mini_scale(view,cells)
+    assert scale==(-20,40)
+    def gauge(v):
+        return BeautifulSoup(recent_mini_gauge(v,scale),'html.parser')
+    neg,zero,pos,large=gauge(-20),gauge(0),gauge(20),gauge(40)
+    assert neg.select_one('.mini-gauge-fill.negative')['style']=='left:0.000%;width:33.333%'
+    assert pos.select_one('.mini-gauge-fill.positive')['style']=='left:33.333%;width:33.333%'
+    assert large.select_one('.mini-gauge-fill')['style']=='left:33.333%;width:66.667%'
+    assert zero.select_one('.mini-gauge-fill')['style']=='left:33.333%;width:0.000%'
+    assert all(x.select_one('.mini-gauge-zero')['style']=='left:33.333%' for x in [neg,zero,pos,large])
+    assert not gauge(None).select('.mini-gauge-fill,.mini-gauge-zero')
+    doc=BeautifulSoup(recent_finish_strip(view[0],cells['1'],index_scale=scale),'html.parser')
+    assert len(doc.select('.compact-mini-gauge'))==3
+    assert [e.b.text for e in doc.select('.compact-mini-index')]==['-20','0','20']
+    assert all(e.select_one('.mini-gauge-zero')['style']=='left:33.333%' for e in doc.select('.compact-mini-gauge'))
+    doc2=BeautifulSoup(recent_finish_strip(view[1],cells['2'],index_scale=scale),'html.parser')
+    assert len(doc2.select('.compact-mini-gauge-missing'))==1
+    assert (view,cells)==before
+    # Future/duplicate dates and withdrawn values cannot expand the scale.
+    future=deepcopy(view[1]);future['explorer_facts']['runs'][-1]['date']='2026-12-30'
+    assert recent_mini_scale([h,future,view[2]],cells)==(-20,20)
+    assert recent_mini_scale([h],{'1':dict(run_old=None,run_middle=0,run_latest=None)})==(-1,1)
+    assert recent_mini_scale([], {})==(-1,1)
+    assert recent_mini_scale([h],{'1':dict(run_old=20,run_middle=40)})==(0,40)
+    assert recent_mini_scale([h],{'1':dict(run_old=-20,run_middle=-40)})==(-40,0)
