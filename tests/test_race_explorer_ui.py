@@ -2840,7 +2840,7 @@ def test_star_class_uses_same_dated_highest_run_and_latest_tie():
     # The distance highlight is intentionally independent of venue/surface.
     changed=deepcopy(h);changed['explorer_facts']['runs'][0]['surface']='芝'
     assert BeautifulSoup(recent_finish_strip(changed,row),'html.parser').select('.compact-distance-match')[-1].text=='芝1200'
-    assert len(strip.select('.compact-finish-rank'))==3
+    assert len(strip.select('.compact-mini-trigger .compact-finish-rank'))==3
     assert (h,row)==before
     h['explorer_facts']['runs'][0]['date']='2026-12-25'
     assert recent_star_record(h,row)[1]=='run_middle'
@@ -2909,7 +2909,7 @@ def test_basic_jockey_change_shows_only_confirmed_previous_rider_no_prediction_c
     before=deepcopy((h,row))
     soup=BeautifulSoup(jockey_identity(h,row,show_change=True),'html.parser')
     change=soup.select_one('.compact-jockey-change')
-    assert change.text=='← 吉田晃浩｜複42%'
+    assert change.text=='替 吉田晃浩 複勝42%'
     assert '778走' in change['title']
     assert soup.select_one('.compact-jockey-weight').text=='57.0 (±0)'
     assert not BeautifulSoup(jockey_identity(h,row),'html.parser').select('.compact-jockey-change')
@@ -2918,8 +2918,8 @@ def test_basic_jockey_change_shows_only_confirmed_previous_rider_no_prediction_c
         horse=dict(h,explorer_facts=dict(h['explorer_facts'],jockey_status=status))
         assert not BeautifulSoup(jockey_identity(horse,r,show_change=True),'html.parser').select('.compact-jockey-change')
     missing=dict(h,explorer_facts=dict(h['explorer_facts'],previous_jockey=''))
-    assert '乗替・前走未取得' in BeautifulSoup(jockey_identity(missing,dict(row,previous_jockey=None),show_change=True),'html.parser').text
-    assert '複42%' not in BeautifulSoup(jockey_identity(h,dict(row,jockey_sample_size=5),show_change=True),'html.parser').text
+    assert '替 前走未取得' in BeautifulSoup(jockey_identity(missing,dict(row,previous_jockey=None),show_change=True),'html.parser').text
+    assert '複勝42%' not in BeautifulSoup(jockey_identity(h,dict(row,jockey_sample_size=5),show_change=True),'html.parser').text
 
 
 def test_nar_extra_star_for_legacy_formal_and_verified_rider_without_scoring_changes():
@@ -2945,3 +2945,52 @@ def test_nar_extra_star_for_legacy_formal_and_verified_rider_without_scoring_cha
     assert display_marks(changed,c)['6'][0]==''
     changed=[dict(a,mode='jra') for a in v]
     assert display_marks(changed,c)['6'][0]==display_marks(changed,c)['8'][0]==''
+
+
+def test_summary_rider_upgrade_is_separate_and_never_hides_caution():
+    from core.race_compact_ui import summary_evaluation_html, summary_jockey_material
+    h=dict(mode='nar',explorer_facts=dict(jockey_status='乗替',current_jockey='青柳正義',previous_jockey='吉田晃浩'),
+           candidate_evidence={'audit':{'jockey':dict(jockey_change_status='乗替',absolute=True,upgrade=True,current_jockey_name='青柳正義',
+               previous_jockey_name='吉田晃浩',jockey_stat_condition='金沢ダ1500m',current_jockey_place_rate=42,current_jockey_sample_size=778,
+               previous_jockey_place_rate=25,previous_jockey_sample_size=99)}})
+    row=dict(jockey='青柳正義',previous_jockey='吉田晃浩',jockey_stat_condition='金沢ダ1500m',jockey_place_rate=42,jockey_sample_size=778,rest_days=180)
+    before=deepcopy((h,row))
+    soup=BeautifulSoup(summary_evaluation_html(h,row),'html.parser')
+    assert soup.select_one('.game-caution b').text=='長期休養明け'
+    assert soup.select_one('.compact-summary-jockey').text=='騎手強化 +17pt'
+    assert '25% → 青柳正義 42%' in soup.select_one('.compact-summary-jockey')['title']
+    assert (h,row)==before
+    h['candidate_evidence']['audit']['jockey']['previous_jockey_place_rate']=None
+    assert summary_jockey_material(h,row)[0]=='乗替・騎手実績'
+    assert summary_jockey_material(h,dict(row,previous_jockey='別人')) is None
+    assert summary_jockey_material(h,dict(row,withdrawn=True)) is None
+    h['candidate_evidence']['audit']['jockey']['previous_jockey_place_rate']=30
+    assert summary_jockey_material(h,row)[0]=='乗替・騎手実績'
+    h['mode']='jra'
+    assert summary_jockey_material(h,row)[0]=='乗替・騎手実績'
+
+
+def test_dated_recent_runs_have_independent_click_details_with_no_guessed_finish():
+    from core.race_compact_ui import recent_finish_strip
+    h=dict(no=1,name='例馬',mode='nar',race_context={'race_date':'2026-12-25'},
+           explorer_facts={'runs':[dict(label='前走',date='2026-12-15',venue='金沢',surface='ダ',distance=1500,finish=4,finish_time='1:36.6',past_late3f_seconds=38.8,past_late3f_rank=6,past_late3f_field=10,past_head_count=10,past_initial_position=1,past_corner4=3),
+                                    dict(label='2走前',date='2026-12-01',venue='金沢',surface='ダ',distance=1400,finish=2)]})
+    row=dict(run_latest=36,run_latest_finish='4着',run_latest_class='C5',run_latest_margin=.6,
+             run_middle=42,run_middle_finish='2着',run_middle_class='C7')
+    before=deepcopy((h,row))
+    soup=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
+    buttons=soup.select('button[data-compact-past-run]')
+    assert [b['data-compact-past-run'] for b in buttons]==['run_middle','run_latest']
+    assert '2026-12-01' in buttons[0]['data-compact-past-title']
+    assert '2026-12-15' in buttons[1]['data-compact-past-title']
+    templates=[BeautifulSoup(t.decode_contents(),'html.parser') for t in soup.select('template.compact-past-template')]
+    assert templates[0].select_one('.compact-number').text=='42'
+    assert templates[1].select_one('.compact-number').text=='36'
+    assert '4着' in templates[1].select_one('.compact-finish').text
+    assert '上り 38.8' in templates[1].get_text() and '(6/10)' in templates[1].get_text() and '1:36.6' in templates[1].get_text() and '序/4角 1/3' in templates[1].get_text()
+    assert (h,row)==before
+    row['run_latest_finish']='1着'
+    changed=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
+    assert '1着' not in BeautifulSoup(changed.select('template')[-1].decode_contents(),'html.parser').select_one('.compact-finish').text
+    h['explorer_facts']['runs'][0]['date']='2026-12-25'
+    assert len(BeautifulSoup(recent_finish_strip(h,row),'html.parser').select('button[data-compact-past-run]'))==1

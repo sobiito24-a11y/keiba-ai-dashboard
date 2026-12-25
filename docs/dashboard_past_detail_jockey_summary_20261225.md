@@ -1,0 +1,4 @@
+# Dashboard 1.7.26: jockey reference and recent-run detail
+- Existing overall-evaluation category/arrow remains unchanged. Add a supplementary rider badge for a confirmed change where same-condition place-rate upgrade is audited at ≥15 percentage points and both sample sizes ≥20; current strong rider with insufficient/lesser prior comparison is distinguished as `乗替・騎手実績`. No score adjustment. Caution remains visible.
+- Basic jockey text: `替 前走騎手 複勝xx%`, where the rate is for the current rider; unknown values are not invented. Tooltip contains the condition and sample.
+- Each strictly dated, nonconflicting prior-three slot opens its own existing recent detail card through a keyboard-accessible dialog. Missing run slots are not clickable. Conflicting finish and margin are masked. No network fetch or saved-file mutation.
