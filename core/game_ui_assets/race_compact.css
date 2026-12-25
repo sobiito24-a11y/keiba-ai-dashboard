@@ -532,3 +532,29 @@
  .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] .compact-identity{gap:4px}
  .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] .compact-identity input{width:14px;height:14px}
 }
+
+/* v1.7.24: new cells use the same scale as the existing basic grid.
+   Allow a long class token to wrap inside its own slot without overlapping. */
+.race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] td:last-child{padding-left:4px!important;padding-right:4px!important}
+.race-explorer #compact-lineup .compact-star-class b{font-size:19px}
+.race-explorer #compact-lineup .compact-star-class span{font-size:13px}
+.race-explorer #compact-lineup .compact-mini-result b{font-size:17px}
+.race-explorer #compact-lineup .compact-mini-result>span{font-size:12px}
+.race-explorer #compact-lineup .compact-mini-run small{font-size:12px}
+.race-explorer #compact-lineup .compact-mini-arrow{font-size:13px}
+.race-explorer #compact-lineup .compact-game-comment b{font-size:14px}
+@media(min-width:1000px){
+ .race-explorer #compact-lineup .compact-star-class b{font-size:clamp(18px,1.25vw,20px)}
+ .race-explorer #compact-lineup .compact-mini-result b{font-size:clamp(17px,1.18vw,20px)}
+ .race-explorer #compact-lineup .compact-star-class span,.race-explorer #compact-lineup .compact-mini-result>span,.race-explorer #compact-lineup .compact-mini-run small{font-size:clamp(12px,.9vw,14px)}
+ .race-explorer #compact-lineup .compact-game-comment b{font-size:clamp(15px,1.04vw,17px)}
+}
+@media(max-width:700px){
+ .race-explorer #compact-lineup .compact-star-class b{font-size:16px}
+ .race-explorer #compact-lineup .compact-mini-result b{font-size:15px}
+ .race-explorer #compact-lineup .compact-star-class span,.race-explorer #compact-lineup .compact-mini-result>span,.race-explorer #compact-lineup .compact-mini-run small{font-size:11px}
+ .race-explorer #compact-lineup .compact-mini-arrow{font-size:11px}
+ .race-explorer #compact-lineup .compact-game-comment b{font-size:12.5px}
+}
+
+.race-explorer #compact-lineup .compact-mini-run .compact-distance-match{color:#087b6c;font-weight:800;background:#ddf4ee;border-radius:3px;max-width:100%;padding:0 2px;display:inline-block!important;white-space:nowrap}
