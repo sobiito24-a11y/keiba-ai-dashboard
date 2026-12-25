@@ -3167,3 +3167,43 @@ def test_recent_mini_gauges_share_dated_full_field_scale_and_keep_sign():
     assert recent_mini_scale([], {})==(-1,1)
     assert recent_mini_scale([h],{'1':dict(run_old=20,run_middle=40)})==(0,40)
     assert recent_mini_scale([h],{'1':dict(run_old=-20,run_middle=-40)})==(-40,0)
+
+
+@pytest.mark.parametrize('mode',['nar','jra'])
+def test_basic_two_run_reference_is_only_a_display_fallback(mode):
+    from core.race_compact_ui import reference_two_run_average,tables,probability_projection,display_marks
+    _,_,info,view=field(mode,7)
+    h=view[0]
+    h['explorer_facts']['runs']=[dict(label='前走',date='2026-12-10',finish='1着',time_index=64),
+                                  dict(label='2走前',date='2026-11-20',finish='1着',time_index=56)]
+    h['race_context']['race_date']='2026-12-25'
+    _,cells=probability_projection(view,*live_projection(view,columns(view),comparison_records(view,career=True)))
+    r=cells['1'];r.update(run_latest=64,run_middle=56,run_old=None,average=None)
+    for i,x in enumerate(cells.values()):
+        if i:x['average']=40+i
+    before=deepcopy((view,cells))
+    marks=display_marks(view,cells)
+    assert reference_two_run_average(h,r)==60
+    doc=BeautifulSoup(tables(view,cells,marks=marks),'html.parser')
+    basic=doc.select_one('[data-compact-pane="compact-basic"]')
+    row=basic.select_one('tr[data-compact-no="1"]')
+    assert row.select_one('.compact-two-run-tag').text=='2走'
+    assert row.select_one('.compact-two-run-value .compact-gauge b').text=='60.0'
+    assert row.select_one('.compact-two-run-value .gauge-gray')
+    assert len(basic.select('.compact-index-line'))==21
+    assert (view,cells)==before and display_marks(view,cells)==marks
+    assert reference_two_run_average(h,dict(r,average=0)) is None
+    assert reference_two_run_average(h,dict(r,average=55.5)) is None
+    assert reference_two_run_average(h,dict(r,withdrawn=True)) is None
+    assert reference_two_run_average(h,dict(r,run_latest=None)) is None
+    assert reference_two_run_average(h,dict(r,run_latest=-10,run_middle=0))==-5
+    assert reference_two_run_average(h,dict(r,run_latest=-10,run_middle=10))==0
+    same=deepcopy(h)
+    same['explorer_facts']['runs'].append(dict(label='3走前',date='2026-11-01',finish=3,time_index=30))
+    assert reference_two_run_average(same,dict(r,run_old=30)) is None
+    same=deepcopy(h);same['explorer_facts']['runs'][1]['date']='2026-12-10'
+    assert reference_two_run_average(same,r) is None
+    same=deepcopy(h);same['explorer_facts']['runs'][1]['date']='2026-12-25'
+    assert reference_two_run_average(same,r) is None
+    same=deepcopy(h);same['explorer_facts']['runs'][1]['finish']='取消'
+    assert reference_two_run_average(same,r) is None

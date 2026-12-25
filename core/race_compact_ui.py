@@ -531,6 +531,19 @@ def recent_distance_label(run):
     return '—'
 
 
+def reference_two_run_average(h,row):
+    """Reference only: missing original mean and exactly two confirmed indices."""
+    if row.get('withdrawn') or number(row.get('average')) is not None:
+        return None
+    runs={r['label']:r for r in _runs(h)}
+    # Do not derive a value from a cancellation, unknown finish or invalid
+    # date. This is intentionally separate from the stored average/rank.
+    values=[v for key,label in _RECENT_SLOTS
+            if label in runs and _finish(runs[label].get('finish')) is not None
+            if (v:=number(row.get(key))) is not None]
+    return fsum(v/2 for v in values) if len(values)==2 else None
+
+
 def recent_mini_scale(view,cells):
     """Common display scale for verified dated indices in the entire field."""
     vals=[]
@@ -1102,15 +1115,32 @@ def tables(view,cells, table_only=False, *, marks=None):
         return '<div class="compact-index-group">'+''.join('<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
                  for k,label in (('distance','距離'),('course','コース'),('star','同場同距離')) )+'</div>'
     def basic_indices(h,r):
+        reference=reference_two_run_average(h,r)
         def index_label(k,label):
             rank=number(r.get(k+'_rank'))
             badge=''
             if (k in ('distance','course') and not r.get('withdrawn') and number(r.get(k)) is not None
                     and rank in (1,2,3)):
                 badge='<small class="compact-index-rank rank-'+str(int(rank))+'" title="既存の項目別全頭順位">'+str(int(rank))+'位</small>'
+            if k=='average' and reference is not None:
+                badge='<small class="compact-two-run-tag" title="近3走内の確認済み2走の参考平均・順位対象外">2走</small>'
             return '<span class="compact-index-label">'+label+badge+'</span>'
+        def basic_metric(k):
+            if k!='average' or reference is None:
+                return metric(r,k)
+            # Reference uses the existing mean scale, never changes the
+            # comparison set/rank. If no normal mean exists, show number only.
+            ready=[v for x in cells.values() if not x.get('withdrawn')
+                   if (v:=number(x.get('average'))) is not None]
+            lo,hi=min([0,*ready]),max([0,*ready])
+            if not ready or hi==lo or max(ready)==min(ready):
+                return '<b class="compact-number compact-two-run-value" title="参考平均（2走）・順位対象外">'+plain(f'{reference:.1f}')+'</b>'
+            unit=max(abs(lo),abs(hi),1)
+            width=0 if reference<=lo else 100 if reference>=hi else 100*(reference/unit-lo/unit)/(hi/unit-lo/unit)
+            return '<span class="compact-two-run-value">'+bar(f'{reference:.1f}',width,'ability gauge-gray',
+                '近3走内の確認済み2走の参考平均（灰色・通常平均の順位／AI評価対象外）')+'</span>'
         return '<div class="compact-index-group compact-basic-indices">'+''.join(
-            '<div class="compact-index-line">'+index_label(k,label)+metric(r,k)+'</div>'
+            '<div class="compact-index-line">'+index_label(k,label)+basic_metric(k)+'</div>'
             for k,label in (('distance','距離'),('course','コース'),('average','平均')))+'</div>'
     def prob(r,k):
         v=r.get(k)
@@ -1149,7 +1179,7 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
