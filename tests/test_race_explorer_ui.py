@@ -2710,3 +2710,69 @@ def test_dashboard_marks_wait_for_full_refresh_receipt_on_every_tab(mode):
                 assert all(m.text=="—" and m["data-auto-star"]=="false" for m in marks)
         assert ("印判定済み" if ready else "印判定前") in doc.select_one(".dashboard-marks-status").text
     assert [h["unified_ai_score_display"] for h in view] == [h["unified_ai_score_display"] for h in before]
+
+
+@pytest.mark.parametrize("grade,raw_grade,runs,pure,mode,surface,expected", [
+    ("A","A 良好",[],55,"jra","芝","☆"),
+    ("B","B",[],55,"jra","ダート","☆"),
+    ("A","B",[],55,"jra","芝",""),
+    ("B","",[],55,"jra","芝",""),
+    ("A","A評価",[],55,"jra","芝",""),
+    ("C","C",[("前走","2026-10-01","1着"),("2走前","2026-09-01","3着")],55,"jra","芝","☆"),
+    ("D","D",[("前走","2026-10-01","2着"),("2走前","2026-09-01","3着")],55,"jra","芝","☆"),
+    (None,"",[("前走","2026-10-01","2着"),("2走前","2026-09-01","中止")],55,"jra","芝",""),
+    (None,"",[("前走","2026-10-01","2着"),("2走前","2026-10-01","3着")],55,"jra","芝",""),
+    (None,"",[("前走","2026-10-01","2着"),("前走","2026-09-01","3着")],55,"jra","芝",""),
+    (None,"",[("前走","2026-11-01","1着"),("2走前","2026-09-01","3着")],55,"jra","芝",""),
+    (None,"",[("前走","2026-10-22","1着"),("2走前","2026-09-01","3着")],55,"jra","芝",""),
+    ("A","A",[],35,"jra","芝",""),
+    ("A","A",[],None,"jra","芝",""),
+    ("A","A",[],55,"jra","障害",""),
+    ("A","A",[],55,"nar","ダート",""),
+])
+def test_jra_reference_star_training_or_two_dated_top3(grade,raw_grade,runs,pure,mode,surface,expected):
+    from core.race_compact_ui import display_marks, auto_mark_html
+    v=[dict(no=i,mode=mode,axis_kind='new_reference',axis_layer=i,
+            race_context=dict(race_date='2026-10-22',surface=surface)) for i in range(1,8)]
+    v[5].update(training_short=raw_grade,explorer_facts=dict(runs=[
+        dict(label=label,date=date,finish=finish) for label,date,finish in runs]))
+    abilities=[70,65,60,55,50,pure,40]
+    probs=[31,25,15,12,9,5,3]
+    c={str(i):dict(unified_ai_display_rank=i,ability=abilities[i-1],compact_win=probs[i-1]) for i in range(1,8)}
+    c['6']['training']=grade
+    before=deepcopy((v,c))
+    m=display_marks(v,c)
+    assert (v,c)==before
+    assert [m[str(i)][0] for i in range(1,6)]==['◎','○','▲','△','△']
+    assert m['6'][0]==expected
+    assert m['7']==('', '既存の注目馬のみ☆表示', True)
+    el=BeautifulSoup(auto_mark_html(6,m),'html.parser').select_one('.compact-auto-mark')
+    assert el['data-auto-star']==('false' if expected else 'true')
+    if expected:
+        assert '純能力4位' in el['title'] and '参考・加点なし' in el['title']
+        assert '調教' in el['title'] or '近3走3着以内 2/2走確認' in el['title']
+
+
+def test_jra_reference_star_shared_after_full_refresh_gate():
+    from core.prestart_display import KEY
+    _,_,info,view=field('jra',7)
+    for i,h in enumerate(view):
+        h.update(unified_ai_score_display=dict(status='ready',score=70-i),
+                 axis_kind='new_reference',axis_layer=i+1)
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+        ability=67 if i==5 else 70-i
+        h['ability']=str(ability)
+        h['explorer_facts'].setdefault('metrics',{})['ability']=dict(value=ability,rank=4 if i==5 else i+1)
+    view[5]['explorer_facts']['runs']=[
+        dict(label='前走',date='2026-10-01',finish='2着'),
+        dict(label='2走前',date='2026-09-01',finish='3着')]
+    before=deepcopy(view)
+    for ready in (False,True):
+        shown=[dict(h,dashboard_marks_ready=ready,dashboard_marks_note='判定済み' if ready else '判定前') for h in view]
+        doc=BeautifulSoup(document(shown,info['race_id'],compact=True,external_banner=True),'html.parser')
+        for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
+            marks=pane.select('.compact-auto-mark')
+            assert [m.text for m in marks]==(['◎','○','▲','△','△','☆','—'] if ready else ['—']*7)
+            assert marks[5]['data-auto-star']=='false'
+        assert '中央平地は純能力5位以内' in doc.select_one('#mark-reading-guide').get_text()
+    assert view==before
