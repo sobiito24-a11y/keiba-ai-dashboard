@@ -659,3 +659,8 @@
  position:absolute;top:0;bottom:0;width:1px;transform:translateX(-50%);background:#62748a
 }
 @media(max-width:700px){.race-explorer #compact-lineup .compact-mini-gauge{width:30px;height:3px}}
+
+/* Partial average is visibly a reference; no normal-mean rank/color. */
+.race-explorer #compact-lineup .compact-two-run-tag{font-size:10px;font-weight:700;line-height:1.15;color:#62748a}
+.race-explorer #compact-lineup .compact-two-run-value{display:block;min-width:0;color:#62748a}
+.race-explorer #compact-lineup .compact-two-run-value .compact-gauge b{color:#62748a}
