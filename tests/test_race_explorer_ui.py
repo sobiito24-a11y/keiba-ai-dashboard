@@ -2899,3 +2899,49 @@ def test_grey_summary_uses_verified_facts_without_upgrading_category():
     assert summary_evaluation(h,row)[:2]==('距離短縮','neutral')
     h['explorer_facts']['runs'][0]['date']='2026-12-25'
     assert summary_evaluation(h,row)[:2]==('材料不足','neutral')
+
+
+def test_basic_jockey_change_shows_only_confirmed_previous_rider_no_prediction_change():
+    from core.race_compact_ui import jockey_identity
+    h={'mode':'nar','explorer_facts':{'jockey_status':'乗替','current_jockey':'青柳正義','previous_jockey':'吉田晃浩'}}
+    row={'jockey':'青柳正義','previous_jockey':'吉田晃浩','weight':57,'weight_delta':0,
+         'jockey_place_rate':42,'jockey_sample_size':778,'jockey_stat_condition':'金沢ダ1500m'}
+    before=deepcopy((h,row))
+    soup=BeautifulSoup(jockey_identity(h,row,show_change=True),'html.parser')
+    change=soup.select_one('.compact-jockey-change')
+    assert change.text=='← 吉田晃浩｜複42%'
+    assert '778走' in change['title']
+    assert soup.select_one('.compact-jockey-weight').text=='57.0 (±0)'
+    assert not BeautifulSoup(jockey_identity(h,row),'html.parser').select('.compact-jockey-change')
+    assert (h,row)==before
+    for status,r in [('継続',row),('乗替',dict(row,jockey='別人')),('乗替',dict(row,previous_jockey='別人')),('乗替',dict(row,withdrawn=True))]:
+        horse=dict(h,explorer_facts=dict(h['explorer_facts'],jockey_status=status))
+        assert not BeautifulSoup(jockey_identity(horse,r,show_change=True),'html.parser').select('.compact-jockey-change')
+    missing=dict(h,explorer_facts=dict(h['explorer_facts'],previous_jockey=''))
+    assert '乗替・前走未取得' in BeautifulSoup(jockey_identity(missing,dict(row,previous_jockey=None),show_change=True),'html.parser').text
+    assert '複42%' not in BeautifulSoup(jockey_identity(h,dict(row,jockey_sample_size=5),show_change=True),'html.parser').text
+
+
+def test_nar_extra_star_for_legacy_formal_and_verified_rider_without_scoring_changes():
+    from core.race_compact_ui import display_marks
+    v=[dict(no=str(i),mode='nar',formal_member=i in (1,2,3,4,6),
+            candidate_group='正式Top5' if i in (1,2,3,4,6) else '無印') for i in range(1,10)]
+    c={str(i):dict(unified_ai_display_rank=i,ability=100-i,compact_win=100/9) for i in range(1,10)}
+    h=v[7]
+    h['explorer_facts']=dict(jockey_status='乗替',current_jockey='青柳正義',previous_jockey='吉田晃浩')
+    h['candidate_evidence']={'audit':{'jockey':dict(jockey_change_status='乗替',absolute=True,current_jockey_name='青柳正義',
+        previous_jockey_name='吉田晃浩',jockey_stat_condition='金沢ダ1500m',current_jockey_place_rate=42,current_jockey_sample_size=778)}}
+    c['8'].update(jockey='青柳正義',previous_jockey='吉田晃浩',jockey_stat_condition='金沢ダ1500m',jockey_place_rate=42,jockey_sample_size=778)
+    before=deepcopy((v,c))
+    marks=display_marks(v,c)
+    assert marks['6'][0]=='☆' and '旧正式Top5' in marks['6'][1] and marks['6'][2] is False
+    assert marks['8'][0]=='☆' and '複勝率42%' in marks['8'][1] and marks['8'][2] is False
+    assert marks['7'][0]==marks['9'][0]==''
+    assert (v,c)==before
+    for invalid in (dict(jockey_sample_size=19),dict(jockey_place_rate=34),dict(previous_jockey='別人'),dict(jockey_stat_condition='別条件')):
+        changed=deepcopy(c);changed['8'].update(invalid)
+        assert display_marks(v,changed)['8'][0]==''
+    changed=deepcopy(v);changed[0]['formal_member']=False
+    assert display_marks(changed,c)['6'][0]==''
+    changed=[dict(a,mode='jra') for a in v]
+    assert display_marks(changed,c)['6'][0]==display_marks(changed,c)['8'][0]==''
