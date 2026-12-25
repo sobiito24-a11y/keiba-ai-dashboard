@@ -293,17 +293,19 @@ def jockey_change_note(h,row):
     known=prev is not None and str(prev).strip() not in MISSING
     if known and (identity(prev)!=identity(p.get('previous_jockey')) or identity(prev)==current):
         return ''
-    label='← '+str(prev) if known else '乗替・前走未取得'
+    label='替 '+str(prev) if known else '替 前走未取得'
     rate=number(row.get('jockey_place_rate'));count=number(row.get('jockey_sample_size'))
     condition=row.get('jockey_stat_condition')
     upgrade=_upgrade(h)
     details=['前走騎手：'+str(prev) if known else '乗替確認・前走騎手未取得']
+    rate_label=''
     if condition and rate is not None and 0<=rate<=100 and count is not None and count>=20 and count.is_integer():
         details.append(f'{condition} 今回騎手複勝率{rate:g}%（{count:g}走）')
-        label+=f'｜複{rate:g}%'
+        rate_label=f'複勝{rate:g}%'
     if upgrade is not None:
         details.append(f'同条件の確認済み騎手複勝率差 +{upgrade:g}pt')
-    return '<small class="compact-sub compact-jockey-change" title="'+plain(' ／ '.join(details))+'">'+plain(label)+'</small>'
+    return ('<small class="compact-sub compact-jockey-change" title="'+plain(' ／ '.join(details))+'"><span class="compact-jockey-from">'+plain(label)+'</span>'
+            +(' <span class="compact-jockey-rate">'+plain(rate_label)+'</span>' if rate_label else '')+'</small>')
 
 
 def jockey_identity(h,row,*,show_change=False):
@@ -479,9 +481,19 @@ def recent_finish_strip(h,row):
                            +(' title="今回と同じ距離（会場・芝ダートの一致とは別）"' if distance_match else '')+'>'
                            +plain(distance_label)+'</small>')
             tip=f"{label} {r.get('date')} {r.get('venue') or '—'} {cls} {f} {recent_distance_label(r)}"
-            parts.append('<div class="compact-mini-run" title="'+plain(tip)+'"><div class="compact-mini-result">'
-                         '<b>'+finish_rank_html(f)+'</b><span>('+plain(cls)+')</span></div>'
-                         +sub(r.get('venue'))+distance_html+'</div>')
+            # A valid dated slot opens the exact same detail card as the
+            # near-three tab, with no new lookup or inferred statistics.
+            detail_row=dict(row)
+            if f=='—':
+                detail_row[key+'_finish']=None
+                detail_row[key+'_margin']=None
+            title=f"{h.get('name') or '馬'} ／ {label} {r.get('date')} {r.get('venue') or '—'}"
+            parts.append('<div class="compact-mini-run"><button type="button" class="compact-mini-trigger"'
+                         ' data-compact-past-run="'+plain(key)+'" data-compact-past-title="'+plain(title)+'"'
+                         ' aria-haspopup="dialog" aria-label="'+plain(tip+' 詳細を開く')+'" title="'+plain(tip+' 詳細を開く')+'">'
+                         '<span class="compact-mini-result"><b>'+finish_rank_html(f)+'</b><span>('+plain(cls)+')</span></span>'
+                         +sub(r.get('venue'))+distance_html+'</button><template class="compact-past-template">'
+                         +recent_box(h,detail_row,key,label)+'</template></div>')
         else:
             parts.append('<div class="compact-mini-run" title="'+plain(label+' 未取得')+'"><b>—</b>'+sub(None)+'<small class="compact-sub compact-mini-distance">—</small></div>')
     return '<div class="compact-mini-runs">'+'<span class="compact-mini-arrow" aria-hidden="true">→</span>'.join(parts)+'</div>'
@@ -795,7 +807,7 @@ def short_comment(h,row):
         for kind,label,note in labels)+'</div>'
 
 
-def summary_evaluation(h,row):
+def _summary_evaluation_base(h,row):
     """Single factual, reference-only summary, never a form/finish forecast.
 
     Candidate conditions were retrospectively reviewed on 157 JRA and
@@ -872,11 +884,52 @@ def summary_evaluation(h,row):
     return ('材料不足','neutral','強調条件未達または材料未取得。能力が低いとは限りません。')
 
 
+def summary_jockey_material(h,row):
+    from .jockey_positive import identity
+    from .running_evidence import _upgrade
+    p=h.get('explorer_facts') or {}
+    j=((h.get('candidate_evidence') or {}).get('audit') or {}).get('jockey') or {}
+    if row.get('withdrawn') or h.get('mode') not in ('jra','nar'):
+        return None
+    now,prev=identity(p.get('current_jockey')),identity(p.get('previous_jockey'))
+    if not(now and prev and now!=prev and p.get('jockey_status')=='乗替'
+           and j.get('jockey_change_status')=='乗替'
+           and now==identity(row.get('jockey'))==identity(j.get('current_jockey_name'))
+           and prev==identity(row.get('previous_jockey'))==identity(j.get('previous_jockey_name'))
+           and row.get('jockey_stat_condition') and row['jockey_stat_condition']==j.get('jockey_stat_condition')):
+        return None
+    delta=_upgrade(h)
+    rate=number(row.get('jockey_place_rate'));count=number(row.get('jockey_sample_size'))
+    if rate is None or count is None or not count.is_integer() or count<20 or not 0<=rate<=100:
+        return None
+    if rate!=number(j.get('current_jockey_place_rate')) or count!=number(j.get('current_jockey_sample_size')):
+        return None
+    if delta is not None:
+        note=f"同条件の複勝率：{p['previous_jockey']} {rate-delta:g}% → {p['current_jockey']} {rate:g}%（両者20走以上、確認済み差 +{delta:g}pt、加点なし）。"
+        return (f'騎手強化 +{delta:g}pt',note)
+    # Different rider with strong current stats, but no proven improvement.
+    from .jockey_positive import JOCKEY_POSITIVE_RULES
+    if j.get('absolute') is True and rate>=JOCKEY_POSITIVE_RULES[h['mode']]['absolute_place_rate']:
+        return ('乗替・騎手実績',f'{p["previous_jockey"]} → {p["current_jockey"]}、今回騎手の同条件複勝率{rate:g}%（{count:g}走）。前騎手との差は未確認または強化条件未達。')
+    return None
+
+
+def summary_evaluation(h,row):
+    label,kind,reason=_summary_evaluation_base(h,row)
+    material=summary_jockey_material(h,row)
+    if material:
+        reason+=' '+material[1]
+    return label,kind,reason
+
+
 def summary_evaluation_html(h,row):
     label,kind,reason=summary_evaluation(h,row)
     arrow={'strong':'↑','normal':'↗','neutral':'→','caution':'↓'}[kind]
+    material=summary_jockey_material(h,row)
+    badge=('<small class="compact-summary-jockey" title="'+plain(material[1])+'">'+plain(material[0])+'</small>'
+           if material else '')
     return ('<div class="compact-game-comment game-'+kind+'" title="'+plain(reason)+'"'
-            ' aria-label="'+plain(label+'。'+reason)+'"><b>'+plain(label)+'</b>'
+            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+badge+'</span>'
             '<span class="compact-game-arrow" aria-hidden="true">'+arrow+'</span></div>')
 
 
@@ -936,9 +989,9 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('★同条件最高指数','compact_recent_star_max',recent_star_with_class,130),
                          entry('近3走 着順／クラス',None,recent_finish_strip,228),
                          entry('総合評価',None,summary_evaluation_html,158)]
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の←は前走騎手、複は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致）。総合評価 ↑ 強い根拠 ／ ↗ 注目材料 ／ → 参考事実・材料不足 ／ ↓ 注意。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の←は前走騎手、複は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致、各走クリックで詳細）。総合評価 ↑ 強い根拠 ／ ↗ 注目材料 ／ → 参考事実・材料不足 ／ ↓ 注意。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
@@ -961,5 +1014,5 @@ def tables(view,cells, table_only=False, *, marks=None):
             row=cells[str(h['no'])]
             parts.append('<tr data-compact-no="'+plain(h['no'])+'">'+''.join('<td class="compact-cell compact-cell-'+str(i)+(' compact-name-cell' if k=='name' else ' compact-weight-cell' if key=='basic' and k==bodykey else ' compact-mark-cell' if l in ('印','注目') else '')+'">'+fn(h,row)+'</td>' for i,(l,k,fn,_) in enumerate(cols))+'</tr>')
         parts.append('</tbody></table></div></section>')
-    parts.append('</section>')
+    parts.append('<dialog id="compact-past-dialog" aria-labelledby="compact-past-heading"><header><h3 id="compact-past-heading">過去走詳細</h3><button type="button" id="compact-past-close" aria-label="閉じる">×</button></header><div id="compact-past-content"></div><p class="compact-past-note">保存・照合済みの過去走データ。未取得は「—」。</p></dialog></section>')
     return ''.join(parts)

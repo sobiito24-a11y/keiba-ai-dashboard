@@ -565,3 +565,27 @@
  color:#176373;font-size:12px;font-weight:600;line-height:1.3;margin-top:2px
 }
 @media(max-width:700px){.race-explorer #compact-lineup .compact-jockey-change{font-size:11px}}
+
+/* Dated recent-run details. The native top-layer dialog avoids clipped tables. */
+.race-explorer #compact-lineup .compact-mini-trigger{
+ width:100%;min-width:0;display:block;padding:0;margin:0;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:center;border-radius:4px
+}
+.race-explorer #compact-lineup .compact-mini-trigger:hover,
+.race-explorer #compact-lineup .compact-mini-trigger:focus-visible{outline:2px solid #2b8193;outline-offset:1px;background:#e5f4f3}
+.race-explorer #compact-past-dialog{
+ position:fixed;top:var(--past-top,16px);left:var(--past-left,16px);margin:0;width:min(310px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;padding:14px;border:1px solid #bdcbdc;border-radius:12px;background:#fff;color:#18243b;box-shadow:0 12px 32px #14244655;text-align:center
+}
+.race-explorer #compact-past-dialog::backdrop{background:#16244048}
+.race-explorer #compact-past-dialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px;border-bottom:1px solid #dbe4ed;padding-bottom:6px}
+.race-explorer #compact-past-heading{font-size:14px;line-height:1.35;text-align:left;margin:0;overflow-wrap:anywhere}
+.race-explorer #compact-past-close{flex:none;border:0;border-radius:6px;background:#263651;color:white;font-size:21px;width:32px;height:32px;cursor:pointer}
+.race-explorer #compact-past-dialog .compact-recent-box{padding:6px 0;font-size:15px}
+.race-explorer #compact-past-dialog .compact-number{font-size:23px}
+.race-explorer #compact-past-dialog .compact-sub{font-size:14px;line-height:1.6}
+.race-explorer #compact-past-dialog .compact-past-note{font-size:11px;color:#627187;margin:8px 0 0}
+.race-explorer #compact-lineup .compact-game-copy{display:block;min-width:0;flex:1;text-align:left}
+.race-explorer #compact-lineup .compact-game-copy>b{display:block}
+.race-explorer #compact-lineup .compact-summary-jockey{display:block;font-size:11px;line-height:1.25;font-weight:750;color:#126c61;overflow-wrap:anywhere}
+@media(max-width:700px){.race-explorer #compact-lineup .compact-summary-jockey{font-size:10px}}
+.race-explorer #compact-lineup .compact-jockey-from,.race-explorer #compact-lineup .compact-jockey-rate{display:inline-block;white-space:nowrap;max-width:100%}
+.race-explorer #compact-lineup .compact-jockey-from{white-space:normal;overflow-wrap:anywhere}

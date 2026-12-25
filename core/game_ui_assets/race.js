@@ -72,7 +72,7 @@ function openCompact(no,restoring=false,force=false){
  if(!restoring){compactDetail.focus({preventScroll:true});compactDetail.scrollIntoView({block:'start'});}
 }
 document.querySelectorAll('[data-compact-open]').forEach(b=>b.addEventListener('click',()=>openCompact(b.dataset.compactOpen)));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compactDetail&&!compactDetail.hidden)compactClose();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&compactDetail&&!compactDetail.hidden&&!document.getElementById('compact-past-dialog')?.open)compactClose();});
 function selectHorse(no,restoring=false){
  if(comparison&&comparison.isCompact()&&compactDetail){openCompact(no,restoring);return;}
 
@@ -206,4 +206,38 @@ let initial=0;try{initial=Number(sessionStorage.getItem('keiba-ui:'+data.race_ke
 // The all-runner panel opens horse details on demand.
 window.gameResizeObserver=new ResizeObserver(resize);window.gameResizeObserver.observe(document.body);
 window.addEventListener('load',resize);
+})();
+
+/* Click any dated mini result to show only its own confirmed past-run card. */
+(()=>{
+ const dialog=document.getElementById('compact-past-dialog'), root=document.getElementById('compact-lineup');
+ if(!dialog||!root)return;
+ let opener=null;
+ const body=document.getElementById('compact-past-content'),heading=document.getElementById('compact-past-heading'),close=document.getElementById('compact-past-close');
+ root.addEventListener('click',event=>{
+   const button=event.target.closest('button[data-compact-past-run]');
+   if(!button||!root.contains(button))return;
+   const template=button.parentElement.querySelector('template.compact-past-template');
+   if(!template)return;
+   opener=button;
+   heading.textContent=button.dataset.compactPastTitle;
+   body.replaceChildren(template.content.cloneNode(true));
+   const rect=button.getBoundingClientRect();
+   dialog.style.setProperty('--past-left',Math.max(12,Math.min(rect.left,innerWidth-Math.min(310,innerWidth-24)-12))+'px');
+   dialog.style.setProperty('--past-top',Math.max(12,Math.min(rect.bottom+6,innerHeight-310))+'px');
+   if(!dialog.open)dialog.showModal();
+   close.focus({preventScroll:true});
+ });
+ close.addEventListener('click',()=>dialog.close());
+ dialog.addEventListener('click',event=>{
+   if(event.target===dialog){
+     const r=dialog.getBoundingClientRect();
+     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();
+   }
+ });
+ dialog.addEventListener('close',()=>{
+   body.replaceChildren();
+   if(opener&&opener.isConnected)opener.focus({preventScroll:true});
+   opener=null;
+ });
 })();
