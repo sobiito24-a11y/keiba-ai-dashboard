@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import time
 import os
+from datetime import datetime, timedelta, timezone
 
 from .dashboard_cloud_archive import (ArchiveError, ArchiveConflict, DeviceLoginExpired, Store,
-    authorized, config, key_matches, safe_connection_issue)
+    authorized, config, key_matches, safe_connection_issue, DEVICE_LOGIN_DAYS)
 from . import dashboard_device_login as device
 
 
@@ -29,7 +30,7 @@ def forget_private(state, *, keep_auth=True):
 
 def _login(st,cfg):
     state=st.session_state
-    def submit():
+    def submit(remember=False):
         key=state.pop("_cloud_archive_access_input","")
         if time.monotonic()<state.get("_cloud_archive_blocked_until",0):
             state["_cloud_archive_login_error"]="少し待ってから再度お試しください。"
@@ -38,7 +39,7 @@ def _login(st,cfg):
             state["_cloud_archive_authorized"]=cfg.admin_hash
             state["_cloud_archive_device_checked"]=True
             state.pop("_cloud_archive_device_command",None)
-            if bool(state.pop("_cloud_archive_remember_input",False)):
+            if remember:
                 state["_cloud_archive_issue_device"]=True
             else:
                 device.queue(state,"clear")
@@ -51,11 +52,16 @@ def _login(st,cfg):
                 state["_cloud_archive_blocked_until"]=time.monotonic()+30
                 state["_cloud_archive_failed"]=0
             state["_cloud_archive_login_error"]="管理者キーが一致しません。"
-    with st.form("cloud_archive_admin"):
+    if (state.get("_cloud_archive_device_command") or {}).get("op")=="read":
+        st.caption("この端末の保存済みログインを確認中です。")
+    # Opt in with an explicit action instead of an easy-to-miss checkbox.
+    # Enter must not silently persist a credential on a shared computer.
+    with st.form("cloud_archive_admin",enter_to_submit=False):
         st.text_input("管理者キー",type="password",key="_cloud_archive_access_input")
-        st.checkbox("この端末で7日間ログインを維持",key="_cloud_archive_remember_input",value=False,
-                    help="信頼できる個人端末のみ。管理者キーは保存せず、期限付きのログイン用トークンを保存します。")
-        st.form_submit_button("管理者ログイン",on_click=submit)
+        st.caption("自分だけが使う端末ならログインを維持できます。共有端末は「今回だけログイン」を選んでください。")
+        st.form_submit_button(f"ログイン（この端末で{DEVICE_LOGIN_DAYS}日間維持）",type="primary",
+                              use_container_width=True,on_click=submit,args=(True,))
+        st.form_submit_button("今回だけログイン",use_container_width=True,on_click=submit,args=(False,))
     if state.get("_cloud_archive_login_error"):
         st.error(state["_cloud_archive_login_error"])
 
@@ -106,13 +112,15 @@ def _device_session(st,store):
                     device.queue(state,"clear")
             except Exception:
                 state["_cloud_archive_device_notice"]=("warning","保存済みログインを確認できませんでした。再読込するか、管理者キーでログインしてください。")
+        elif op=="read" and not ok:
+            state["_cloud_archive_device_notice"]=("warning","このブラウザでは保存済みログインを読み取れません。今回だけログインできます。")
         elif op=="write":
             if ok:
                 try:
                     if message.get("replaced"):store.revoke_browser_token(message["replaced"])
                 except Exception:
                     pass
-                state["_cloud_archive_device_notice"]=("success","この端末のログインを7日間維持します。")
+                state["_cloud_archive_device_notice"]=("success",f"この端末のログインを{DEVICE_LOGIN_DAYS}日間維持します。")
             else:
                 digest=state.pop("_cloud_archive_device_digest",None)
                 state.pop("_cloud_archive_device_expires",None)
@@ -172,6 +180,13 @@ def render(st, load_payload):
             forget_private(state,keep_auth=False)
         _login(st,cfg)
         return None
+    expiry=state.get("_cloud_archive_device_expires")
+    command=state.get("_cloud_archive_device_command") or {}
+    if type(expiry) is int and command.get("op")!="write":
+        until=datetime.fromtimestamp(expiry,timezone(timedelta(hours=9)))
+        st.caption(f"この端末のログイン維持期限：{until:%Y/%m/%d %H:%M}（日本時間）")
+    elif command.get("op")=="write":
+        st.caption("この端末にログイン維持情報を保存中です。")
     st.button("管理者ログアウト",key="cloud_archive_logout",
               on_click=lambda:_logout_request(state))
     active=state.get("_cloud_archive_open") or {}
