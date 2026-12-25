@@ -52,9 +52,22 @@ def probability_projection(view, schema, cells):
              and all(not out[no].get('withdrawn') for no in ai)
              and all(type(v) is int for v in ai.values())
              and sorted(ai.values())==list(range(1,len(ai)+1)))
+    # Central aptitude comments use only existing ranks with an adequate
+    # comparison set. A lone known value is not evidence of being top-ranked.
+    central_field=(len(view)==len(out) and set(out)=={str(h['no']) for h in view}
+                   and all(h.get('mode')=='jra' for h in view)
+                   and not any(r.get('withdrawn') for r in out.values()))
+    fit_values={key:[v for r in out.values() if (v:=number(r.get(key))) is not None]
+                for key in ('distance','course')} if central_field else {}
     for h in view:
         row=out[str(h['no'])]
         no=str(h['no'])
+        if central_field:
+            row['compact_summary_aptitude']=[
+                (label,int(rank)) for key,label in (('distance','距離'),('course','コース'))
+                if len(fit_values[key])>=5 and (v:=number(row.get(key))) is not None
+                and (rank:=number(row.get(key+'_rank'))) in (1,2,3)
+                and rank==1+sum(x>v for x in fit_values[key])]
         row['compact_summary_ai_rank']=ai[no] if full_ai else None
         row['compact_summary_pure_rank']=1+sum(v>pure[no] for v in pure.values()) if full_pure else None
         p=number(h.get(KEY)); t=number(h.get(PLACE_KEY))
@@ -1045,7 +1058,81 @@ def summary_jockey_material(h,row):
     return None
 
 
+def _jra_summary_context(h,row):
+    """Central flat racing: describe evidence independently from cautions.
+
+    All conditions are existing read-only facts or the complete-field summary
+    projection. A positive label is not a prediction of improvement or fitness.
+    """
+    known=[f for r in _runs(h) if (f:=_finish(r.get('finish'))) is not None]
+    top3=sum(f<=3 for f in known)
+    pure=number(row.get('compact_summary_pure_rank'))
+    pure3=pure is not None and 1<=pure<=3
+    rank=row.get('compact_summary_ai_rank')
+    ai5=h.get('dashboard_marks_ready') is True and type(rank) is int and 1<=rank<=5
+    raw=re.match(r'^([ABCD])(?:\s|[|｜]|$)',str(h.get('training_short') or ''))
+    grade=raw[1] if raw and raw[1]==row.get('training') else None
+    rest=number(row.get('rest_days'))
+    cautions=[]
+    if rest is not None and rest>=180:
+        cautions.append(('長期休養明け',f'{rest:g}日ぶり',f'確認済みレース間隔 {rest:g}日。'))
+    if grade=='D':
+        cautions.append(('調教評価D','調教D','保存新聞の明示調教評価D。'))
+    if len(known)==3 and top3==0 and sum(f>=10 for f in known)>=2:
+        cautions.append(('近走ひと息','近走ひと息','近3走の着順確認：3着以内なし、10着以下2走以上。'))
+    facts=short_comment_labels(h,row)
+    cls=next((f for f in facts if f[0]=='class'),None)
+    condition=next((f for f in facts if f[0]=='condition'),None)
+    aptitude=row.get('compact_summary_aptitude') or []
+    fit_reason='・'.join(f'{label}{rank}位' for label,rank in aptitude)
+    # Strength requires the previously researched combination; the remaining
+    # positives are concrete, non-ranked reference materials.
+    if pure3 and top3>=2:
+        primary=('地力・近走堅実','strong',f'全頭純能力{pure:g}位、近3走3着以内 {top3}/{len(known)}走確認。')
+    elif aptitude:
+        primary=('適性上位','normal',f'既存適性指数：{fit_reason}（各項目5頭以上の比較）。')
+    elif cls:
+        primary=('同級以上好走','normal',cls[2]+'。')
+    elif pure3 and grade in ('A','B'):
+        primary=('地力・調教評価','normal',f'全頭純能力{pure:g}位、保存新聞の明示調教{grade}。')
+    elif top3>=2:
+        primary=('近走堅実','normal',f'近3走3着以内 {top3}/{len(known)}走確認。')
+    elif condition:
+        primary=('同条件好走','normal',condition[2]+'。')
+    elif ai5:
+        strong=rank<=3 and pure3
+        primary=('AI上位・地力' if strong else 'AI上位','strong' if strong else 'normal',
+                 f'確認済み現行AI全頭{rank}位。'+(f'全頭純能力{pure:g}位。' if strong else ''))
+    elif grade in ('A','B'):
+        primary=(f'調教評価{grade}','normal',f'保存新聞の明示調教評価{grade}。')
+    elif cautions:
+        first,*cautions=cautions
+        primary=(first[0],'caution',first[2])
+    else:
+        return (*_summary_evaluation_base(h,row),None)
+    label,kind,reason=primary
+    secondary=None
+    if cautions:
+        secondary=('／'.join(x[1] for x in cautions),'caution',' '.join(x[2] for x in cautions))
+        reason+=' '+secondary[2]
+    elif kind in ('strong','normal'):
+        # One concise factual sublabel where it adds information.
+        if cls and label!='同級以上好走':
+            secondary=(cls[1],'neutral',cls[2])
+        elif condition and label!='同条件好走':
+            secondary=('同条件好走','neutral',condition[2])
+        elif grade in ('A','B') and '調教' not in label:
+            secondary=(f'調教{grade}','neutral',f'保存新聞の明示調教評価{grade}。')
+        if secondary:
+            reason+=' '+secondary[2]
+    return label,kind,reason+' 参考材料であり、調子や着順の予測ではありません。',secondary
+
+
 def summary_display_context(h,row):
+    if (h.get('mode')=='jra' and not row.get('withdrawn')
+        and not any('障' in str((h.get('race_context') or {}).get(k) or '')
+                    for k in ('surface','race_name','race_data','distance_label'))):
+        return _jra_summary_context(h,row)
     # Keep the prior evidence judgement intact. The combined UI can explain
     # why the already-selected model still prefers a horse with poor finishes.
     label,kind,reason=_summary_evaluation_base(h,row)
@@ -1179,7 +1266,7 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。')+'騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
