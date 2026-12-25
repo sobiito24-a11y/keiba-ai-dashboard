@@ -58,6 +58,33 @@ def probability_projection(view, schema, cells):
             {'key':'compact_win','label':'推定勝率','type':'number','table_hidden':True},
             {'key':'compact_top3','label':'推定3着内率','type':'number','table_hidden':True}],out
 
+def nar_jockey_reference(h,row,pure_rank):
+    """Reference-only change + currently documented course record.
+
+    Not a claim that the previous rider is inferior: a genuine comparison
+    is displayed only when the existing audited upgrade is known.
+    """
+    from .jockey_positive import identity, JOCKEY_POSITIVE_RULES
+    if h.get('mode')!='nar' or pure_rank is None or not 1<=pure_rank<=8:
+        return None
+    p=h.get('explorer_facts') or {}
+    j=((h.get('candidate_evidence') or {}).get('audit') or {}).get('jockey') or {}
+    now,prev=identity(p.get('current_jockey')),identity(p.get('previous_jockey'))
+    if not(now and prev and now!=prev and p.get('jockey_status')=='乗替'
+           and j.get('jockey_change_status')=='乗替' and j.get('absolute') is True
+           and now==identity(row.get('jockey'))==identity(j.get('current_jockey_name'))
+           and prev==identity(row.get('previous_jockey'))==identity(j.get('previous_jockey_name'))
+           and row.get('jockey_stat_condition') and row['jockey_stat_condition']==j.get('jockey_stat_condition')):
+        return None
+    rate=number(row.get('jockey_place_rate'));count=number(row.get('jockey_sample_size'))
+    rule=JOCKEY_POSITIVE_RULES['nar']
+    if (rate is None or count is None or not count.is_integer()
+        or count<rule['min_runs'] or not rule['absolute_place_rate']<=rate<=100
+        or rate!=number(j.get('current_jockey_place_rate')) or count!=number(j.get('current_jockey_sample_size'))):
+        return None
+    return f'乗替 {p["previous_jockey"]} → {p["current_jockey"]} ／ {row["jockey_stat_condition"]}複勝率{rate:g}%（{count:g}走） ／ 純能力{pure_rank:g}位（前騎手比の強化とは別・参考、加点なし）'
+
+
 def display_marks(view, cells):
     """Read-only marks over the complete, unchanged AI order.
 
@@ -65,6 +92,8 @@ def display_marks(view, cells):
     withdrawn fields cannot produce a confident axis. Outside the top five,
     the existing browser pickup star remains; NAR runners with verified
     repeated late speed and top-five pure ability receive a reference star.
+    NAR also retains the independent prior formal group and a verified
+    jockey-change reference with top-eight pure ability.
     JRA flat runners may qualify on explicit training A/B or two dated
     top-three finishes, with the same pure-ability boundary.
     """
@@ -105,6 +134,11 @@ def display_marks(view, cells):
         '障' in str((h.get('race_context') or {}).get(key) or '')
         for key in ('surface','race_name','race_data','distance_label')) for h in view)
     horses={str(h['no']):h for h in view}
+    # The archived formal set is independent of the current unified AI order.
+    # Only a complete five-member group can produce this reference star.
+    old_formals={no for no,h in horses.items() if h.get('formal_member') is True
+                 and h.get('candidate_group')=='正式Top5'}
+    formal_ready=nar_field and len(old_formals)==5 and len(horses)==n
     for i,no in enumerate(order):
         if i>=5:
             late=number(cells[no].get('running_late_count'))
@@ -117,6 +151,10 @@ def display_marks(view, cells):
                 # A server-assigned star must not be removed by the legacy
                 # browser pickup refresh (the third tuple flag stays False).
                 result[no]=('☆', f'純能力{pure_rank}位 ／ 末脚 {late:g}/{observed:g}（確認済み上がり3位以内・参考、加点なし）', False)
+            elif formal_ready and no in old_formals:
+                result[no]=('☆','旧正式Top5に選定 ／ 現行AI上位5頭外（別評価の参考・加点なし）',False)
+            elif nar_field and (rider_reason:=nar_jockey_reference(horses[no],cells[no],pure_rank)):
+                result[no]=('☆',rider_reason,False)
             elif jra_flat and pure_rank is not None and pure_rank<=5:
                 horse=horses.get(no,{})
                 # Require an explicit matching grade, not a grade inferred
@@ -194,7 +232,7 @@ def mark_guide_html(*, check=False):
         ('○', '対抗・軸候補', '有力馬。◎なしの場合はAI1位が○。', 'second'),
         ('▲', '単穴・有力な相手', '上位評価の相手候補。', 'third'),
         ('△', '連下・相手候補', '上位評価の補助候補。', 'partner'),
-        ('☆', '注目・再確認', '現行AI上位5頭外の既存注目馬に加え、地方は純能力5位以内かつ近3走で上がり3位以内を2走以上確認、中央平地は純能力5位以内かつ（明示調教A/Bまたは近3走で3着以内を2走以上確認）の馬も対象（参考・加点なし）。', 'star'),
+        ('☆', '注目・再確認', '現行AI上位5頭外の既存注目馬に加え、地方は純能力5位以内で上がり3位以内2走以上、旧正式Top5、または純能力8位以内で確認済み乗替・今回騎手の同条件複勝率35%以上（20走以上）の参考候補。中央平地は純能力5位以内かつ（明示調教A/Bまたは近3走で3着以内を2走以上確認）の馬も対象（参考・加点なし）。', 'star'),
         ('—', '無印・未算出', '根拠がなければ見送り。欠損や取消・除外による未算出も含む。', 'none'),
     )
     return ('<details class="lineup-explanation mark-reading-guide" id="mark-reading-guide">'
@@ -240,14 +278,43 @@ def frame_badge(h,row):
 def _warning_prefix(row,prefix):
     return next((w for w in comparison_warnings(row) if w.startswith(prefix)), '')
 
-def jockey_identity(h,row):
+def jockey_change_note(h,row):
+    # Use the existing horse-bound change audit, not string mismatch alone.
+    # A confirmed change without a previous name is explicit; no invented rider.
+    from .jockey_positive import identity
+    from .running_evidence import _upgrade
+    p=h.get('explorer_facts') or {}
+    if p.get('jockey_status')!='乗替' or row.get('withdrawn'):
+        return ''
+    cur,prev=row.get('jockey'),row.get('previous_jockey')
+    current=identity(cur)
+    if not current or current!=identity(p.get('current_jockey')):
+        return ''
+    known=prev is not None and str(prev).strip() not in MISSING
+    if known and (identity(prev)!=identity(p.get('previous_jockey')) or identity(prev)==current):
+        return ''
+    label='← '+str(prev) if known else '乗替・前走未取得'
+    rate=number(row.get('jockey_place_rate'));count=number(row.get('jockey_sample_size'))
+    condition=row.get('jockey_stat_condition')
+    upgrade=_upgrade(h)
+    details=['前走騎手：'+str(prev) if known else '乗替確認・前走騎手未取得']
+    if condition and rate is not None and 0<=rate<=100 and count is not None and count>=20 and count.is_integer():
+        details.append(f'{condition} 今回騎手複勝率{rate:g}%（{count:g}走）')
+        label+=f'｜複{rate:g}%'
+    if upgrade is not None:
+        details.append(f'同条件の確認済み騎手複勝率差 +{upgrade:g}pt')
+    return '<small class="compact-sub compact-jockey-change" title="'+plain(' ／ '.join(details))+'">'+plain(label)+'</small>'
+
+
+def jockey_identity(h,row,*,show_change=False):
     weight=number(row.get('weight'));delta=number(row.get('weight_delta'))
     d='—' if delta is None else '±0' if delta==0 else f'{delta:+g}'
     warning=_warning_prefix(row,'斤量前走比')
     return ('<b class="compact-jockey">'+text(row.get('jockey'))+'</b>'
             +'<small class="compact-jockey-weight '+('compact-warning' if warning else 'compact-sub')+
             '"'+(' title="'+plain(warning)+'"' if warning else '')+'>'
-            +plain((f'{weight:.1f}' if weight is not None else '—')+' ('+d+')')+'</small>')
+            +plain((f'{weight:.1f}' if weight is not None else '—')+' ('+d+')')+'</small>'
+            +(jockey_change_note(h,row) if show_change else ''))
 
 def rest_interval(row, *, compact=False):
     rest=text(row.get('rest_label'));days=row.get('rest_days')
@@ -869,9 +936,9 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('★同条件最高指数','compact_recent_star_max',recent_star_with_class,130),
                          entry('近3走 着順／クラス',None,recent_finish_strip,228),
                          entry('総合評価',None,summary_evaluation_html,158)]
-    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
+    notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の←は前走騎手、複は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致）。総合評価 ↑ 強い根拠 ／ ↗ 注目材料 ／ → 参考事実・材料不足 ／ ↓ 注意。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致）。総合評価 ↑ 強い根拠 ／ ↗ 注目材料 ／ → 参考事実・材料不足 ／ ↓ 注意。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の←は前走騎手、複は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
@@ -880,7 +947,7 @@ def tables(view,cells, table_only=False, *, marks=None):
         if marks is not None:cols.insert(2,entry('注目' if jra else '印',None,lambda h,r:auto_mark_html(h['no'],marks,check=jra),43))
         if key=='basic':
             cols.append(entry('馬体重',bodykey,lambda h,r:basic_weight(r,bodykey),122))
-        cols.extend([entry('騎手','jockey',jockey_identity,112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
+        cols.extend([entry('騎手','jockey',lambda h,r,basic=key=='basic':jockey_identity(h,r,show_change=basic),112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
         common_mobile=[32,40,166,104,90,80] if key=='basic' else [32,40,166,90,80]
         if marks is not None:common_mobile.insert(2,35)
         mobile_widths=common_mobile+[max(78,round(c[3]*.91)) for c in cols[len(common_mobile):]]

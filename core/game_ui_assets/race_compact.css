@@ -558,3 +558,10 @@
 }
 
 .race-explorer #compact-lineup .compact-mini-run .compact-distance-match{color:#087b6c;font-weight:800;background:#ddf4ee;border-radius:3px;max-width:100%;padding:0 2px;display:inline-block!important;white-space:nowrap}
+
+/* Confirmed previous rider and current course place rate in the basic tab. */
+.race-explorer #compact-lineup .compact-jockey-change{
+ display:block;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;
+ color:#176373;font-size:12px;font-weight:600;line-height:1.3;margin-top:2px
+}
+@media(max-width:700px){.race-explorer #compact-lineup .compact-jockey-change{font-size:11px}}
