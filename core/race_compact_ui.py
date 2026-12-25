@@ -11,6 +11,7 @@ from .prestart_display import KEY, PLACE_KEY
 from .decision_evidence import comparison_warnings, body_range_warning, body_range_departure
 from .candidate_profile import day
 from .past_clock_evidence import facts as clock
+from .running_evidence import _runs, _finish
 
 TABS = (
     ('basic','基本'), ('fit','適性実績'), ('recent','近3走'), ('class','クラス'),
@@ -57,6 +58,8 @@ def display_marks(view, cells):
     withdrawn fields cannot produce a confident axis. Outside the top five,
     the existing browser pickup star remains; NAR runners with verified
     repeated late speed and top-five pure ability receive a reference star.
+    JRA flat runners may qualify on explicit training A/B or two dated
+    top-three finishes, with the same pure-ability boundary.
     """
     empty={}
     if not view or len(view)!=len(cells) or any(r.get('withdrawn') for r in cells.values()):
@@ -87,10 +90,14 @@ def display_marks(view, cells):
     qualified=n>=5 and win_first and (pure_top3 or layer_top3) and not long_layoff
     primary=['◎','○','▲','△','△'] if qualified else ['○','▲','△','△','△']
     result={}
-    # NAR-only exploratory display aid, not a new ranking or pickup group.
+    # Mode-specific exploratory display aids, not a new ranking or pickup group.
     # The validated historical count is derived from dated, confirmed runs;
     # missing values and a single observed run cannot qualify.
     nar_field=all(h.get('mode')=='nar' for h in view)
+    jra_flat=all(h.get('mode')=='jra' and not any(
+        '障' in str((h.get('race_context') or {}).get(key) or '')
+        for key in ('surface','race_name','race_data','distance_label')) for h in view)
+    horses={str(h['no']):h for h in view}
     for i,no in enumerate(order):
         if i>=5:
             late=number(cells[no].get('running_late_count'))
@@ -103,6 +110,24 @@ def display_marks(view, cells):
                 # A server-assigned star must not be removed by the legacy
                 # browser pickup refresh (the third tuple flag stays False).
                 result[no]=('☆', f'純能力{pure_rank}位 ／ 末脚 {late:g}/{observed:g}（確認済み上がり3位以内・参考、加点なし）', False)
+            elif jra_flat and pure_rank is not None and pure_rank<=5:
+                horse=horses.get(no,{})
+                # Require an explicit matching grade, not a grade inferred
+                # from a stable comment or a numerical training score.
+                grade=cells[no].get('training')
+                raw_grade=re.match(r'^([ABCD])(?:\s|[|｜]|$)',str(horse.get('training_short') or ''))
+                reasons=[]
+                if grade in ('A','B') and raw_grade and raw_grade[1]==grade:
+                    reasons.append('調教'+grade)
+                finishes=[_finish(run.get('finish')) for run in _runs(horse)]
+                confirmed=[f for f in finishes if f is not None]
+                top3=sum(f<=3 for f in confirmed)
+                if top3>=2:
+                    reasons.append(f'近3走3着以内 {top3}/{len(confirmed)}走確認')
+                if reasons:
+                    result[no]=('☆', f'純能力{pure_rank}位 ／ '+ ' ／ '.join(reasons)+'（参考・加点なし）', False)
+                else:
+                    result[no]=('', '既存の注目馬のみ☆表示', True)
             else:
                 result[no]=('', '既存の注目馬のみ☆表示', True)
             continue
@@ -136,7 +161,7 @@ def mark_guide_html():
         ('○', '対抗・軸候補', '有力馬。◎なしの場合はAI1位が○。', 'second'),
         ('▲', '単穴・有力な相手', '上位評価の相手候補。', 'third'),
         ('△', '連下・相手候補', '上位評価の補助候補。', 'partner'),
-        ('☆', '注目・再確認', '現行AI上位5頭外の既存注目馬。地方は純能力5位以内かつ近3走で上がり3位以内を2走以上確認した馬も対象（参考・加点なし）。', 'star'),
+        ('☆', '注目・再確認', '現行AI上位5頭外の既存注目馬に加え、地方は純能力5位以内かつ近3走で上がり3位以内を2走以上確認、中央平地は純能力5位以内かつ（明示調教A/Bまたは近3走で3着以内を2走以上確認）の馬も対象（参考・加点なし）。', 'star'),
         ('—', '無印・未算出', '根拠がなければ見送り。欠損や取消・除外による未算出も含む。', 'none'),
     )
     return ('<details class="lineup-explanation mark-reading-guide" id="mark-reading-guide">'
