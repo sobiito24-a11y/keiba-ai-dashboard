@@ -3323,3 +3323,59 @@ def test_nar_mark_materials_are_facts_only_and_keep_existing_summary():
     assert none.text=='近3走堅実' and not none.has_attr('hidden')
     assert star.text=='近3走平均上位' and star.has_attr('hidden')
     assert none['data-nar-material-no']==star['data-nar-material-no']=='6'
+
+
+def test_market_agreement_reference_is_full_field_read_only_and_not_a_new_grade():
+    from core.race_compact_ui import (probability_projection, market_summary_material,
+        summary_evaluation_html, summary_display_context, display_marks)
+    v=[dict(no=i,mode='nar',dashboard_marks_ready=True,
+            race_context={'race_date':'2026-12-25'}) for i in range(1,7)]
+    c={str(i):dict(unified_ai_display_rank=i, ability=100-i, odds=float(i+1),
+                  distance=80-i,course=90-i,average=70-i,odds_source='saved_prediction',
+                  odds_time='時刻不明',odds_label='保存オッズ（時刻不明）') for i in range(1,7)}
+    before=deepcopy((v,c))
+    _,rows=probability_projection(v,[],c)
+    h,r=v[0],rows['1']
+    assert market_summary_material(h,r)[0]=='人気一致＋適性平均（時刻不明）'
+    assert '単独最小2倍' in market_summary_material(h,r)[1]
+    assert all(market_summary_material(x,rows[str(x['no'])]) is None for x in v[1:])
+    assert (v,c)==before
+    assert display_marks(v,rows)==display_marks(v,{no:{k:x for k,x in row.items() if k!='compact_market_reference_rank'} for no,row in rows.items()})
+    html=BeautifulSoup(summary_evaluation_html(h,r),'html.parser')
+    assert html.select_one('.compact-summary-market').text=='人気一致＋適性平均（時刻不明）'
+    html.select_one('.compact-summary-market').decompose()
+    assert str(html)==str(BeautifulSoup(summary_evaluation_html(h,dict(r,compact_market_reference_rank=None)),'html.parser'))
+    # No stronger mark, no warning erasure, and no reference when any quote
+    # is missing, invalid, tied for market first, withdrawn, or inconsistent.
+    for fields in [dict(odds=None),dict(odds=0),dict(odds=0.9),dict(odds=2.0),
+                   dict(withdrawn=True),dict(odds_source='different'),
+                   dict(odds_time='2026/12/25 10:00:00 JST')]:
+        bad=deepcopy(c);bad['6'].update(fields)
+        _,rr=probability_projection(v,[],bad)
+        assert rr['1']['compact_market_reference_rank'] is None
+    _,partial=probability_projection(v[:-1],[],c)
+    assert partial['1']['compact_market_reference_rank'] is None
+    _,not_ready=probability_projection([dict(x,dashboard_marks_ready=False) for x in v],[],c)
+    assert not_ready['1']['compact_market_reference_rank'] is None
+    different=deepcopy(c);different['6']['odds']=1.5
+    _,rr=probability_projection(v,[],different)
+    assert market_summary_material(h,rr['1'])[0]=='AI・人気不一致（時刻不明）'
+    assert summary_display_context(h,rr['1'])==summary_display_context(h,r)
+    assert market_summary_material(h,dict(r,compact_nar_material_ranks={'distance':1}))[0]=='AI・人気一致（時刻不明）'
+    caution=BeautifulSoup(summary_evaluation_html(h,dict(r,rest_days=180)),'html.parser')
+    assert caution.select_one('.compact-game-arrow').text=='↓'
+    assert caution.select_one('.compact-summary-market') is not None
+
+
+def test_central_market_agreement_only_combines_confirmed_pure_and_recent_material():
+    from core.race_compact_ui import probability_projection,market_summary_material
+    v=[dict(no=i,mode='jra',dashboard_marks_ready=True,
+            race_context={'race_date':'2026-12-25','surface':'芝'},
+            explorer_facts={'runs':[dict(label='前走',date='2026-12-15',finish=2),
+                                     dict(label='2走前',date='2026-12-01',finish=3)]}) for i in range(1,7)]
+    c={str(i):dict(unified_ai_display_rank=i,ability=90-i,odds=i+1,
+                  odds_time='2026/12/25 10:00:00 JST') for i in range(1,7)}
+    _,r=probability_projection(v,[],c)
+    assert market_summary_material(v[0],r['1'])[0]=='人気一致＋地力近走（参考）'
+    assert market_summary_material(dict(v[0],explorer_facts={}),r['1'])[0]=='AI・人気一致（参考）'
+    assert market_summary_material(dict(v[0],race_context={'race_date':'2026-12-25','surface':'障'}),r['1']) is None
