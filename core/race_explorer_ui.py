@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.25-dashboard-ver17-22"
+COMPARISON_UI_RELEASE = "2026.12.25-dashboard-ver17-23"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -647,7 +647,9 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
     basic_mobile_width = sum(mobile_widths.get(spec['key'], 72) for spec in shown_schema if spec['key'] in basic_keys and spec['key'] != 'frame')
     # Never require the JRA-only notice module for a regional field.
     central_note = ""
-    if view and view[0].get("mode") == "jra":
+    if external_banner and view and view[0].get("mode") == "jra":
+        central_note = '<p class="help">中央E方式の評価順は従来通り。注目✓は序列を示しません。</p>'
+    elif view and view[0].get("mode") == "jra":
         try:
             from .runner_strengths import notice
             central_note = notice(view)
@@ -733,7 +735,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             ('' if table_only else '<button type="button" id="axis-launch" aria-controls="axis-panel" aria-expanded="false">'+('注目馬ピックアップ' if external_banner else '注目馬・4軸比較')+' ▾</button>')+'</fieldset>'
             '</div>'
             +('' if table_only else panel_html(view, cells, race_key, streamlined=external_banner))+
-            (mark_guide_html() if marks is not None else '')+
+            (mark_guide_html(check=bool(view and all(h.get("mode")=="jra" for h in view))) if marks is not None else '')+
             '<details class="lineup-explanation"><summary>比較の見方・赤色警告の条件</summary>'
             '<div class="axis-guide">'+plain(field_summary)+'<br>純能力欄の全頭中央値は、この馬を含む出走馬の真ん中の点数です。右の＋／−は、その基準からの点差です。<br>近5走の勝利と、それより上のクラスでの2・3着を表示。勝利がなければ2・3着を表示。「勝ちクラス最上位」は勝ち鞍を比較できる2頭以上の中で単独最上位。<br>緑の「★同条件」は同じ競馬場・距離の指数順位です。指数が分かる馬が4頭以上いるときに上位3位まで表示します。赤は確認事項（馬体重は確認できる連対時の範囲から10kgを超えて外れた場合。連対実績1走・不明な範囲・当日未取得は警告なし）。灰色は未確認。AI評価は変わりません。</div>'
             '</details>'
@@ -806,7 +808,7 @@ def document(view, race_key='', paper_decision=None, portable=None, postrace=Non
     payload = dict(experience='race-comparison', active_model='A', race_key=race_key, columns=schema, horses=horses, practice=practice,
                    names=[str(h['no'])+' '+str(h['name']) for h in view], cards=[""] * len(view) if table_only else [(compact_horse_note(h, cells[str(h['no'])]) + horse_evidence_html(cells[str(h['no'])], score_only=score_mode) if compact else detail_html(h)) for h in view],
                    tabs=[] if table_only else comparison_data(view, view[0].get('mode', 'jra') if view else 'jra', race_key, portable))
-    payload['compact_cards'] = [compact_detail(h, cells[str(h['no'])]) for h in view]
+    payload['compact_cards'] = [compact_detail(h, cells[str(h['no'])], streamlined=external_banner) for h in view]
     # Convert scalar values restored from numeric data frames, without
     # stringifying arbitrary objects or leaking their representations.
     def scalar(value):

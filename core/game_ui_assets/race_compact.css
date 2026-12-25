@@ -469,3 +469,66 @@
 .race-explorer #lineup-workspace .mark-guide-rule,.race-explorer #lineup-workspace .mark-guide-caution{margin:5px 0;color:#42546b}
 .race-explorer #lineup-workspace .mark-guide-caution{border-top:1px solid #e1e5eb;padding-top:6px}
 @media(max-width:700px){.race-explorer #lineup-workspace .mark-guide-list{grid-template-columns:minmax(0,1fr)}}
+
+/* v1.7.23: high-contrast, cheerful arcade-style reference evaluation.
+   All colours and arrows identify evidence categories, never predicted movement. */
+.race-explorer #lineup-workspace .compact-auto-mark.mark-check,
+.race-explorer #lineup-workspace .mark-guide-symbol.mark-guide-check{color:#087d72;font-weight:900}
+.race-explorer #compact-lineup .compact-star-class{
+ display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;gap:2px;font-variant-numeric:tabular-nums;
+}
+.race-explorer #compact-lineup .compact-star-class b{font-size:18px;font-weight:850;color:#203c60}
+.race-explorer #compact-lineup .compact-star-class span{font-size:11px;color:#415c7b;font-weight:650;overflow-wrap:anywhere;max-width:100%}
+.race-explorer #compact-lineup .compact-mini-runs{
+ display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr) 12px minmax(0,1fr);gap:2px;align-items:center;max-width:100%;font-variant-numeric:tabular-nums;
+}
+.race-explorer #compact-lineup .compact-mini-run{min-width:0;text-align:center}
+.race-explorer #compact-lineup .compact-mini-result{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:1px}
+.race-explorer #compact-lineup .compact-mini-result b{font-size:16px;font-weight:850;white-space:nowrap}
+.race-explorer #compact-lineup .compact-mini-result>span{font-size:10px;font-weight:700;color:#385476;max-width:100%;overflow-wrap:anywhere;line-height:1.1}
+.race-explorer #compact-lineup .compact-mini-run small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.race-explorer #compact-lineup .compact-mini-arrow{color:#98a8bd;font-size:12px;font-weight:700;text-align:center}
+.race-explorer #compact-lineup .compact-game-comment{
+ --game-bg:#f1f4f8;--game-bg2:#d8e1eb;--game-border:#b8c4d3;--game-ink:#526477;--game-accent:#65798f;--game-accent2:#40556d;
+ display:flex;align-items:center;justify-content:space-between;gap:4px;max-width:100%;min-width:0;min-height:34px;padding:3px 3px 3px 7px;
+ border:1px solid var(--game-border);border-radius:7px;color:var(--game-ink);box-shadow:inset 0 1px 0 #fff,0 1px 2px #152c4820;
+ background:linear-gradient(175deg,#fff 0%,var(--game-bg) 35%,var(--game-bg2) 100%);
+}
+.race-explorer #compact-lineup .compact-game-comment b{
+ min-width:0;flex:1;font-size:12px;font-weight:850;letter-spacing:-.025em;text-align:left;line-height:1.2;
+ white-space:normal;overflow-wrap:anywhere;text-shadow:0 1px 0 #fff8;
+}
+.race-explorer #compact-lineup .compact-game-arrow{
+ flex:0 0 26px;height:26px;width:26px;display:grid;place-items:center;border-radius:5px;line-height:1;
+ background:linear-gradient(160deg,var(--game-accent),var(--game-accent2));color:white;border:1px solid var(--game-accent2);
+ box-shadow:inset 0 1px 0 #fff7,0 1px 1px #0002;font-size:22px;font-weight:900;text-shadow:0 1px 2px #0005;
+}
+.race-explorer #compact-lineup .compact-game-comment.game-strong{
+ --game-bg:#fff2f3;--game-bg2:#ffcbd5;--game-border:#f1a3b2;--game-ink:#a5243f;--game-accent:#f75d7e;--game-accent2:#c82946;
+}
+.race-explorer #compact-lineup .compact-game-comment.game-normal{
+ --game-bg:#fff9e7;--game-bg2:#ffe3a0;--game-border:#edc36b;--game-ink:#81500a;--game-accent:#ffbb36;--game-accent2:#c77a06;
+}
+.race-explorer #compact-lineup .compact-game-comment.game-caution{
+ --game-bg:#edf6ff;--game-bg2:#cce5ff;--game-border:#9ec8ed;--game-ink:#23568d;--game-accent:#5fabf3;--game-accent2:#246bb4;
+}
+.race-explorer #compact-lineup #compact-detail .compact-game-comment{max-width:220px}
+@media(max-width:700px){
+ .race-explorer #compact-lineup .compact-mini-runs{grid-template-columns:minmax(0,1fr) 9px minmax(0,1fr) 9px minmax(0,1fr);gap:1px}
+ .race-explorer #compact-lineup .compact-mini-result b{font-size:14px}
+ .race-explorer #compact-lineup .compact-mini-result>span{font-size:9px}
+ .race-explorer #compact-lineup .compact-mini-run small{font-size:10px}
+ .race-explorer #compact-lineup .compact-mini-arrow{font-size:10px}
+ .race-explorer #compact-lineup .compact-star-class b{font-size:16px}
+ .race-explorer #compact-lineup .compact-game-comment{gap:2px;padding:3px 2px 3px 5px;min-height:28px}
+ .race-explorer #compact-lineup .compact-game-comment b{font-size:10.5px;letter-spacing:-.04em}
+ .race-explorer #compact-lineup .compact-game-arrow{flex-basis:20px;height:21px;width:20px;font-size:17px}
+}
+
+@media(min-width:1000px){
+ .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] td.compact-name-cell{padding-left:6px!important;padding-right:5px!important}
+ .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] .compact-name{font-size:14px;gap:3px}
+ .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] .compact-age{font-size:10px;padding:1px 3px}
+ .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] .compact-identity{gap:4px}
+ .race-explorer #lineup-workspace[data-streamlined=true] #compact-lineup [data-compact-pane="compact-basic"] .compact-identity input{width:14px;height:14px}
+}

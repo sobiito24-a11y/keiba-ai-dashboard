@@ -150,11 +150,13 @@
     if(streamlined) {
       document.querySelectorAll('[data-auto-star="true"]').forEach(el=>{
         const picked=groups.has(el.dataset.autoMarkNo);
-        el.textContent=picked?'☆':'—';
-        el.classList.toggle('mark-star',picked);
+        const glyph=el.dataset.autoMarkGlyph==='✓'?'✓':'☆';
+        el.textContent=picked?glyph:'—';
+        el.classList.toggle('mark-star',picked&&glyph==='☆');
+        el.classList.toggle('mark-check',picked&&glyph==='✓');
         el.classList.toggle('mark-none',!picked);
-        el.title=picked?'現行AI上位5頭外の既存注目馬（参考・加点なし）':'印なし';
-        el.setAttribute('aria-label',picked?'☆ '+el.title:el.title);
+        el.title=picked?'現行AI上位5頭外の既存注目馬（参考・加点なし）':(glyph==='✓'?'注目馬なし':'印なし');
+        el.setAttribute('aria-label',picked?glyph+' '+el.title:el.title);
       });
     }
     const byNo=new Map(rows.map(r=>[r.no,r]));
