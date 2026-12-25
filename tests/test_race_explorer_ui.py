@@ -2806,7 +2806,7 @@ def test_dashboard_basic_summary_layout_and_detail_probabilities_are_unchanged(m
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     assert [t.get_text(strip=True) for t in basic.select('thead th')]==[
         '枠','馬番','注目' if mode=='jra' else '印','馬名','馬体重','騎手','単複オッズ',
-        '脚質','適性指数','近3走 平均／最高','近3走 着順／クラス','総合評価']
+        '脚質','適性・能力指数','近3走 指数／着順・着差','総合評価']
     assert not basic.select('.compact-short-comments,.compact-prob-pair')
     if mode=='jra':assert '中央E方式の評価順は従来通り。注目✓は序列を示しません。' in doc.text
     assert len(basic.select('.compact-game-comment'))==7
@@ -2833,8 +2833,10 @@ def test_star_class_uses_same_dated_highest_run_and_latest_tie():
     assert doc.get_text(strip=True)=='68(C2九組)'
     assert '2026-12-10' in doc.div['title']
     strip=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
-    assert [a.b.get_text() for a in strip.select('.compact-mini-run')]==['3','1','2']
-    assert [a.small.get_text() for a in strip.select('.compact-mini-run')]==['浦和','大井','大井']
+    assert [a.get_text() for a in strip.select('.compact-mini-result b')]==['3着','1着','2着']
+    assert [a.get_text() for a in strip.select('.compact-mini-index')]==['99','★68','★68']
+    assert [a.get_text() for a in strip.select('.compact-mini-index-max')]==['99']
+    assert [a.get_text() for a in strip.select('.compact-mini-venue-class')]==['浦和 C1','大井 C3','大井 C2九組']
     assert [a.get_text() for a in strip.select('.compact-mini-distance')]==['ダ1200']*3
     assert len(strip.select('.compact-distance-match'))==3
     # The distance highlight is intentionally independent of venue/surface.
@@ -2983,6 +2985,9 @@ def test_dated_recent_runs_have_independent_click_details_with_no_guessed_finish
     assert [b['data-compact-past-run'] for b in buttons]==['run_middle','run_latest']
     assert '2026-12-01' in buttons[0]['data-compact-past-title']
     assert '2026-12-15' in buttons[1]['data-compact-past-title']
+    assert buttons[0].select_one('.compact-mini-result').get_text(strip=True)=='2着(—)'
+    assert buttons[1].select_one('.compact-mini-result').get_text(strip=True)=='4着(+0.6)'
+    assert buttons[1].select_one('.compact-mini-venue-class').text=='金沢 C5'
     templates=[BeautifulSoup(t.decode_contents(),'html.parser') for t in soup.select('template.compact-past-template')]
     assert templates[0].select_one('.compact-number').text=='42'
     assert templates[1].select_one('.compact-number').text=='36'
@@ -2992,6 +2997,7 @@ def test_dated_recent_runs_have_independent_click_details_with_no_guessed_finish
     row['run_latest_finish']='1着'
     changed=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
     assert '1着' not in BeautifulSoup(changed.select('template')[-1].decode_contents(),'html.parser').select_one('.compact-finish').text
+    assert changed.select('.compact-mini-result')[-1].get_text(strip=True)=='—'
     h['explorer_facts']['runs'][0]['date']='2026-12-25'
     assert len(BeautifulSoup(recent_finish_strip(h,row),'html.parser').select('button[data-compact-past-run]'))==1
 
@@ -3049,9 +3055,9 @@ def test_basic_fitness_and_all_recent_max_use_existing_values(mode):
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     def lines(n):
         return [x.get_text(' ',strip=True) for x in basic.select(f'tr[data-compact-no="{n}"] .compact-index-line')]
-    assert lines(1)==['距離 58.0','コース 58.0','同場同距離 -3.0','平均 11.3','最高 99.0']
-    assert lines(2)[:4]==['距離 —','コース 0.0','同場同距離 —','平均 -4.0']
-    assert lines(3)==['距離 —','コース —','同場同距離 —','平均 —','最高 —']
+    assert lines(1)==['距離 58.0','コース 58.0','平均 11.3']
+    assert lines(2)==['距離 —','コース 0.0','平均 -4.0']
+    assert lines(3)==['距離 —','コース —','平均 —']
     assert view==before
     assert recent_all_max(h,dict(run_old=-7,run_middle=-1,run_latest=-3))==-1
     assert recent_all_max(h,dict(run_old=None,run_middle=None,run_latest=None)) is None
