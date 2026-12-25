@@ -2499,12 +2499,12 @@ def test_streamlined_mark_column_shared_between_tabs_and_matchup():
     before=deepcopy(view)
     doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
     for pane in doc.select('[data-compact-pane]'):
-        assert [x.get_text(strip=True) for x in pane.select('thead th')[:4]]==['枠','馬番','印','馬名']
-        assert [x.text for x in pane.select('.compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+        assert [x.get_text(strip=True) for x in pane.select('thead th')[:4]]==['枠','馬番','注目','馬名']
+        assert [x.text for x in pane.select('.compact-auto-mark')]==['✓']*5+['—','—']
         assert pane.select_one('tbody tr td:nth-child(4).compact-name-cell')
     matchup=doc.select_one('#matchup-panel')
-    assert [x.text for x in matchup.select('thead th')[:4]]==['枠','馬番','印','馬名']
-    assert [x.text for x in matchup.select('.compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+    assert [x.text for x in matchup.select('thead th')[:4]]==['枠','馬番','注目','馬名']
+    assert [x.text for x in matchup.select('.compact-auto-mark')]==['✓']*5+['—','—']
     assert len(doc.select('[data-auto-star="true"]'))==2*(len(doc.select('[data-compact-pane]'))+1)
     assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('.compact-auto-mark')
     assert view==before
@@ -2547,9 +2547,9 @@ def test_streamlined_long_layoff_cap_is_shared_across_rendered_tabs(mode):
     doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
     for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
         marks=pane.select('.compact-auto-mark')
-        assert [m.text for m in marks]==['○','▲','△','△','△','—','—']
+        assert [m.text for m in marks]==(['✓']*5+['—','—'] if mode=='jra' else ['○','▲','△','△','△','—','—'])
         assert '245日' in marks[0]['title']
-    assert '長期休養（180日以上）は最高○' in doc.text
+    assert ('180日以上の休養は注意材料' if mode=='jra' else '長期休養（180日以上）は最高○') in doc.text
     assert view==before
 
 
@@ -2602,11 +2602,18 @@ def test_streamlined_mark_guide_is_collapsed_and_preserves_mark_cells(mode):
     guides=doc.select('#mark-reading-guide')
     assert len(guides)==1 and not guides[0].has_attr('open')
     guide=guides[0]
-    assert guide.summary.text=='印の見方・使い方'
-    assert [x.text for x in guide.select('.mark-guide-symbol')]==['◎','○','▲','△','☆','—']
-    for text in ('長期休養（180日以上）は最高○','AI1位が○','上位5頭外','印は購入指示ではありません','高オッズだけで拾わず','未校正'):
-        assert text in guide.get_text()
-    assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+    if mode=='jra':
+        assert guide.summary.text=='注目✓の見方・使い方'
+        assert [x.text for x in guide.select('.mark-guide-symbol')]==['✓']
+        for text in ('順位なしの✓','180日以上の休養','自分で付けるチェックとは別','未校正','一括更新'):
+            assert text in guide.get_text()
+        assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['✓']*5+['—','—']
+    else:
+        assert guide.summary.text=='印の見方・使い方'
+        assert [x.text for x in guide.select('.mark-guide-symbol')]==['◎','○','▲','△','☆','—']
+        for text in ('長期休養（180日以上）は最高○','AI1位が○','上位5頭外','印は購入指示ではありません','高オッズだけで拾わず','未校正'):
+            assert text in guide.get_text()
+        assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['◎','○','▲','△','△','—','—']
     assert not guide.select('.compact-auto-mark')
     assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('#mark-reading-guide')
     assert view==before
@@ -2705,7 +2712,7 @@ def test_dashboard_marks_wait_for_full_refresh_receipt_on_every_tab(mode):
         for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
             marks=pane.select(".compact-auto-mark")
             if ready:
-                assert [m.text for m in marks[:5]] == ["◎","○","▲","△","△"]
+                assert [m.text for m in marks[:5]] == (["✓"]*5 if mode=="jra" else ["◎","○","▲","△","△"])
             else:
                 assert all(m.text=="—" and m["data-auto-star"]=="false" for m in marks)
         assert ("印判定済み" if ready else "印判定前") in doc.select_one(".dashboard-marks-status").text
@@ -2772,7 +2779,93 @@ def test_jra_reference_star_shared_after_full_refresh_gate():
         doc=BeautifulSoup(document(shown,info['race_id'],compact=True,external_banner=True),'html.parser')
         for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
             marks=pane.select('.compact-auto-mark')
-            assert [m.text for m in marks]==(['◎','○','▲','△','△','☆','—'] if ready else ['—']*7)
+            assert [m.text for m in marks]==(['✓']*6+['—'] if ready else ['—']*7)
             assert marks[5]['data-auto-star']=='false'
         assert '中央平地は純能力5位以内' in doc.select_one('#mark-reading-guide').get_text()
     assert view==before
+
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+def test_dashboard_basic_summary_layout_and_detail_probabilities_are_unchanged(mode):
+    from core.prestart_display import KEY,PLACE_KEY
+    _,_,info,view=field(mode,7)
+    for i,h in enumerate(view):
+        h.update(dashboard_marks_ready=True,unified_ai_score_display=dict(status='ready',score=70-i))
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+        h[PLACE_KEY]=[500,420,380,350,300,250,200][i]
+        h['ability']=str(85-i)
+        h['explorer_facts'].setdefault('metrics',{})['ability']=dict(value=85-i,rank=i+1)
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
+    basic=doc.select_one('[data-compact-pane="compact-basic"]')
+    assert [t.get_text(strip=True) for t in basic.select('thead th')]==[
+        '枠','馬番','注目' if mode=='jra' else '印','馬名','馬体重','騎手','単複オッズ',
+        '脚質','純能力','★同条件最高指数','近3走 着順／クラス','総合評価']
+    assert not basic.select('.compact-short-comments,.compact-prob-pair')
+    if mode=='jra':assert '中央E方式の評価順は従来通り。注目✓は序列を示しません。' in doc.text
+    assert len(basic.select('.compact-game-comment'))==7
+    assert len(basic.select('.compact-mini-runs'))==7
+    assert len(basic.select('.compact-mini-run'))==21
+    assert basic.select_one('.compact-game-comment').get_text(strip=True)=='地力・近走堅実↑'
+    payload=json.loads(doc.select_one('#race-data').string)
+    assert '推定勝率 31.0%' in payload['compact_cards'][0] and '推定3着内率 50.0%' in payload['compact_cards'][0]
+    assert '総合評価・確認根拠' in payload['compact_cards'][0]
+    assert view==before
+
+
+def test_star_class_uses_same_dated_highest_run_and_latest_tie():
+    from core.race_compact_ui import recent_star_record,recent_star_with_class,recent_finish_strip
+    h=dict(mode='nar',race_context={'race_date':'2026-12-24'},
+           explorer_facts={'current_condition':dict(venue='大井',surface='ダート',distance=1200),
+                           'runs':[dict(label=l,date=d,venue=v,surface='ダート',distance=1200,finish=f)
+                                   for l,d,v,f in [('前走','2026-12-10','大井','2着'),('2走前','2026-11-26','大井','1着'),('3走前','2026-11-01','浦和','3着')]]})
+    row=dict(run_latest=68,run_middle=68,run_old=99,run_latest_class='C2九組',run_middle_class='C3',
+             run_old_class='C1',run_latest_finish='2着',run_middle_finish='1着',run_old_finish='3着')
+    before=deepcopy((h,row))
+    assert recent_star_record(h,row)[1]=='run_latest'
+    doc=BeautifulSoup(recent_star_with_class(h,row),'html.parser')
+    assert doc.get_text(strip=True)=='68(C2九組)'
+    assert '2026-12-10' in doc.div['title']
+    strip=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
+    assert [a.b.get_text() for a in strip.select('.compact-mini-run')]==['3','1','2']
+    assert [a.small.get_text() for a in strip.select('.compact-mini-run')]==['浦和','大井','大井']
+    assert len(strip.select('.compact-finish-rank'))==3
+    assert (h,row)==before
+    h['explorer_facts']['runs'][0]['date']='2026-12-25'
+    assert recent_star_record(h,row)[1]=='run_middle'
+    h['explorer_facts']['runs'].append(dict(h['explorer_facts']['runs'][1]))
+    assert recent_star_record(h,row) is None
+
+
+def test_summary_rules_do_not_promote_unknowns_or_change_inputs():
+    from core.race_compact_ui import summary_evaluation,probability_projection,display_marks
+    h=dict(no='1',mode='jra',training_short='D',race_context=dict(race_date='2026-12-24'),
+           explorer_facts=dict(runs=[dict(label='前走',date='2026-12-12',finish=2),dict(label='2走前',date='2026-12-01',finish=3)]))
+    row=dict(compact_summary_pure_rank=2,training='D')
+    before=deepcopy((h,row))
+    assert summary_evaluation(h,row)[:2]==('調教評価D','caution')
+    assert summary_evaluation(h,dict(row,training='B'))[:2]==('地力・近走堅実','strong')
+    assert summary_evaluation(h,dict(row,training='B',rest_days=180))[:2]==('長期休養明け','caution')
+    assert (h,row)==before
+    _,p=probability_projection([h,dict(h,no='2')],[],{'1':dict(ability=11),'2':dict(ability=None)})
+    assert p['1']['compact_summary_pure_rank'] is None
+    assert summary_evaluation(h,p['1'])[0]=='近走堅実'
+    h['explorer_facts']['runs'][0]['date']='2026-12-25'
+    assert summary_evaluation(h,p['1'])[0]=='判断保留'
+    assert summary_evaluation(h,dict(p['1'],withdrawn=True))[0]=='取消・除外'
+
+
+def test_regional_reference_comment_prefers_dated_same_condition_and_verified_late():
+    from core.race_compact_ui import summary_evaluation
+    r=dict(venue='大井',surface='ダート',distance=1200,finish='2着')
+    h=dict(mode='nar',race_context=dict(race_date='2026-12-24'),
+           explorer_facts=dict(current_condition=dict(venue='大井',surface='ダート',distance=1200),
+             runs=[dict(r,label='前走',date='2026-12-10'),dict(r,label='2走前',date='2026-11-26')]))
+    row=dict(compact_summary_pure_rank=4,running_late_count=2,running_late_n=2)
+    assert summary_evaluation(h,row)[:2]==('同条件に実績','normal')
+    h['explorer_facts']['runs'][1]['venue']='浦和'
+    assert summary_evaluation(h,row)[:2]==('末脚安定','normal')
+    assert summary_evaluation(h,dict(row,running_late_n=1))[0]=='近走堅実'
+    h['race_context']['surface']='障害'
+    h['mode']='jra'
+    assert summary_evaluation(h,dict(row,compact_summary_pure_rank=1))[0]=='判断保留'

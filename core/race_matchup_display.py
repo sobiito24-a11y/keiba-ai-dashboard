@@ -225,7 +225,8 @@ def matrix_html(view, *, cells=None, marks=None):
     from .race_compact_ui import odds, frame_badge, jockey_identity, auto_mark_html
     common_odds = cells is not None
     mark_col='<col class="matchup-mark-col">' if marks is not None else ''
-    mark_head='<th>印</th>' if marks is not None else ''
+    check_marks=bool(view and all(h.get('mode')=='jra' for h in view))
+    mark_head=('<th>注目</th>' if check_marks else '<th>印</th>') if marks is not None else ''
     identity_cols=('<col class="matchup-frame-col"><col class="matchup-number-col">'+mark_col+'<col class="matchup-compact-name-col"><col class="matchup-jockey-col"><col class="matchup-odds-col">'
                    if common_odds else '<col class="matchup-horse-col">')
     identity_head=('<th>枠</th><th>馬番</th>'+mark_head+'<th>馬名</th><th>騎手</th><th class="matchup-odds">単複オッズ</th>'
@@ -249,7 +250,7 @@ def matrix_html(view, *, cells=None, marks=None):
                ' aria-label="自分のチェック '+p(no)+' '+p(horse.get("name"))+'">')
         if common_odds:
             out.append('<tr data-matchup-horse="'+p(no)+'"><td>'+frame_badge(horse,row)+'</td><td><b>'+p(no)+'</b></td>'
-                       +('<td class="matchup-mark-cell">'+auto_mark_html(no,marks)+'</td>' if marks is not None else '')+
+                       +('<td class="matchup-mark-cell">'+auto_mark_html(no,marks,check=check_marks)+'</td>' if marks is not None else '')+
                        '<th scope="row" class="matchup-compact-name">'+check+'<span class="matchup-name">'+p(horse.get("name"))+'</span></label></th>'
                        '<td>'+jockey_identity(horse,row)+'</td><td class="matchup-odds">'+odds(row)+'</td>')
         else:
