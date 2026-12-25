@@ -3266,3 +3266,60 @@ def test_jra_summary_class_training_and_caution_only_and_jump():
     jump=dict(h,race_context=dict(h['race_context'],surface='障害'))
     assert summary_evaluation(jump,dict(row,rest_days=40))[:2]==('障害戦','neutral')
     assert summary_evaluation(h,dict(row,withdrawn=True))[:2]==('取消・除外','neutral')
+
+
+def test_nar_mark_materials_are_facts_only_and_keep_existing_summary():
+    from core.race_compact_ui import (probability_projection, display_marks,
+        nar_mark_material, summary_evaluation_html, summary_display_context)
+    cur=dict(venue='金沢',distance=1500,surface='ダ')
+    runs=[dict(label='前走',date='2026-12-15',finish=2,**cur),
+          dict(label='2走前',date='2026-12-01',finish=3,**cur),
+          dict(label='3走前',date='2026-11-10',finish=5,**cur)]
+    v=[dict(no=i,mode='nar',dashboard_marks_ready=True,
+            race_context={'race_date':'2026-12-25'},
+            explorer_facts={'runs':runs,'current_condition':cur}) for i in range(1,8)]
+    c={str(i):dict(distance=100-i if i<=5 else 101,course=100-i if i<=5 else 101,
+                  average=100-i if i<=5 else 101, ability=20-i,
+                  unified_ai_display_rank=i, jockey_place_rate=42,
+                  jockey_sample_size=20,jockey_stat_condition='金沢ダ1500') for i in range(1,8)}
+    before=deepcopy((v,c))
+    _,rows=probability_projection(v,[],c)
+    h,r=v[0],rows['1']
+    assert r['compact_nar_material_ranks']=={'distance':3,'course':3,'average':3}
+    expected={'◎':'適性＋騎手実績','○':'同条件3着内','▲':'適性＋近走堅実',
+              '△':'強い根拠あり','☆':'近3走平均上位','':'近3走堅実'}
+    for mark,label in expected.items():
+        assert nar_mark_material(h,r,mark)[0]==label
+        html=BeautifulSoup(summary_evaluation_html(h,r,marks={'1':(mark,'',False)}),'html.parser')
+        assert html.select_one('.compact-summary-material').text==label
+        base=BeautifulSoup(summary_evaluation_html(h,r),'html.parser')
+        html.select_one('.compact-summary-material').decompose()
+        assert str(html)==str(base)
+    assert display_marks(v,rows)==display_marks(v,{k:{n:x for n,x in r.items() if n!='compact_nar_material_ranks'} for k,r in rows.items()})
+    assert (v,c)==before
+    # Neither an insufficient jockey sample nor an unknown condition qualifies.
+    for invalid in [dict(jockey_place_rate=34),dict(jockey_sample_size=19),
+                    dict(jockey_stat_condition=None),dict(jockey_sample_size=20.5)]:
+        assert nar_mark_material(h,dict(r,**invalid),'◎') is None
+    assert nar_mark_material(h,dict(r,withdrawn=True),'◎') is None
+    assert nar_mark_material(dict(h,dashboard_marks_ready=False),r,'◎') is None
+    assert nar_mark_material(dict(h,mode='jra'),r,'◎') is None
+    assert nar_mark_material(h,dict(r,compact_summary_ai_rank=None),'◎') is None
+    stale=dict(h,race_context={'race_date':'2026-12-01'})
+    assert nar_mark_material(stale,r,'○') is None
+    assert nar_mark_material(stale,r,'') is None
+    caution=BeautifulSoup(summary_evaluation_html(h,dict(r,rest_days=180),marks={'1':('○','',False)}),'html.parser')
+    assert caution.select_one('.compact-game-arrow').text=='↓'
+    assert caution.select_one('.compact-game-copy>b').text=='長期休養明け'
+    assert caution.select_one('.compact-summary-material').text=='同条件3着内'
+    _,sparse=probability_projection(v,[],{k:dict(x,average=None if int(k)>3 else x['average']) for k,x in c.items()})
+    assert nar_mark_material(h,sparse['1'],'☆') is None
+    _,partial=probability_projection(v[:-1],[],c)
+    assert not partial['1'].get('compact_nar_material_ranks')
+    # Dynamic star and unmarked factual annotations are mutually exclusive.
+    html=BeautifulSoup(summary_evaluation_html(v[5],rows['6'],marks={'6':('','',True)}),'html.parser')
+    none=html.select_one('[data-nar-material-variant=none]')
+    star=html.select_one('[data-nar-material-variant=star]')
+    assert none.text=='近3走堅実' and not none.has_attr('hidden')
+    assert star.text=='近3走平均上位' and star.has_attr('hidden')
+    assert none['data-nar-material-no']==star['data-nar-material-no']=='6'
