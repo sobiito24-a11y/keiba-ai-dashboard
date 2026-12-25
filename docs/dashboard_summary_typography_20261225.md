@@ -1,0 +1,5 @@
+# Dashboard Ver.1.7.24
+
+- Enlarge the displayed same-condition highest index/class, last-three finish/class/venue/surface-distance and game-style summary text in the basic grid to match the existing primary and secondary text scale. Show next-race distance matches in teal regardless of venue or surface. Preserve exact mobile column widths and allow a longer class label to wrap inside its own slot.
+- Restore the central-only 調教 tab. Existing saved newspaper grade and details are unchanged (A–C normal, D red). No such tab for NAR.
+- Replace the generic grey summary text with an existing verified descriptive fact when available: same/higher-grade good finish, confirmed same-condition result, prior finish, audited jockey or running material, same-condition experience or explicit distance change. Otherwise show 材料不足. Grey remains the same category; these facts do not upgrade the rating, alter prediction/rank, or select additional candidates. Jump races remain outside the flat-race summary research.

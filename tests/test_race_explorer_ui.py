@@ -2345,7 +2345,7 @@ def test_streamlined_dashboard_tabs_and_pickup_keep_saved_evidence():
     assert workspace['data-streamlined']=='true'
     assert [x['value'] for x in workspace.select('input[name=lineup-view]')]==[
         'compact-basic','compact-fit','compact-recent','compact-class','compact-body',
-        'compact-jockey','compact-matchup','compact-flow']
+        'compact-jockey','compact-matchup','compact-flow','compact-training']
     assert not workspace.select('.compact-legacy-tabs')
     assert workspace.select_one('#axis-launch').text=='注目馬ピックアップ ▾'
     panel=doc.select_one('#axis-panel')
@@ -2358,7 +2358,7 @@ def test_streamlined_dashboard_tabs_and_pickup_keep_saved_evidence():
     assert len(workspace.select('.flow-step'))==3
     assert len(workspace.select('.flow-stat'))==6
     assert view==before
-    # Training data remains in the horse detail even when the tab is hidden.
+    # Training is again accessible in the central dashboard and horse detail.
     assert doc.select_one('[data-compact-pane=compact-training]')
 
 
@@ -2393,6 +2393,12 @@ def test_dashboard_identity_shows_all_verified_training_grades_d_only_red(mode):
     doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
     pane=doc.select_one('[data-compact-pane="compact-basic"]')
     grades=pane.select('.compact-training-grade')
+    assert bool(doc.select_one('#lineup-view-compact-training'))==(mode=='jra')
+    assert bool(doc.select_one('[data-compact-pane="compact-training"]'))==(mode=='jra')
+    if mode=='jra':
+        training=doc.select_one('[data-compact-pane="compact-training"]')
+        assert len(training.select('tbody tr'))==5
+        assert [n.text for n in training.select('b.compact-training-grade.compact-warning')]==['D']
     if mode=='jra':
         assert [x.text for x in grades]==['調教A','調教B','調教C','調教D','調教 —']
         assert [x.text for x in pane.select('.compact-training-grade.compact-warning')]==['調教D']
@@ -2829,6 +2835,11 @@ def test_star_class_uses_same_dated_highest_run_and_latest_tie():
     strip=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
     assert [a.b.get_text() for a in strip.select('.compact-mini-run')]==['3','1','2']
     assert [a.small.get_text() for a in strip.select('.compact-mini-run')]==['浦和','大井','大井']
+    assert [a.get_text() for a in strip.select('.compact-mini-distance')]==['ダ1200']*3
+    assert len(strip.select('.compact-distance-match'))==3
+    # The distance highlight is intentionally independent of venue/surface.
+    changed=deepcopy(h);changed['explorer_facts']['runs'][0]['surface']='芝'
+    assert BeautifulSoup(recent_finish_strip(changed,row),'html.parser').select('.compact-distance-match')[-1].text=='芝1200'
     assert len(strip.select('.compact-finish-rank'))==3
     assert (h,row)==before
     h['explorer_facts']['runs'][0]['date']='2026-12-25'
@@ -2851,7 +2862,7 @@ def test_summary_rules_do_not_promote_unknowns_or_change_inputs():
     assert p['1']['compact_summary_pure_rank'] is None
     assert summary_evaluation(h,p['1'])[0]=='近走堅実'
     h['explorer_facts']['runs'][0]['date']='2026-12-25'
-    assert summary_evaluation(h,p['1'])[0]=='判断保留'
+    assert summary_evaluation(h,p['1'])[0]=='材料不足'
     assert summary_evaluation(h,dict(p['1'],withdrawn=True))[0]=='取消・除外'
 
 
@@ -2868,4 +2879,23 @@ def test_regional_reference_comment_prefers_dated_same_condition_and_verified_la
     assert summary_evaluation(h,dict(row,running_late_n=1))[0]=='近走堅実'
     h['race_context']['surface']='障害'
     h['mode']='jra'
-    assert summary_evaluation(h,dict(row,compact_summary_pure_rank=1))[0]=='判断保留'
+    assert summary_evaluation(h,dict(row,compact_summary_pure_rank=1))[0]=='障害戦'
+
+
+def test_grey_summary_uses_verified_facts_without_upgrading_category():
+    from core.race_compact_ui import summary_evaluation
+    h=dict(mode='nar',race_context=dict(race_date='2026-12-24'),
+           explorer_facts=dict(current_condition=dict(venue='大井',surface='ダート',distance=1200),
+             runs=[dict(label='前走',date='2026-12-10',venue='川崎',surface='ダート',distance=1400,finish='3着')]))
+    row=dict(compact_summary_pure_rank=7,recent_class_results=[
+             dict(date='2026-12-10',venue='川崎',relation='同級',class_label='C2',finish=3)])
+    before=deepcopy((h,row))
+    assert summary_evaluation(h,row)[:2]==('同級3着','neutral')
+    assert summary_evaluation(h,dict(row,recent_class_results=[]))[:2]==('前走3着','neutral')
+    assert summary_evaluation(h,dict(row,exact_condition_label='同場同距離好走あり',exact_condition_note='確認済み同条件2着',recent_class_results=[]))[:2]==('同条件好走','neutral')
+    assert (h,row)==before
+    h['explorer_facts']['runs'][0]['finish']='7着'
+    row['recent_class_results'][0]['date']='2026-12-25'
+    assert summary_evaluation(h,row)[:2]==('距離短縮','neutral')
+    h['explorer_facts']['runs'][0]['date']='2026-12-25'
+    assert summary_evaluation(h,row)[:2]==('材料不足','neutral')
