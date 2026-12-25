@@ -589,3 +589,7 @@
 @media(max-width:700px){.race-explorer #compact-lineup .compact-summary-jockey{font-size:10px}}
 .race-explorer #compact-lineup .compact-jockey-from,.race-explorer #compact-lineup .compact-jockey-rate{display:inline-block;white-space:nowrap;max-width:100%}
 .race-explorer #compact-lineup .compact-jockey-from{white-space:normal;overflow-wrap:anywhere}
+/* AI context does not erase the independent recent-form caution. */
+.race-explorer #compact-lineup .compact-summary-context{display:block;font-size:11px;font-weight:660;line-height:1.25;overflow-wrap:anywhere;color:#536477}
+.race-explorer #compact-lineup .compact-summary-context.context-caution{color:#215d91;font-weight:790}
+@media(max-width:700px){.race-explorer #compact-lineup .compact-summary-context{font-size:10px}}

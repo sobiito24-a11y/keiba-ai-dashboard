@@ -43,9 +43,19 @@ def probability_projection(view, schema, cells):
     pure={no:number(r.get('ability')) for no,r in out.items()}
     full_pure=len(view)>=3 and len(view)==len(out) and set(pure)=={str(h['no']) for h in view} and all(
         v is not None and not out[no].get('withdrawn') for no,v in pure.items())
+    # AI context only after the same complete-field receipt as the marks.
+    # Do not derive rank from the display sort, a partial field, or a subset.
+    ai={no:r.get('unified_ai_display_rank') for no,r in out.items()}
+    full_ai=(len(view)>=5 and len(view)==len(out) and set(ai)=={str(h['no']) for h in view}
+             and all(h.get('dashboard_marks_ready') is True for h in view)
+             and len({h.get('mode') for h in view})==1
+             and all(not out[no].get('withdrawn') for no in ai)
+             and all(type(v) is int for v in ai.values())
+             and sorted(ai.values())==list(range(1,len(ai)+1)))
     for h in view:
         row=out[str(h['no'])]
         no=str(h['no'])
+        row['compact_summary_ai_rank']=ai[no] if full_ai else None
         row['compact_summary_pure_rank']=1+sum(v>pure[no] for v in pure.values()) if full_pure else None
         p=number(h.get(KEY)); t=number(h.get(PLACE_KEY))
         row['compact_recent_star_max'] = recent_star_max(h,row)
@@ -914,8 +924,33 @@ def summary_jockey_material(h,row):
     return None
 
 
-def summary_evaluation(h,row):
+def summary_display_context(h,row):
+    # Keep the prior evidence judgement intact. The combined UI can explain
+    # why the already-selected model still prefers a horse with poor finishes.
     label,kind,reason=_summary_evaluation_base(h,row)
+    secondary=None
+    rank=row.get('compact_summary_ai_rank')
+    pure=number(row.get('compact_summary_pure_rank'))
+    if (h.get('dashboard_marks_ready') is True and type(rank) is int and 1<=rank<=5
+        and h.get('mode') in ('nar','jra') and not row.get('withdrawn')
+        and not (h.get('mode')=='jra' and any('障' in str((h.get('race_context') or {}).get(k) or '')
+                 for k in ('surface','race_name','race_data','distance_label')))
+        and (kind=='neutral' or (kind=='caution' and label=='近走ひと息'))):
+        # Severe rest/training cautions remain the main down arrow. A recent
+        # form caution is still visible, rather than being overwritten.
+        secondary=(label,kind,reason)
+        strong=rank<=3 and pure is not None and 1<=pure<=3
+        label='AI上位・地力' if strong else 'AI上位'
+        kind='strong' if strong else 'normal'
+        rank_reason=f'確認済み現行AI全頭{rank}位'
+        if strong:
+            rank_reason+=f'、全頭純能力{pure:g}位'
+        reason=rank_reason+'。AI順位は参考評価であり、着順や調子の予測ではありません。 '+secondary[2]
+    return label,kind,reason,secondary
+
+
+def summary_evaluation(h,row):
+    label,kind,reason,_=summary_display_context(h,row)
     material=summary_jockey_material(h,row)
     if material:
         reason+=' '+material[1]
@@ -923,13 +958,17 @@ def summary_evaluation(h,row):
 
 
 def summary_evaluation_html(h,row):
-    label,kind,reason=summary_evaluation(h,row)
+    label,kind,reason,secondary=summary_display_context(h,row)
     arrow={'strong':'↑','normal':'↗','neutral':'→','caution':'↓'}[kind]
     material=summary_jockey_material(h,row)
+    if material:
+        reason+=' '+material[1]
     badge=('<small class="compact-summary-jockey" title="'+plain(material[1])+'">'+plain(material[0])+'</small>'
            if material else '')
+    context=('<small class="compact-summary-context context-'+secondary[1]+'" title="'+plain(secondary[2])+'">'
+             +plain(secondary[0]+(' ↓' if secondary[1]=='caution' else ''))+'</small>' if secondary else '')
     return ('<div class="compact-game-comment game-'+kind+'" title="'+plain(reason)+'"'
-            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+badge+'</span>'
+            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+'</span>'
             '<span class="compact-game-arrow" aria-hidden="true">'+arrow+'</span></div>')
 
 
@@ -991,7 +1030,7 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致、各走クリックで詳細）。総合評価 ↑ 強い根拠 ／ ↗ 注目材料 ／ → 参考事実・材料不足 ／ ↓ 注意。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致、各走クリックで詳細）。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
