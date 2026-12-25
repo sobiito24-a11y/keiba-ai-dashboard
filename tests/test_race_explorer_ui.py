@@ -2994,3 +2994,33 @@ def test_dated_recent_runs_have_independent_click_details_with_no_guessed_finish
     assert '1着' not in BeautifulSoup(changed.select('template')[-1].decode_contents(),'html.parser').select_one('.compact-finish').text
     h['explorer_facts']['runs'][0]['date']='2026-12-25'
     assert len(BeautifulSoup(recent_finish_strip(h,row),'html.parser').select('button[data-compact-past-run]'))==1
+
+
+def test_summary_ai_context_uses_verified_full_field_and_never_erases_recent_caution():
+    from core.race_compact_ui import probability_projection,summary_evaluation,summary_evaluation_html,_summary_evaluation_base
+    h=dict(no=1,mode='nar',dashboard_marks_ready=True,race_context={'race_date':'2026-12-25'},
+           explorer_facts={'runs':[dict(label='前走',date='2026-12-15',finish=10),
+                                    dict(label='2走前',date='2026-12-01',finish=12),
+                                    dict(label='3走前',date='2026-11-10',finish=6)]})
+    v=[dict(h,no=i) for i in range(1,7)]
+    cells={str(i):dict(unified_ai_display_rank=i,ability=100-i) for i in range(1,7)}
+    before=deepcopy((v,cells))
+    _,r=probability_projection(v,[],cells)
+    assert _summary_evaluation_base(h,r['1'])[:2]==('近走ひと息','caution')
+    assert summary_evaluation(h,r['1'])[:2]==('AI上位・地力','strong')
+    d=BeautifulSoup(summary_evaluation_html(h,r['1']),'html.parser')
+    assert d.select_one('.compact-game-comment.game-strong .compact-game-arrow').text=='↑'
+    assert d.select_one('.compact-summary-context.context-caution').text=='近走ひと息 ↓'
+    assert '10着以下2走以上' in d.select_one('.compact-summary-context')['title']
+    assert summary_evaluation(v[3],r['4'])[:2]==('AI上位','normal')
+    assert summary_evaluation(v[5],r['6'])[:2]==('近走ひと息','caution')
+    assert summary_evaluation(h,dict(r['1'],rest_days=180))[:2]==('長期休養明け','caution')
+    central=dict(h,mode='jra',training_short='D')
+    assert summary_evaluation(central,dict(r['1'],training='D'))[:2]==('調教評価D','caution')
+    assert summary_evaluation(dict(h,dashboard_marks_ready=False),r['1'])[:2]==('近走ひと息','caution')
+    for bad_view,bad_cells in [(v,dict(cells,**{'6':dict(cells['6'],unified_ai_display_rank=1)})),
+                              (v,{k:dict(x,withdrawn=(k=='6')) for k,x in cells.items()}),
+                              ([dict(x,dashboard_marks_ready=False) for x in v],cells)]:
+        _,out=probability_projection(bad_view,[],bad_cells)
+        assert out['1']['compact_summary_ai_rank'] is None
+    assert (v,cells)==before
