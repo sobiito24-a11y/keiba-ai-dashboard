@@ -59,12 +59,14 @@ def probability_projection(view, schema, cells):
         row['compact_summary_pure_rank']=1+sum(v>pure[no] for v in pure.values()) if full_pure else None
         p=number(h.get(KEY)); t=number(h.get(PLACE_KEY))
         row['compact_recent_star_max'] = recent_star_max(h,row)
+        row['compact_recent_all_max'] = recent_all_max(h,row)
         row['compact_win'] = p*100 if p is not None and 0<=p<=1 and not row.get('withdrawn') else None
         row['compact_top3'] = t/10 if t is not None and 0<=t<=1000 and not row.get('withdrawn') else None
     if any(r.get('withdrawn') for r in out.values()):
         for row in out.values():
             row['compact_win']=row['compact_top3']=None
     return [*schema, {'key':'compact_recent_star_max','label':'★最高指数（近3走）','type':'number','table_hidden':True},
+            {'key':'compact_recent_all_max','label':'近3走全体の最高指数','type':'number','table_hidden':True},
             {'key':'compact_win','label':'推定勝率','type':'number','table_hidden':True},
             {'key':'compact_top3','label':'推定3着内率','type':'number','table_hidden':True}],out
 
@@ -441,6 +443,16 @@ def recent_star_max(h,row):
     return matched[0] if matched else None
 
 
+def recent_all_max(h,row):
+    """Display-only maximum of dated, confirmed last-three slots, all conditions."""
+    if row.get('withdrawn'):
+        return None
+    runs={r['label'] for r in _runs(h)}
+    values=[number(row.get(key)) for label,key in (('前走','run_latest'),
+             ('2走前','run_middle'),('3走前','run_old')) if label in runs]
+    return max((v for v in values if v is not None),default=None)
+
+
 def compact_class_label(label):
     """Shorten only known central class spellings; retain NAR subdivisions."""
     s=str(label or '').strip()
@@ -723,6 +735,7 @@ def detail(h,row,legacy='', *, streamlined=False):
             +'<h3>基本情報</h3><dl class="compact-dl">'+''.join('<dt>'+plain(k)+'</dt><dd>'+text(v)+'</dd>' for k,v in (
                 ('性齢',row.get('age')),('今回クラス',row.get('current_class_label')),('前走',row.get('run_latest_finish')),('間隔',row.get('rest_label')),('斤量',row.get('weight_label')),('騎手変更',row.get('jockey_change')),('純能力',row.get('ability')),('想定4角',row.get('corner')),('脚質',row.get('style'))))+'</dl>'
             +body_info(row,paired)+''.join('<small class="compact-warning">'+plain(x)+'</small>' for x in comparison_warnings(row) if x!=body_range_warning(row,paired) and x!='調教D')
+            +('<h3>★同条件最高指数（近3走）</h3>'+recent_star_with_class(h,row) if streamlined else '')
             +'<h3>近走実績（最大5走・取得済み）</h3>'+_history_table(h)+'<h3>条件別実績</h3>'+condition_detail(h,row)+'<div class="compact-condition-note">'+_lineup_cell(h,row,'exact_condition_status')+_earlier_condition_html(h)+'</div>'
             +('<h3>調教・厩舎</h3>'+_training(h,row)+_stable(h)+'<details><summary>保存調教原文</summary>'+text(h.get('training_full'))+'</details>' if h.get('mode')=='jra' else '')
             +'<details><summary>詳細資料・既存研究の根拠</summary><div data-compact-existing-detail>'+legacy+'</div></details></div>')
@@ -985,7 +998,7 @@ def tables(view,cells, table_only=False, *, marks=None):
         rank=r.get(key+'_rank')
         # Recent mean and maximum do not have stored ranks. Rank only their
         # existing, finite, full-field values for display; ties share a rank.
-        if key in ('average','maximum'):
+        if key in ('average','maximum','compact_recent_all_max'):
             rank=1+sum(x>v for x in ready)
         color=gauge_color(rank)
         return bar(f'{v:.1f}',width,'ability '+color,'既存指数の同一レース内比較（確率ではありません）')
@@ -993,6 +1006,10 @@ def tables(view,cells, table_only=False, *, marks=None):
     def indices(h,r):
         return '<div class="compact-index-group">'+''.join('<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
                  for k,label in (('distance','距離'),('course','コース'),('star','同場同距離')) )+'</div>'
+    def recent_index_pair(h,r):
+        return '<div class="compact-index-group compact-index-pair">'+''.join(
+            '<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
+            for k,label in (('average','平均'),('compact_recent_all_max','最高')))+'</div>'
     def prob(r,k):
         v=r.get(k)
         return bar(f'{v:.1f}%' if v is not None else None,v or 0,'win' if k=='compact_win' else 'top3','現行の発走前参考推定・未校正')
@@ -1024,13 +1041,13 @@ def tables(view,cells, table_only=False, *, marks=None):
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
     if marks is not None:
-        groups['basic']=[entry('脚質','style',style_position,116),entry('純能力','ability',ability,132),
-                         entry('★同条件最高指数','compact_recent_star_max',recent_star_with_class,130),
+        groups['basic']=[entry('脚質','style',style_position,116),entry('適性指数','distance',indices,180),
+                         entry('近3走 平均／最高','average',recent_index_pair,126),
                          entry('近3走 着順／クラス',None,recent_finish_strip,228),
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。★は近3走の同場・同距離・同芝ダート最高指数（該当クラス）。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致、各走クリックで詳細）。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性指数は既存の距離・コース・同場同距離の各指数（距離順で並べ替え）。近3走の平均は既存平均指数、最高は条件を問わず日付確認済みの近3走の最高指数（未取得は—）。純能力と★同条件最高指数は詳細に保持。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致、各走クリックで詳細）。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue

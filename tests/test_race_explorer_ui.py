@@ -70,7 +70,7 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert '--evaluation-mobile-width:' in lineup.select_one('.explorer-table')['style']
     assert not lineup.select_one('#lineup-sort option').has_attr('disabled')
     assert [option['value'] for option in lineup.select('#lineup-sort option')] == [
-        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate', 'odds', 'compact_win', 'compact_top3', 'compact_recent_star_max', 'distance', 'course', 'star', 'average', 'rest_days']
+        'no', 'ability', 'ability_rank', 'evidence_formal_rank', 'evidence_ai_points', 'evidence_base_mix', 'corner', 'evidence_late_count', 'evidence_clock', 'running_front_count', 'jockey_place_rate', 'odds', 'compact_win', 'compact_top3', 'compact_recent_star_max', 'compact_recent_all_max', 'distance', 'course', 'star', 'average', 'rest_days']
     assert lineup.select_one('.explorer-table-scroll')['tabindex'] == '0'
     for row in runners:
         assert len(row.select('.col-user,.col-number,.col-name')) == 3
@@ -96,8 +96,8 @@ def test_normal_layout_full_field_manual_checks_and_source_nonmutation(mode, cou
     assert lineup.select_one('#lineup-sort option[value="evidence_late_count"]').text == '末脚（上がり3位内）'
     assert [button['data-column-sort'] for button in lineup.select('[data-column-sort]')]==table_keys
     assert [button['data-column-filter'] for button in lineup.select('[data-column-filter]')]==table_keys
-    assert [option['value'] for option in lineup.select('#filter-column option')]==keys+['compact_recent_star_max','compact_win','compact_top3']
-    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate','odds','compact_win','compact_top3','compact_recent_star_max','distance','course','star','average','rest_days'}
+    assert [option['value'] for option in lineup.select('#filter-column option')]==keys+['compact_recent_star_max','compact_recent_all_max','compact_win','compact_top3']
+    assert {option['value'] for option in lineup.select('#lineup-sort option')}=={'no','ability','ability_rank','evidence_formal_rank','evidence_ai_points','evidence_base_mix','corner','evidence_late_count','evidence_clock','running_front_count','jockey_place_rate','odds','compact_win','compact_top3','compact_recent_star_max','compact_recent_all_max','distance','course','star','average','rest_days'}
     assert 'rank' not in table_keys
     assert 'rank' in keys
     assert not {'ability_rank','distance_rank','course_rank'}.intersection(table_keys)
@@ -136,8 +136,8 @@ def test_normal_workspace_hides_final_scores_and_shows_ten_independent_analyses(
     assert payload['active_model'] == 'A'
     assert payload['experience'] == 'race-comparison'
     assert [horse['sort']['score'] for horse in payload['horses']] == [formal_score(horse) for horse in view]
-    assert payload['columns'][:-3]==live_columns(view)
-    assert [x['key'] for x in payload['columns'][-3:]]==['compact_recent_star_max','compact_win','compact_top3']
+    assert payload['columns'][:-4]==live_columns(view)
+    assert [x['key'] for x in payload['columns'][-4:]]==['compact_recent_star_max','compact_recent_all_max','compact_win','compact_top3']
     assert all(horse['values']['user'] is False for horse in payload['horses'])
     assert [horse['values']['score'] for horse in payload['horses']]==[formal_score(horse) for horse in view]
     table_rows = doc.select('#lineup-workspace tr[data-horse]')
@@ -2806,7 +2806,7 @@ def test_dashboard_basic_summary_layout_and_detail_probabilities_are_unchanged(m
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     assert [t.get_text(strip=True) for t in basic.select('thead th')]==[
         '枠','馬番','注目' if mode=='jra' else '印','馬名','馬体重','騎手','単複オッズ',
-        '脚質','純能力','★同条件最高指数','近3走 着順／クラス','総合評価']
+        '脚質','適性指数','近3走 平均／最高','近3走 着順／クラス','総合評価']
     assert not basic.select('.compact-short-comments,.compact-prob-pair')
     if mode=='jra':assert '中央E方式の評価順は従来通り。注目✓は序列を示しません。' in doc.text
     assert len(basic.select('.compact-game-comment'))==7
@@ -3024,3 +3024,37 @@ def test_summary_ai_context_uses_verified_full_field_and_never_erases_recent_cau
         _,out=probability_projection(bad_view,[],bad_cells)
         assert out['1']['compact_summary_ai_rank'] is None
     assert (v,cells)==before
+
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+def test_basic_fitness_and_all_recent_max_use_existing_values(mode):
+    from core.race_compact_ui import tables, probability_projection, recent_all_max, recent_star_max
+    _,_,info,view=field(mode,7)
+    for h in view:
+        h.update(dashboard_marks_ready=True)
+    # A higher value in a different venue must be represented in all-condition
+    # maximum, not in the old ★ restricted maximum. Missing data stays missing.
+    h=view[0]
+    runs=h['explorer_facts']['runs']
+    old=next(r for r in runs if r['label']=='3走前')
+    old.update(venue='中山',condition='中山・ダ1600m・右',time_index=99)
+    before=deepcopy(view)
+    _,cells=probability_projection(view,*live_projection(view,columns(view),comparison_records(view,career=True)))
+    assert cells['1']['compact_recent_all_max']==99
+    assert cells['1']['compact_recent_star_max']!=99
+    cells['1'].update(distance=58,course=58,star=-3,average=11.3)
+    cells['2'].update(distance=None,course=0,star=None,average=-4)
+    cells['3']['withdrawn']=True
+    doc=BeautifulSoup(tables(view,cells,marks={}), 'html.parser')
+    basic=doc.select_one('[data-compact-pane="compact-basic"]')
+    def lines(n):
+        return [x.get_text(' ',strip=True) for x in basic.select(f'tr[data-compact-no="{n}"] .compact-index-line')]
+    assert lines(1)==['距離 58.0','コース 58.0','同場同距離 -3.0','平均 11.3','最高 99.0']
+    assert lines(2)[:4]==['距離 —','コース 0.0','同場同距離 —','平均 -4.0']
+    assert lines(3)==['距離 —','コース —','同場同距離 —','平均 —','最高 —']
+    assert view==before
+    assert recent_all_max(h,dict(run_old=-7,run_middle=-1,run_latest=-3))==-1
+    assert recent_all_max(h,dict(run_old=None,run_middle=None,run_latest=None)) is None
+    same=deepcopy(h)
+    next(r for r in same['explorer_facts']['runs'] if r['label']=='3走前')['date']='2026-10-22'
+    assert recent_all_max(same,dict(run_old=100,run_middle=2,run_latest=1))==2

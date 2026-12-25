@@ -593,3 +593,15 @@
 .race-explorer #compact-lineup .compact-summary-context{display:block;font-size:11px;font-weight:660;line-height:1.25;overflow-wrap:anywhere;color:#536477}
 .race-explorer #compact-lineup .compact-summary-context.context-caution{color:#215d91;font-weight:790}
 @media(max-width:700px){.race-explorer #compact-lineup .compact-summary-context{font-size:10px}}
+
+/* Compact basic fitness gauges and independent mean/all-condition maximum. */
+.race-explorer #compact-lineup .compact-index-pair .compact-index-line{
+ grid-template-columns:34px minmax(0,1fr);gap:4px;
+}
+.race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line .compact-gauge{gap:4px}
+.race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line .compact-track{min-width:18px;max-width:65px}
+.race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line>span{white-space:nowrap}
+@media(max-width:700px){
+ .race-explorer #compact-lineup .compact-index-pair .compact-index-line{grid-template-columns:29px minmax(0,1fr);gap:3px}
+ .race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line .compact-gauge{gap:3px}
+}
