@@ -158,6 +158,10 @@
         el.title=picked?'現行AI上位5頭外の既存注目馬（参考・加点なし）':(glyph==='✓'?'注目馬なし':'印なし');
         el.setAttribute('aria-label',picked?glyph+' '+el.title:el.title);
       });
+      document.querySelectorAll('[data-nar-material-variant]').forEach(el=>{
+        const picked=groups.has(el.dataset.narMaterialNo);
+        el.hidden=(el.dataset.narMaterialVariant==='star')!==picked;
+      });
     }
     const byNo=new Map(rows.map(r=>[r.no,r]));
     document.querySelectorAll('.flow-stat button[data-flow-no]').forEach(btn=>{

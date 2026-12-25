@@ -59,6 +59,11 @@ def probability_projection(view, schema, cells):
                    and not any(r.get('withdrawn') for r in out.values()))
     fit_values={key:[v for r in out.values() if (v:=number(r.get(key))) is not None]
                 for key in ('distance','course')} if central_field else {}
+    nar_field=(len(view)==len(out) and set(out)=={str(h['no']) for h in view}
+               and all(h.get('mode')=='nar' for h in view)
+               and not any(r.get('withdrawn') for r in out.values()))
+    nar_values={key:[v for r in out.values() if (v:=number(r.get(key))) is not None]
+                for key in ('distance','course','average')} if nar_field else {}
     for h in view:
         row=out[str(h['no'])]
         no=str(h['no'])
@@ -68,6 +73,13 @@ def probability_projection(view, schema, cells):
                 if len(fit_values[key])>=5 and (v:=number(row.get(key))) is not None
                 and (rank:=number(row.get(key+'_rank'))) in (1,2,3)
                 and rank==1+sum(x>v for x in fit_values[key])]
+        if nar_field:
+            # Same full-field ranks as the historical descriptive study.
+            # Do not include the grey two-run reference average.
+            row['compact_nar_material_ranks']={
+                key:1+sum(x>v for x in values)
+                for key,values in nar_values.items()
+                if len(values)>=5 and (v:=number(row.get(key))) is not None}
         row['compact_summary_ai_rank']=ai[no] if full_ai else None
         row['compact_summary_pure_rank']=1+sum(v>pure[no] for v in pure.values()) if full_pure else None
         p=number(h.get(KEY)); t=number(h.get(PLACE_KEY))
@@ -1165,7 +1177,70 @@ def summary_evaluation(h,row):
     return label,kind,reason
 
 
-def summary_evaluation_html(h,row):
+def nar_mark_material(h,row,mark):
+    """Factual, mark-specific context from the 3,087-race retrospective.
+
+    No new grade, promotion, probability, or claim of a uniform venue effect.
+    Missing data and nonmatching conditions produce no label.
+    """
+    if (h.get('mode')!='nar' or row.get('withdrawn')
+            or h.get('dashboard_marks_ready') is not True
+            or type(row.get('compact_summary_ai_rank')) is not int):
+        return None
+    ranks=row.get('compact_nar_material_ranks') or {}
+    distance,course,avg=(ranks.get(k) for k in ('distance','course','average'))
+    def top(rank):
+        return type(rank) is int and 1<=rank<=3
+    fit=top(distance) or top(course)
+    runs=_runs(h)
+    known=[f for r in runs if (f:=_finish(r.get('finish'))) is not None]
+    podium=sum(f<=3 for f in known)
+    if mark=='◎' and top(distance) and top(course):
+        rate=number(row.get('jockey_place_rate'))
+        count=number(row.get('jockey_sample_size'))
+        if (rate is not None and 35<=rate<=100 and count is not None
+                and count.is_integer() and count>=20 and row.get('jockey_stat_condition')):
+            return ('適性＋騎手実績',f'距離{distance}位・コース{course}位、今回騎手の{row["jockey_stat_condition"]}複勝率{rate:g}%（{count:g}走）。会場別の差があり、一律の信頼度上昇ではありません。')
+    elif mark=='○':
+        same=[r for r in runs if condition_mark(h,r)=='★' and (_finish(r.get('finish')) or 999)<=3]
+        if same:
+            return ('同条件3着内',f'近3走の同会場・同距離・同芝ダートで3着以内{len(same)}走確認。')
+    elif mark=='▲' and fit and podium>=2:
+        fit_labels='・'.join(f'{label}{rank}位' for label,rank in [('距離',distance),('コース',course)] if top(rank))
+        return ('適性＋近走堅実',f'{fit_labels}、近3走3着以内{podium}/{len(known)}走確認。')
+    elif mark=='△':
+        label,kind,note,_=summary_display_context(h,row)
+        if kind=='strong':
+            # The primary label already states the actual evidence. This is
+            # an explanatory annotation rather than a second identical grade.
+            return ('強い根拠あり',note)
+    elif mark=='☆' and top(avg):
+        return ('近3走平均上位',f'通常の近3走平均指数{avg}位（5頭以上比較、2走参考平均を除外）。')
+    elif mark=='' and podium>=2:
+        return ('近3走堅実',f'近3走3着以内{podium}/{len(known)}走確認。無印のままの参考事実です。')
+    return None
+
+
+def _nar_material_html(h,row,marks):
+    if marks is None or str(h['no']) not in marks:
+        return ''
+    mark,_,dynamic=marks[str(h['no'])]
+    # A dynamic pickup star is assigned only by the existing browser logic.
+    # Pre-render the two descriptive facts; syncLeaders only switches their
+    # visibility. No additional candidate classification is introduced.
+    variants=[(mark,None)] if not dynamic else [('', 'none'),('☆','star')]
+    out=[]
+    for glyph,variant in variants:
+        material=nar_mark_material(h,row,glyph)
+        if material:
+            label,note=material
+            attrs=(' data-nar-material-no="'+plain(h['no'])+'" data-nar-material-variant="'+variant+'"' if variant else '')
+            out.append('<small class="compact-summary-material"'+attrs+(' hidden' if variant=='star' else '')
+                       +' title="'+plain(note+' 事後研究による参考材料・印や評価順の変更なし。')+'">'+plain(label)+'</small>')
+    return ''.join(out)
+
+
+def summary_evaluation_html(h,row, *, marks=None):
     label,kind,reason,secondary=summary_display_context(h,row)
     arrow={'strong':'↑','normal':'↗','neutral':'→','caution':'↓'}[kind]
     material=summary_jockey_material(h,row)
@@ -1176,7 +1251,7 @@ def summary_evaluation_html(h,row):
     context=('<small class="compact-summary-context context-'+secondary[1]+'" title="'+plain(secondary[2])+'">'
              +plain(secondary[0]+(' ↓' if secondary[1]=='caution' else ''))+'</small>' if secondary else '')
     return ('<div class="compact-game-comment game-'+kind+'" title="'+plain(reason)+'"'
-            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+'</span>'
+            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+'</span>'
             '<span class="compact-game-arrow" aria-hidden="true">'+arrow+'</span></div>')
 
 
@@ -1263,10 +1338,10 @@ def tables(view,cells, table_only=False, *, marks=None):
         index_scale=recent_mini_scale(view,cells)
         groups['basic']=[entry('脚質','style',style_position,116),entry('適性・能力指数','distance',basic_indices,166),
                          entry('近3走 指数／着順・着差',None,lambda h,r:recent_finish_strip(h,r,index_scale=index_scale),280),
-                         entry('総合評価',None,summary_evaluation_html,158)]
+                         entry('総合評価',None,lambda h,r:summary_evaluation_html(h,r,marks=marks),158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。')+'騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+'騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
