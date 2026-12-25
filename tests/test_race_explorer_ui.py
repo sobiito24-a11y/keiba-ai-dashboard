@@ -3054,7 +3054,11 @@ def test_basic_fitness_and_all_recent_max_use_existing_values(mode):
     doc=BeautifulSoup(tables(view,cells,marks={}), 'html.parser')
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     def lines(n):
-        return [x.get_text(' ',strip=True) for x in basic.select(f'tr[data-compact-no="{n}"] .compact-index-line')]
+        lines=[]
+        for x in basic.select(f'tr[data-compact-no="{n}"] .compact-index-line'):
+            for badge in x.select('.compact-index-rank'): badge.decompose()
+            lines.append(x.get_text(' ',strip=True))
+        return lines
     assert lines(1)==['距離 58.0','コース 58.0','平均 11.3']
     assert lines(2)==['距離 —','コース 0.0','平均 -4.0']
     assert lines(3)==['距離 —','コース —','平均 —']
@@ -3064,3 +3068,65 @@ def test_basic_fitness_and_all_recent_max_use_existing_values(mode):
     same=deepcopy(h)
     next(r for r in same['explorer_facts']['runs'] if r['label']=='3走前')['date']='2026-10-22'
     assert recent_all_max(same,dict(run_old=100,run_middle=2,run_latest=1))==2
+
+
+
+def test_basic_certified_condition_rate_and_missing_or_zero_scope():
+    from core.race_compact_ui import basic_condition_note
+    h=dict(mode='nar',explorer_facts=dict(current_condition=dict(venue='金沢',surface='ダ',distance=1500)))
+    row=dict(record_venue_distance='1-1-1-5（通算）',condition_record_scope='通算')
+    before=deepcopy((h,row))
+    assert BeautifulSoup(basic_condition_note(h,row),'html.parser').text=='同条件3着内38%（8走）'
+    assert BeautifulSoup(basic_condition_note(h,dict(row,record_venue_distance='0-0-0-8（通算）')),'html.parser').text=='同条件3着内0%（8走）'
+    assert BeautifulSoup(basic_condition_note(h,dict(row,record_venue_distance='0-0-0-0（通算）')),'html.parser').text=='同条件未経験'
+    for bad in [dict(row,withdrawn=True),dict(row,condition_record_scope=None),dict(row,record_venue_distance=None),
+                dict(row,record_venue_distance='1-1-1-5（近3走）'),dict(row,record_venue_distance='1-1-1--5（通算）')]:
+        assert basic_condition_note(h,bad)==''
+    assert basic_condition_note(dict(h,mode='jra'),row)==''
+    assert BeautifulSoup(basic_condition_note(dict(h,mode='jra'),dict(row,condition_record_scope='中央通算',record_venue_distance='1-1-1-5（中央通算）')),'html.parser').text=='同条件3着内38%（8走）'
+    assert basic_condition_note(dict(h,explorer_facts={'current_condition':dict(venue='金沢',surface='ダ')}),row)==''
+    assert (h,row)==before
+
+
+def test_basic_class_change_requires_strict_latest_distinct_tier():
+    from core.race_compact_ui import basic_class_note
+    h=dict(mode='nar',race_context=dict(race_date='2026-12-25',race_name='C1五'),
+           explorer_facts=dict(current_condition=dict(venue='金沢',surface='ダ',distance=1500),
+               runs=[dict(label='前走',date='2026-12-15',venue='金沢',finish='2着',race_name='C2三')]))
+    row={'run_latest_relation':'下位'}
+    assert BeautifulSoup(basic_class_note(h,row),'html.parser').text=='昇級相当'
+    copy=deepcopy(h); copy['explorer_facts']['runs'][0]['race_name']='B2三'
+    assert BeautifulSoup(basic_class_note(copy,dict(row,run_latest_relation='上位')),'html.parser').text=='降級相当'
+    assert basic_class_note(copy,row)==''
+    copy=deepcopy(h); copy['explorer_facts']['runs'][0]['race_name']='C1六'
+    assert basic_class_note(copy,row)==''
+    copy=deepcopy(h); copy['explorer_facts']['runs'][0]['date']='2026-12-25'
+    assert basic_class_note(copy,row)==''
+    copy=deepcopy(h); copy['explorer_facts']['runs'][0]['venue']='大井'
+    assert basic_class_note(copy,row)==''
+    assert basic_class_note(h,dict(row,withdrawn=True))==''
+    jra=dict(mode='jra',race_context=dict(race_date='2026-12-25',race_name='2勝クラス'),
+             explorer_facts=dict(current_condition=dict(venue='中山',surface='芝',distance=1600),
+                 runs=[dict(label='前走',date='2026-12-15',venue='東京',finish=1,race_name='1勝クラス')]))
+    assert BeautifulSoup(basic_class_note(jra,row),'html.parser').text=='昇級相当'
+
+
+def test_basic_indices_badges_only_for_existing_top_three_distance_and_course():
+    from core.race_compact_ui import tables,probability_projection
+    _,_,info,view=field('nar',7)
+    _,cells=probability_projection(view,*live_projection(view,columns(view),comparison_records(view,career=True)))
+    for i,(key,r) in enumerate(cells.items(),1):
+        r.update(distance=60-i,course=70-i,average=50-i,distance_rank=i,course_rank=8-i,average_rank=i)
+    cells['2']['distance']=None
+    cells['6']['withdrawn']=True
+    doc=BeautifulSoup(tables(view,cells,marks={}), 'html.parser')
+    basic=doc.select_one('[data-compact-pane="compact-basic"]')
+    def badges(i):
+        return [b.get_text(strip=True) for b in basic.select(f'tr[data-compact-no="{i}"] .compact-index-rank')]
+    assert badges(1)==['1位']
+    assert badges(2)==[]
+    assert badges(3)==['3位']
+    assert badges(4)==[]
+    assert badges(5)==['3位']
+    assert badges(6)==[]
+    assert badges(7)==['1位']

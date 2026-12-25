@@ -348,6 +348,55 @@ def rest_display(row):
     return short,warning,title
 
 
+def basic_condition_note(h,row):
+    """Display the existing certified career record, never a recent-only proxy."""
+    from .condition_evidence import condition_key
+    if (row.get('withdrawn') or not all(condition_key((h.get('explorer_facts') or {}).get('current_condition') or {}))):
+        return ''
+    scope={'jra':'中央通算','nar':'通算'}.get(h.get('mode'))
+    if not scope or row.get('condition_record_scope')!=scope:
+        return ''
+    match=re.fullmatch(r'(\d+)-(\d+)-(\d+)-(\d+)（'+re.escape(scope)+'）',str(row.get('record_venue_distance') or ''))
+    if not match:
+        return ''
+    counts=tuple(map(int,match.groups()))
+    starts=sum(counts);hits=sum(counts[:3])
+    label=f'同条件3着内{100*hits/starts:.0f}%（{starts}走）' if starts else '同条件未経験'
+    tip=f'{scope}・同会場／同距離／同じ芝ダート、{starts}走中{hits}走が3着以内（発走前確認実績、予測値ではありません）'
+    return '<small class="compact-basic-condition" title="'+plain(tip)+'">'+plain(label)+'</small>'
+
+
+def basic_class_note(h,row):
+    """Strict program-tier comparison, not administrative regrading or AI bonus."""
+    from .class_index_context import display_current_class, display_past_class, display_relation
+    if row.get('withdrawn') or row.get('run_latest_relation') not in ('上位','下位'):
+        return ''
+    latest=next((r for r in _runs(h) if r['label']=='前走'),None)
+    if not latest or _finish(latest.get('finish')) is None:
+        return ''
+    ctx=h.get('race_context') or {}
+    cutoff=day(ctx.get('race_date') or ctx.get('date'))
+    past,current=display_past_class(latest),display_current_class(h)
+    if not past or not current:
+        return ''
+    if h.get('mode')=='nar':
+        # A group change within the same tier is not a class promotion.
+        if (past['kind']!=current['kind'] or past['kind'] not in ('nar_general','age_tier')
+                or len(past['classes'])!=1 or len(current['classes'])!=1 or past['classes']==current['classes']):
+            return ''
+    elif h.get('mode')=='jra':
+        if any(x['kind'] not in ('jra_flat','grade') for x in (past,current)):
+            return ''
+    else:
+        return ''
+    relation=display_relation(past,current,past_date=day(latest['date']),current_date=cutoff)
+    if relation!=row.get('run_latest_relation'):
+        return ''
+    label,kind=('降級相当','down') if relation=='上位' else ('昇級相当','up')
+    tip=f"前走 {past['raw']} → 今回 {current['raw']}。番組上の級比較（正式な昇降級・能力加点ではありません）"
+    return '<small class="compact-basic-class class-'+kind+'" title="'+plain(tip)+'">'+label+'</small>'
+
+
 def identity(h,row,*,basic=False):
     no=plain(h['no'])
     def count(key,nkey):
@@ -371,7 +420,8 @@ def identity(h,row,*,basic=False):
             '<div class="compact-identity-info"><div class="compact-name-row"><button type="button" class="compact-name" data-compact-open="'+no+'" aria-expanded="false">'
             + '<span class="compact-name-text">'+text(h.get('name'))+'</span> <span class="compact-age">'+text(row.get('age'))+'</span></button></div>'
             +('' if basic else '<small class="compact-sub compact-rest">'+rest_html+'<span>想定4角 '+fourth+'</span></small>')
-            +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+training+'</div></div>')
+            +sub('末脚 '+count('running_late_count','running_late_n')+'　先行粘り '+count('running_front_count','running_front_n'))+warnings+training
+            +(basic_condition_note(h,row)+basic_class_note(h,row) if basic else '')+'</div></div>')
 
 def gauge_color(rank):
     r=number(rank)
@@ -1017,8 +1067,15 @@ def tables(view,cells, table_only=False, *, marks=None):
         return '<div class="compact-index-group">'+''.join('<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
                  for k,label in (('distance','距離'),('course','コース'),('star','同場同距離')) )+'</div>'
     def basic_indices(h,r):
+        def index_label(k,label):
+            rank=number(r.get(k+'_rank'))
+            badge=''
+            if (k in ('distance','course') and not r.get('withdrawn') and number(r.get(k)) is not None
+                    and rank in (1,2,3)):
+                badge='<small class="compact-index-rank rank-'+str(int(rank))+'" title="既存の項目別全頭順位">'+str(int(rank))+'位</small>'
+            return '<span class="compact-index-label">'+label+badge+'</span>'
         return '<div class="compact-index-group compact-basic-indices">'+''.join(
-            '<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
+            '<div class="compact-index-line">'+index_label(k,label)+metric(r,k)+'</div>'
             for k,label in (('distance','距離'),('course','コース'),('average','平均')))+'</div>'
     def prob(r,k):
         v=r.get(k)
@@ -1056,7 +1113,7 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離順で並べ替え）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
