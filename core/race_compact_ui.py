@@ -52,6 +52,16 @@ def probability_projection(view, schema, cells):
              and all(not out[no].get('withdrawn') for no in ai)
              and all(type(v) is int for v in ai.values())
              and sorted(ai.values())==list(range(1,len(ai)+1)))
+    # The odds shown are an overlay of one observation (saved or live).
+    # Never derive a market rank from a partial/cancelled field, a mixture
+    # of sources/times, or a tie for the shortest price.
+    market={no:number(r.get('odds')) for no,r in out.items()}
+    market_context_keys=('odds_source','odds_time','odds_received_at','odds_label')
+    market_ready=(full_ai and len(view)>=5
+                  and all(v is not None and v>=1 for v in market.values())
+                  and all(len({str(r.get(k) or '') for r in out.values()})==1
+                          for k in market_context_keys)
+                  and sum(v==min(market.values()) for v in market.values())==1)
     # Central aptitude comments use only existing ranks with an adequate
     # comparison set. A lone known value is not evidence of being top-ranked.
     central_field=(len(view)==len(out) and set(out)=={str(h['no']) for h in view}
@@ -80,6 +90,10 @@ def probability_projection(view, schema, cells):
                 key:1+sum(x>v for x in values)
                 for key,values in nar_values.items()
                 if len(values)>=5 and (v:=number(row.get(key))) is not None}
+        if market_ready and ai[no]==1:
+            row['compact_market_reference_rank']=1+sum(v<market[no] for v in market.values())
+        else:
+            row['compact_market_reference_rank']=None
         row['compact_summary_ai_rank']=ai[no] if full_ai else None
         row['compact_summary_pure_rank']=1+sum(v>pure[no] for v in pure.values()) if full_pure else None
         p=number(h.get(KEY)); t=number(h.get(PLACE_KEY))
@@ -1240,6 +1254,51 @@ def _nar_material_html(h,row,marks):
     return ''.join(out)
 
 
+def market_summary_material(h,row):
+    """Read-only agreement of existing AI1 and the shown market observation.
+
+    Retrospective evidence only; not a score, calibrated probability, forecast,
+    or confirmation of a pre-start observation. Existing warnings remain.
+    """
+    rank=row.get('compact_market_reference_rank')
+    if (h.get('dashboard_marks_ready') is not True or row.get('withdrawn')
+            or row.get('compact_summary_ai_rank')!=1 or type(rank) is not int
+            or rank<1 or h.get('mode') not in ('nar','jra')
+            or (h.get('mode')=='jra' and any('障' in str((h.get('race_context') or {}).get(k) or '')
+                  for k in ('surface','race_name','race_data','distance_label')))):
+        return None
+    odds=number(row.get('odds'))
+    if odds is None or odds<1:
+        return None
+    if rank!=1:
+        label='AI・人気不一致'
+        note=f'現行AI1位、表示単勝オッズ{odds:g}倍（全頭比較で{rank}位）。不一致だけで評価を下げません。'
+    else:
+        label='AI・人気一致'
+        note=f'現行AI1位、全頭の表示単勝オッズで単独最小{odds:g}倍。'
+        if h.get('mode')=='nar':
+            ranks=row.get('compact_nar_material_ranks') or {}
+            top=lambda k:type(ranks.get(k)) is int and 1<=ranks[k]<=3
+            fit=[f'{label}{ranks[key]}位' for key,label in [('distance','距離'),('course','コース')] if top(key)]
+            if fit and top('average'):
+                label='人気一致＋適性平均'
+                note+=' '+ '・'.join(fit)+f'、通常近3走平均指数{ranks["average"]}位（各5頭以上、2走参考平均除外）。'
+        else:
+            pure=number(row.get('compact_summary_pure_rank'))
+            known=[f for r in _runs(h) if (f:=_finish(r.get('finish'))) is not None]
+            podium=sum(f<=3 for f in known)
+            if pure is not None and 1<=pure<=3 and podium>=2:
+                label='人気一致＋地力近走'
+                note+=f' 純能力{pure:g}位、近3走3着以内{podium}/{len(known)}走確認。'
+    observed=str(row.get('odds_time') or '')
+    time_unknown=not observed or observed in ('時刻不明','未取得','—','-','不明')
+    shown=label+('（時刻不明）' if time_unknown else '（参考）')
+    note+=' '+str(row.get('odds_label') or '表示中の単勝オッズ（時刻・発走前確認は保証しません）')+'。'
+    if not time_unknown:note+=' 観測表示：'+observed+'。'
+    note+=' 過去研究による参考事実のみ。確率・印・順位・矢印の変更なし。'
+    return shown,note
+
+
 def summary_evaluation_html(h,row, *, marks=None):
     label,kind,reason,secondary=summary_display_context(h,row)
     arrow={'strong':'↑','normal':'↗','neutral':'→','caution':'↓'}[kind]
@@ -1250,8 +1309,11 @@ def summary_evaluation_html(h,row, *, marks=None):
            if material else '')
     context=('<small class="compact-summary-context context-'+secondary[1]+'" title="'+plain(secondary[2])+'">'
              +plain(secondary[0]+(' ↓' if secondary[1]=='caution' else ''))+'</small>' if secondary else '')
+    market=market_summary_material(h,row)
+    market_html=('<small class="compact-summary-market" title="'+plain(market[1])+'">'+plain(market[0])+'</small>'
+                 if market else '')
     return ('<div class="compact-game-comment game-'+kind+'" title="'+plain(reason)+'"'
-            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+'</span>'
+            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+market_html+'</span>'
             '<span class="compact-game-arrow" aria-hidden="true">'+arrow+'</span></div>')
 
 
@@ -1341,7 +1403,7 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('総合評価',None,lambda h,r:summary_evaluation_html(h,r,marks=marks),158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+'騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
