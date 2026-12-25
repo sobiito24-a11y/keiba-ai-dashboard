@@ -594,14 +594,32 @@
 .race-explorer #compact-lineup .compact-summary-context.context-caution{color:#215d91;font-weight:790}
 @media(max-width:700px){.race-explorer #compact-lineup .compact-summary-context{font-size:10px}}
 
-/* Compact basic fitness gauges and independent mean/all-condition maximum. */
-.race-explorer #compact-lineup .compact-index-pair .compact-index-line{
- grid-template-columns:34px minmax(0,1fr);gap:4px;
+/* Basic: three compact gauges, and each dated run as one readable card. */
+.race-explorer #compact-lineup .compact-basic-indices .compact-index-line{
+ grid-template-columns:44px minmax(0,1fr);gap:4px;
 }
 .race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line .compact-gauge{gap:4px}
 .race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line .compact-track{min-width:18px;max-width:65px}
 .race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line>span{white-space:nowrap}
+.race-explorer #compact-lineup .compact-mini-index{
+ display:flex;justify-content:center;align-items:baseline;gap:2px;line-height:1.25;font-size:17px;color:#203c60;
+}
+.race-explorer #compact-lineup .compact-mini-index b{font-weight:600}
+.race-explorer #compact-lineup .compact-mini-index-max b{font-weight:900;color:#122441}
+.race-explorer #compact-lineup .compact-mini-index .compact-condition-star{font-size:13px;color:#087b6c}
+.race-explorer #compact-lineup .compact-mini-result{gap:1px;line-height:1.3}
+.race-explorer #compact-lineup .compact-mini-result b{font-size:13px;font-weight:760}
+.race-explorer #compact-lineup .compact-mini-result>span.run-finish-margin{font-size:11px;font-weight:600;color:#536477;white-space:nowrap}
+.race-explorer #compact-lineup .compact-mini-venue-class{font-size:11px;font-weight:650;line-height:1.3;overflow-wrap:anywhere;white-space:normal}
+@media(min-width:1000px){
+ .race-explorer #compact-lineup .compact-mini-index{font-size:19px}
+ .race-explorer #compact-lineup .compact-mini-venue-class{font-size:12px}
+}
 @media(max-width:700px){
- .race-explorer #compact-lineup .compact-index-pair .compact-index-line{grid-template-columns:29px minmax(0,1fr);gap:3px}
+ .race-explorer #compact-lineup .compact-basic-indices .compact-index-line{grid-template-columns:40px minmax(0,1fr);gap:3px}
  .race-explorer #compact-lineup [data-compact-pane="compact-basic"] .compact-index-line .compact-gauge{gap:3px}
+ .race-explorer #compact-lineup .compact-mini-index{font-size:16px}
+ .race-explorer #compact-lineup .compact-mini-result b{font-size:12px}
+ .race-explorer #compact-lineup .compact-mini-result>span.run-finish-margin{font-size:10px}
+ .race-explorer #compact-lineup .compact-mini-venue-class{font-size:11px}
 }

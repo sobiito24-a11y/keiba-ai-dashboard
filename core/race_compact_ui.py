@@ -486,6 +486,8 @@ def recent_finish_strip(h,row):
     runs={r['label']:r for r in _runs(h)}
     current=(h.get('explorer_facts') or {}).get('current_condition') or {}
     target_distance=number(str(current.get('distance') or '').removesuffix('m'))
+    from .past_finish_margin import margin_html
+    maximum=recent_all_max(h,row)
     parts=[]
     for key,label in _RECENT_SLOTS:
         r=runs.get(label)
@@ -502,7 +504,14 @@ def recent_finish_strip(h,row):
             distance_html=('<small class="compact-sub compact-mini-distance'+(' compact-distance-match' if distance_match else '')+'"'
                            +(' title="今回と同じ距離（会場・芝ダートの一致とは別）"' if distance_match else '')+'>'
                            +plain(distance_label)+'</small>')
-            tip=f"{label} {r.get('date')} {r.get('venue') or '—'} {cls} {f} {recent_distance_label(r)}"
+            index=number(row.get(key)) if not row.get('withdrawn') else None
+            index_html=('<span class="compact-mini-index'+(' compact-mini-index-max' if index is not None and index==maximum else '')+'">'
+                        +('<span class="compact-condition-star" title="今回と同会場・同距離・同じ芝ダート">★</span>' if condition_mark(h,r)=='★' else '')
+                        +'<b>'+plain(f'{index:g}' if index is not None else '—')+'</b></span>')
+            finish_label=f'{f}着' if isinstance(f,int) else f
+            margin=(margin_html(row.get(key+'_margin'),finish_label) or '<span class="run-finish-margin" title="着差未取得">(—)</span>') if isinstance(f,int) else ''
+            venue_class=(str(r.get('venue') or '—')+' '+cls)
+            tip=f"{label} {r.get('date')} {venue_class} {finish_label} {recent_distance_label(r)}"
             # A valid dated slot opens the exact same detail card as the
             # near-three tab, with no new lookup or inferred statistics.
             detail_row=dict(row)
@@ -513,11 +522,12 @@ def recent_finish_strip(h,row):
             parts.append('<div class="compact-mini-run"><button type="button" class="compact-mini-trigger"'
                          ' data-compact-past-run="'+plain(key)+'" data-compact-past-title="'+plain(title)+'"'
                          ' aria-haspopup="dialog" aria-label="'+plain(tip+' 詳細を開く')+'" title="'+plain(tip+' 詳細を開く')+'">'
-                         '<span class="compact-mini-result"><b>'+finish_rank_html(f)+'</b><span>('+plain(cls)+')</span></span>'
-                         +sub(r.get('venue'))+distance_html+'</button><template class="compact-past-template">'
+                         +index_html+'<span class="compact-mini-result"><b>'+finish_rank_html(finish_label)+'</b>'+margin+'</span>'
+                         +'<small class="compact-sub compact-mini-venue-class">'+plain(venue_class)+'</small>'+distance_html+'</button><template class="compact-past-template">'
                          +recent_box(h,detail_row,key,label)+'</template></div>')
         else:
-            parts.append('<div class="compact-mini-run" title="'+plain(label+' 未取得')+'"><b>—</b>'+sub(None)+'<small class="compact-sub compact-mini-distance">—</small></div>')
+            parts.append('<div class="compact-mini-run" title="'+plain(label+' 未取得')+'"><span class="compact-mini-index"><b>—</b></span>'
+                         '<span class="compact-mini-result"><b>—</b></span>'+sub(None)+'<small class="compact-sub compact-mini-distance">—</small></div>')
     return '<div class="compact-mini-runs">'+'<span class="compact-mini-arrow" aria-hidden="true">→</span>'.join(parts)+'</div>'
 
 
@@ -1006,10 +1016,10 @@ def tables(view,cells, table_only=False, *, marks=None):
     def indices(h,r):
         return '<div class="compact-index-group">'+''.join('<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
                  for k,label in (('distance','距離'),('course','コース'),('star','同場同距離')) )+'</div>'
-    def recent_index_pair(h,r):
-        return '<div class="compact-index-group compact-index-pair">'+''.join(
+    def basic_indices(h,r):
+        return '<div class="compact-index-group compact-basic-indices">'+''.join(
             '<div class="compact-index-line"><span>'+label+'</span>'+metric(r,k)+'</div>'
-            for k,label in (('average','平均'),('compact_recent_all_max','最高')))+'</div>'
+            for k,label in (('distance','距離'),('course','コース'),('average','平均')))+'</div>'
     def prob(r,k):
         v=r.get(k)
         return bar(f'{v:.1f}%' if v is not None else None,v or 0,'win' if k=='compact_win' else 'top3','現行の発走前参考推定・未校正')
@@ -1041,13 +1051,12 @@ def tables(view,cells, table_only=False, *, marks=None):
       'flow':[entry('脚質・位置','corner',lambda h,r:n(r.get('style'))+sub('序盤 '+str(r.get('start_rank') or '—')+' → 3角 '+str(h.get('third_rank') or '—')+' → 4角 '+str(r.get('corner') or '—')),230),entry('展開メモ','style',lambda h,r:text(h.get('development')),230)],
       'training':[entry('調教評価','training',_training,130),entry('休養期間','rest_days',lambda h,r:_lineup_cell(h,r,'rest_days'),130),entry('厩舎メモ',None,lambda h,r:_stable(h),255)]}
     if marks is not None:
-        groups['basic']=[entry('脚質','style',style_position,116),entry('適性指数','distance',indices,180),
-                         entry('近3走 平均／最高','average',recent_index_pair,126),
-                         entry('近3走 着順／クラス',None,recent_finish_strip,228),
+        groups['basic']=[entry('脚質','style',style_position,116),entry('適性・能力指数','distance',basic_indices,166),
+                         entry('近3走 指数／着順・着差',None,recent_finish_strip,280),
                          entry('総合評価',None,summary_evaluation_html,158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性指数は既存の距離・コース・同場同距離の各指数（距離順で並べ替え）。近3走の平均は既存平均指数、最高は条件を問わず日付確認済みの近3走の最高指数（未取得は—）。純能力と★同条件最高指数は詳細に保持。着順は左が3走前、右が前走（下段は会場・芝ダート距離、青緑は今回と距離一致、各走クリックで詳細）。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離順で並べ替え）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記し、長期休養・調教Dは注意優先。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue
@@ -1061,9 +1070,8 @@ def tables(view,cells, table_only=False, *, marks=None):
         if marks is not None:common_mobile.insert(2,35)
         mobile_widths=common_mobile+[max(78,round(c[3]*.91)) for c in cols[len(common_mobile):]]
         if marks is not None and key=='basic':
-            # On 390–430px screens allow all three recent cells and the
-            # game-comment box to be seen together at the right scroll edge.
-            mobile_widths[-2:]=[178,130]
+            # Leave room for signed finish margins and venue/class on narrow screens.
+            mobile_widths[-2:]=[246,130]
             notes[key]+=(' 注目✓の意味は「注目✓の見方・使い方」へ。' if jra else ' 印の意味は「印の見方・使い方」へ。')
         parts.append('<section class="compact-pane" data-compact-pane="compact-'+key+'"'+(' hidden' if key!='basic' else '')+'><p class="compact-note">'+plain(notes.get(key,''))+'</p><div class="compact-scroll"><table class="compact-table" style="--compact-width:'+str(sum(c[3] for c in cols))+'px;--compact-mobile-width:'+str(sum(mobile_widths))+'px"><colgroup>'+''.join('<col class="compact-col-'+str(i)+'" style="--col-desktop:'+str(c[3])+'px;--col-mobile:'+str(mobile_widths[i])+'px">' for i,c in enumerate(cols))+'</colgroup><thead><tr>'+''.join('<th>'+('<div class="compact-prob-heading"><button type="button" data-compact-sort="compact_win">1着率</button><button type="button" data-compact-sort="compact_top3">3着内率</button></div>' if key=='basic' and k=='compact_win' else '<button type="button" data-compact-sort="'+plain(k)+'">'+plain(l)+'</button>' if k and k!='body_range_status' else plain(l))+'</th>' for l,k,_,_ in cols)+'</tr></thead><tbody>')
         for h in sorted(view,key=lambda h:int(h['no'])):
