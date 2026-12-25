@@ -2812,7 +2812,9 @@ def test_dashboard_basic_summary_layout_and_detail_probabilities_are_unchanged(m
     assert len(basic.select('.compact-game-comment'))==7
     assert len(basic.select('.compact-mini-runs'))==7
     assert len(basic.select('.compact-mini-run'))==21
-    assert basic.select_one('.compact-game-comment').get_text(strip=True)=='地力・近走堅実↑'
+    assert basic.select_one('.compact-game-comment b').get_text(strip=True)=='地力・近走堅実'
+    assert basic.select_one('.compact-game-arrow').get_text(strip=True)=='↑'
+    if mode=='nar':assert basic.select_one('.compact-game-comment').get_text(strip=True)=='地力・近走堅実↑'
     payload=json.loads(doc.select_one('#race-data').string)
     assert '推定勝率 31.0%' in payload['compact_cards'][0] and '推定3着内率 50.0%' in payload['compact_cards'][0]
     assert '総合評価・確認根拠' in payload['compact_cards'][0]
@@ -2856,9 +2858,14 @@ def test_summary_rules_do_not_promote_unknowns_or_change_inputs():
            explorer_facts=dict(runs=[dict(label='前走',date='2026-12-12',finish=2),dict(label='2走前',date='2026-12-01',finish=3)]))
     row=dict(compact_summary_pure_rank=2,training='D')
     before=deepcopy((h,row))
-    assert summary_evaluation(h,row)[:2]==('調教評価D','caution')
+    from core.race_compact_ui import summary_display_context
+    assert summary_evaluation(h,row)[:2]==('地力・近走堅実','strong')
+    assert summary_display_context(h,row)[3][:2]==('調教D','caution')
     assert summary_evaluation(h,dict(row,training='B'))[:2]==('地力・近走堅実','strong')
-    assert summary_evaluation(h,dict(row,training='B',rest_days=180))[:2]==('長期休養明け','caution')
+    both=dict(row,rest_days=180)
+    assert summary_evaluation(h,both)[:2]==('地力・近走堅実','strong')
+    assert summary_display_context(h,both)[3][:2]==('180日ぶり／調教D','caution')
+    assert summary_display_context(h,dict(both,training='B'))[3][:2]==('180日ぶり','caution')
     assert (h,row)==before
     _,p=probability_projection([h,dict(h,no='2')],[],{'1':dict(ability=11),'2':dict(ability=None)})
     assert p['1']['compact_summary_pure_rank'] is None
@@ -3022,7 +3029,9 @@ def test_summary_ai_context_uses_verified_full_field_and_never_erases_recent_cau
     assert summary_evaluation(v[5],r['6'])[:2]==('近走ひと息','caution')
     assert summary_evaluation(h,dict(r['1'],rest_days=180))[:2]==('長期休養明け','caution')
     central=dict(h,mode='jra',training_short='D')
-    assert summary_evaluation(central,dict(r['1'],training='D'))[:2]==('調教評価D','caution')
+    from core.race_compact_ui import summary_display_context
+    assert summary_evaluation(central,dict(r['1'],training='D'))[:2]==('AI上位・地力','strong')
+    assert summary_display_context(central,dict(r['1'],training='D'))[3][:2]==('調教D／近走ひと息','caution')
     assert summary_evaluation(dict(h,dashboard_marks_ready=False),r['1'])[:2]==('近走ひと息','caution')
     for bad_view,bad_cells in [(v,dict(cells,**{'6':dict(cells['6'],unified_ai_display_rank=1)})),
                               (v,{k:dict(x,withdrawn=(k=='6')) for k,x in cells.items()}),
@@ -3207,3 +3216,53 @@ def test_basic_two_run_reference_is_only_a_display_fallback(mode):
     assert reference_two_run_average(same,r) is None
     same=deepcopy(h);same['explorer_facts']['runs'][1]['finish']='取消'
     assert reference_two_run_average(same,r) is None
+
+def test_jra_summary_aptitude_requires_existing_consistent_rank_and_five_known_values():
+    from core.race_compact_ui import probability_projection,summary_display_context,summary_evaluation_html,display_marks
+    v=[dict(no=i,mode='jra',race_context={'race_date':'2026-12-20','surface':'芝'},
+            training_short='C',dashboard_marks_ready=True) for i in range(1,7)]
+    c={str(i):dict(distance=109-i,distance_rank=i,course=109-i,course_rank=i,
+                  ability=100-i,unified_ai_display_rank=i,rest_days=203 if i==1 else 40,
+                  training='C') for i in range(1,7)}
+    before=deepcopy((v,c))
+    _,rows=probability_projection(v,[],c)
+    assert rows['1']['compact_summary_aptitude']==[('距離',1),('コース',1)]
+    label,kind,reason,secondary=summary_display_context(v[0],rows['1'])
+    assert (label,kind)==('適性上位','normal')
+    assert secondary[:2]==('203日ぶり','caution')
+    assert '距離1位・コース1位' in reason and '203日' in reason
+    html=BeautifulSoup(summary_evaluation_html(v[0],rows['1']),'html.parser')
+    assert html.select_one('.compact-game-arrow').text=='↗'
+    assert html.select_one('.compact-summary-context.context-caution').text=='203日ぶり ↓'
+    for key in ('distance','course'):
+        sparse=deepcopy(c)
+        for j in ('3','4','5','6'):
+            sparse[j][key]=None
+        _,rr=probability_projection(v,[],sparse)
+        assert ('距離' if key=='distance' else 'コース') not in [x[0] for x in rr['1']['compact_summary_aptitude']]
+    bad=deepcopy(c);bad['1']['distance_rank']=3
+    _,rr=probability_projection(v,[],bad)
+    assert rr['1']['compact_summary_aptitude']==[('コース',1)]
+    for badv,badc in [(v[:-1],c), (v,dict(c,**{'6':dict(c['6'],withdrawn=True)})),
+                      ([dict(h,mode='nar') for h in v],c)]:
+        # The existing projection iterates its passed field; no partial-field aptitude.
+        _,r_bad=probability_projection(badv,[],badc)
+        assert not r_bad['1'].get('compact_summary_aptitude')
+    assert (v,c)==before
+
+def test_jra_summary_class_training_and_caution_only_and_jump():
+    from core.race_compact_ui import summary_display_context,summary_evaluation
+    h=dict(mode='jra',race_context={'race_date':'2026-12-20','surface':'芝'},training_short='B')
+    row=dict(training='B',rest_days=203,recent_class_results=[
+            dict(date='2026-12-01',venue='東京',relation='上位',class_label='OP',finish=3)])
+    assert summary_display_context(h,row)[:2]==('同級以上好走','normal')
+    assert summary_display_context(h,row)[3][:2]==('203日ぶり','caution')
+    future=dict(row,recent_class_results=[dict(row['recent_class_results'][0],date='2026-12-20')])
+    assert summary_evaluation(h,future)[:2]==('調教評価B','normal')
+    assert summary_evaluation(h,dict(future,training='C'))[:2]==('長期休養明け','caution')
+    d=dict(h,training_short='D')
+    result=summary_display_context(d,dict(future,training='D'))
+    assert result[:2]==('長期休養明け','caution') and result[3][:2]==('調教D','caution')
+    jump=dict(h,race_context=dict(h['race_context'],surface='障害'))
+    assert summary_evaluation(jump,dict(row,rest_days=40))[:2]==('障害戦','neutral')
+    assert summary_evaluation(h,dict(row,withdrawn=True))[:2]==('取消・除外','neutral')
