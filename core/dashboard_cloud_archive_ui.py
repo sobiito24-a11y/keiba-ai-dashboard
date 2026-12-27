@@ -202,6 +202,9 @@ def render(st, load_payload):
         # A restored device token must be verified before exposing private data.
         return store if active and not auth_args else None
 
+    from .pc_generation_ui import render as render_pc_generation
+    render_pc_generation(st,store,auth_args)
+
     with st.expander("新規.keiba登録",expanded=not archives):
         st.caption("原本を保管します。利用者への公開は行いません。")
         upload=st.file_uploader("登録する.keiba",key="cloud_archive_file",accept_multiple_files=False)
