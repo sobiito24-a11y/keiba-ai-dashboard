@@ -3379,3 +3379,66 @@ def test_central_market_agreement_only_combines_confirmed_pure_and_recent_materi
     assert market_summary_material(v[0],r['1'])[0]=='人気一致＋地力近走（参考）'
     assert market_summary_material(dict(v[0],explorer_facts={}),r['1'])[0]=='AI・人気一致（参考）'
     assert market_summary_material(dict(v[0],race_context={'race_date':'2026-12-25','surface':'障'}),r['1']) is None
+
+
+def test_layer_agreement_reference_uses_existing_complete_orders_only():
+    from core.race_compact_ui import (probability_projection, layer_summary_material,
+        summary_evaluation_html, summary_display_context, display_marks)
+    for mode in ('nar', 'jra'):
+        v = [dict(no=i, mode=mode, dashboard_marks_ready=True,
+                  axis_kind='new_reference', axis_layer=i,
+                  race_context={'surface':'芝' if mode=='jra' else 'ダート'})
+             for i in range(1,7)]
+        c = {str(i):dict(unified_ai_display_rank=i, ability=100-i, rest_days=1,
+                         odds=float(i+1)) for i in range(1,7)}
+        before=deepcopy((v,c))
+        _,rows=probability_projection(v,[],c)
+        h,r=v[0],rows['1']
+        assert layer_summary_material(h,r)[0]=='3層AIも1位'
+        assert '生成時の保存順位' in layer_summary_material(h,r)[1]
+        assert all(layer_summary_material(x,rows[str(x['no'])]) is None for x in v[1:])
+        assert (v,c)==before
+        baseline={no:{k:x for k,x in row.items() if k!='compact_layer_reference'}
+                  for no,row in rows.items()}
+        assert display_marks(v,rows)==display_marks(v,baseline)
+        assert summary_display_context(h,r)==summary_display_context(h,baseline['1'])
+        soup=BeautifulSoup(summary_evaluation_html(h,r),'html.parser')
+        assert soup.select_one('.compact-summary-layer').text=='3層AIも1位'
+        soup.select_one('.compact-summary-layer').decompose()
+        assert str(soup)==str(BeautifulSoup(summary_evaluation_html(h,baseline['1']),'html.parser'))
+        # Different 3-layer leader: identify the other horse, not a promotion
+        # or a new confidence grade. A replay is explicitly labelled.
+        other=deepcopy(v)
+        other[0]['axis_layer'],other[3]['axis_layer']=4,1
+        _,rr=probability_projection(other,[],c)
+        assert layer_summary_material(other[0],rr['1'])[0]=='3層AI1位：4番'
+        assert summary_display_context(h,rr['1'])==summary_display_context(h,r)
+        caution=BeautifulSoup(summary_evaluation_html(
+            other[0],dict(rr['1'],rest_days=180)),'html.parser')
+        assert caution.select_one('.compact-summary-layer').text=='3層AI1位：4番'
+        assert '長期休養' in caution.get_text() or '180日ぶり' in caution.get_text()
+        caution.select_one('.compact-summary-layer').decompose()
+        assert str(caution)==str(BeautifulSoup(summary_evaluation_html(
+            other[0],dict(rr['1'],rest_days=180,compact_layer_reference=None)),'html.parser'))
+        replay=[dict(x,axis_kind='replay') for x in other]
+        _,rr=probability_projection(replay,[],c)
+        assert layer_summary_material(replay[0],rr['1'])[0]=='3層AI1位：4番（再計算）'
+        # A partial or mixed ranking, invalid/tied ranks, cancellation, or
+        # a field before the existing marks-ready receipt cannot qualify.
+        for mutation in [dict(axis_layer=None),dict(axis_layer=1),dict(axis_layer=True),
+                         dict(axis_kind='replay'),dict(axis_kind='unknown'),
+                         dict(dashboard_marks_ready=False)]:
+            bad=deepcopy(v);bad[-1].update(mutation)
+            _,rr=probability_projection(bad,[],c)
+            assert all(x['compact_layer_reference'] is None for x in rr.values())
+        for fields in [dict(withdrawn=True),dict(unified_ai_display_rank=1),
+                       dict(unified_ai_display_rank=None)]:
+            bad=deepcopy(c);bad['6'].update(fields)
+            _,rr=probability_projection(v,[],bad)
+            assert all(x['compact_layer_reference'] is None for x in rr.values())
+        _,rr=probability_projection(v[:-1],[],c)
+        assert rr['1']['compact_layer_reference'] is None
+        if mode=='jra':
+            obstacle=[dict(x,race_context={'surface':'障'}) for x in v]
+            _,rr=probability_projection(obstacle,[],c)
+            assert all(x['compact_layer_reference'] is None for x in rr.values())
