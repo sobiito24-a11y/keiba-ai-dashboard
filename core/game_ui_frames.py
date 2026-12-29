@@ -66,7 +66,7 @@ def newspaper_frames(html, expected_race_id, expected_horses):
     return result, audit
 
 
-def newspaper_class_history(html, expected_race_id, expected_horses, target_date):
+def newspaper_class_history(html, expected_race_id, expected_horses, target_date, *, display_rank=False):
     """Extract at most five actual prior starts, after race and horse identity checks."""
     from .candidate_profile import day
     from .newspaper_v2_enrichment import newspaper_runs
@@ -86,6 +86,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
     titles = {}
     past_fields = {}
     literal_comments = {}
+    late_ranks = {}
     for entry in soup.select("dl.HorseList"):
         number = entry.select_one("dt.Waku_Horse")
         name = entry.select_one("dt.HorseName a")
@@ -105,6 +106,11 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                     key = (no, next(iter(ids)))
                     fields = tuple(past.select_one(sel).get_text(" ", strip=True) if past.select_one(sel) else None for sel in (".Data23", ".Data24", ".Data12", ".Data21", ".Data11", ".Data13", ".Data19", ".Data20"))
                     # Preserve the original Data24 separately from incident annotations.
+                    if display_rank:
+                        late_node=past.select_one(".Data21")
+                        ranks=[int(m[1]) for c in (late_node.get("class",[]) if late_node else []) if (m:=re.fullmatch(r"RankData_(\d+)",c))]
+                        rank=ranks[0] if len(ranks)==1 else None
+                        late_ranks[key]=rank if key not in late_ranks or late_ranks[key]==rank else None
                     literal = fields[1]
                     if key in literal_comments and literal_comments[key] != literal:
                         literal_comments[key] = None
@@ -176,6 +182,8 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 finish_margin=finish_margin(gap,finish),
                 past_head_count=parse_head_count(run.get("head_count"), finish),
                 past_late3f_seconds=parse_late3f(late3f),
+                **({"past_late3f_rank":late_ranks[(no,run["race_id"])],"past_late3f_field":parse_head_count(run.get("head_count"),finish)}
+                   if display_rank and late_ranks.get((no,run["race_id"])) is not None else {}),
                 past_short_note=short_note(note),
                 past_newspaper_comment=short_note(literal_comments.get((no,run["race_id"]))),
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
@@ -443,6 +451,12 @@ def attach_saved_frames(result, html_files):
     info = result.race_info or {}
     date = pick(info, "race_date", "date", "開催日")
     histories, _ = newspaper_class_history(html, race_id(result), names, date)
+    if mode=="nar":
+        from .mixed_newspaper_display import capture_history
+        ranked=capture_history(html,rid,names,date)
+        if ranked:
+            result=copy(result)
+            result.debug_info={**(result.debug_info or {}),"mixed_newspaper_display_history": {"race_id":rid,"date":str(date),"horses":ranked,"names":names}}
     if not frames and not histories:return result
     view=copy(result);view.overall_table=table.copy(deep=True)
     if frames:

@@ -234,3 +234,124 @@ def test_recent_material_missing_conflict_mismatched_identity_are_not_positive()
     assert material(h,row)[0]=="4角前・末脚2走" and "研究" not in material(h,row)[1]
     h["race_context"]["surface"]="障害"
     assert material(h,row) is None
+from copy import deepcopy
+from bs4 import BeautifulSoup
+from core.mixed_newspaper_display import attach,presentation,capture_history
+from core.race_compact_ui import recent_finish_strip,recent_class_font
+from core.class_margin_newspaper import capture
+
+RID="202644122909"
+DATE="2026-12-29"
+PAST="202608050511"
+NAME="確認馬"
+
+
+def sample(*,overseas=False):
+    venue="海外場" if overseas else "京都"
+    rid=None if overseas else PAST
+    finish=2
+    run=dict(label="前走",date="2026-11-21",venue="未取得" if overseas else venue,
+             race_id=rid,finish="未取得" if overseas else "2着",surface="ダ",
+             distance=1900,time_index=None if overseas else 108.0)
+    source=dict(source="saved_newspaper_past_block",label="前走",date="11/21",
+                venue=venue,surface="ダ",distance=1900,finish=finish,head_count=15,
+                passing_order="2 出 2 2 1",margin=.3)
+    paper=dict(source="newspaper_past_block",label="前走",date=None if overseas else "2026-11-21",
+               venue=None if overseas else venue,race_id=rid,surface="ダ",distance=1900,
+               finish=finish,head_count=15,horse_id="2023100000",race_name="確認競走",
+               race_grade="G1" if overseas else None,
+               class_badge_raw="G1" if overseas else "OP",
+               raw={"Data01":"11/21 "+venue+("" if overseas else " 11R")})
+    saved=dict(label="前走",date="2026-11-21" if overseas else "2026-05-05",race_id=rid,
+               venue=None if overseas else venue,surface="ダ",distance=1900,finish=None if overseas else finish)
+    debug={"nar_newspaper_v2_input_enriched_shadow":dict(race_id=RID,race_mode="nar",
+        horses=[dict(horse_no="2",horse_name=NAME,recent_runs=[source],
+                structured_recent_runs=[dict(audit=dict(newspaper=paper,saved=saved,
+                    identity_conflicts=[] if overseas else ["date"],field_conflicts=[]))])])}
+    h=dict(no="2",name=NAME,mode="nar",race_context=dict(date=DATE,venue="大井",race_name="B3四"),
+        explorer_facts=dict(current_condition=dict(venue="大井",surface="ダ",distance=1900),runs=[run]))
+    return [h],debug
+
+
+def newspaper(*,foreign=False):
+    row_id="" if foreign else f'<a href="https://db.netkeiba.com/race/{PAST}/">映像</a>'
+    place="海外場" if foreign else "京都 11R"
+    grade="G1" if foreign else "OP"
+    return f'''<link rel="canonical" href="https://nar.netkeiba.com/race/newspaper.html?race_id={RID}">
+    <dl class="HorseList"><dt class="Waku_Horse">2</dt><dt class="HorseName"><a href="/horse/2023100000/">{NAME}</a></dt>
+    <dd class="Past_Wrapper"><ul><li class="Past"><div class="PastDataLine"><span class="Data01">11/21 {place}</span>{row_id}
+    <span class="Icon_GradeType">{grade}</span></div><span class="RaceName">確認競走</span>
+    <span class="Data04"><span class="Num">2</span></span><span class="Data05">15頭</span>
+    <span class="Data09">ダ1900</span><span class="Data12">1:56.8</span><span class="Data21 RankData_3">後 36.2</span>
+    <span class="Data20"><span class="Corner">2<span>出</span></span><span class="Corner">2</span><span class="Corner">2</span><span class="Corner">1</span></span>
+    <span class="Data23">(0.3)</span><span class="Data24">先行粘る</span>
+    </li></ul></dd></dl>'''
+
+
+def test_local_current_central_history_recovers_exact_prior_facts_without_score_change():
+    v,d=sample();before=deepcopy((v,d))
+    shown=attach(v,d,RID,DATE)
+    r=shown[0]["mixed_newspaper_display_runs"]["前走"]
+    assert r["date"]=="2026-11-21"
+    assert r["past_corner_slots"]==[2,2,2,1] and r["finish_margin"]=="+0.3"
+    assert r["time_index"]==108 and r.get("past_newspaper_comment") is None
+    assert shown[0]["explorer_facts"]==v[0]["explorer_facts"] and (v,d)==before
+    supplied=capture_history(newspaper(),RID,{"2":NAME},DATE)
+    full=attach(v,d,RID,DATE,newspaper_history=supplied)
+    h,row=presentation(full[0],dict(run_latest=108,run_latest_finish="2着"))
+    r=h["explorer_facts"]["runs"][0]
+    assert r["finish_time"]=="1:56.8" and r["past_late3f_rank"]==3
+    assert r["past_newspaper_comment"]=="先行粘る"
+    html=recent_finish_strip(full[0],dict(run_latest=108,run_latest_finish="2着"))
+    b=BeautifulSoup(html,"html.parser").select_one('button[data-compact-past-run="run_latest"]')
+    assert [x.text for x in b.select(".compact-past-corner")]==list("2221")
+    assert b.select_one(".compact-past-comment").text=="先行粘る"
+    assert "class-font-unknown" in b.select_one(".compact-mini-venue-class")["class"]
+    assert (v,d)==before
+
+
+def test_shadow_date_repair_abstains_on_mismatch_or_duplicate():
+    v,d=sample()
+    packet=d["nar_newspaper_v2_input_enriched_shadow"]
+    audit=packet["horses"][0]["structured_recent_runs"][0]["audit"]
+    audit["saved"]["date"]="2026-05-06"
+    assert attach(v,d,RID,DATE)==v
+    audit["saved"]["date"]="2026-05-05"
+    audit["identity_conflicts"]=["date","distance"]
+    assert attach(v,d,RID,DATE)==v
+    audit["identity_conflicts"]=["date"]
+    assert attach(v,d,"202644122908",DATE)==v
+    packet["horses"].append(dict(packet["horses"][0],horse_name="別馬"))
+    assert attach(v,d,RID,DATE)==v
+
+
+def test_explicit_overseas_slot_can_show_finish_without_id_or_index():
+    v,d=sample(overseas=True)
+    h=attach(v,d,RID,DATE)[0]
+    r=h["mixed_newspaper_display_runs"]["前走"]
+    assert r["venue"]=="海外場" and r["finish"]=="2着" and r["race_id"] is None and r["time_index"] is None
+    assert r.get("finish_time") is None and r.get("past_newspaper_comment") is None
+    hist=capture_history(newspaper(foreign=True),RID,{"2":NAME},DATE)
+    r2=attach(v,d,RID,DATE,newspaper_history=hist)[0]["mixed_newspaper_display_runs"]["前走"]
+    assert r2["finish_time"]=="1:56.8" and r2["race_id"] is None and r2["time_index"] is None
+    assert r2["past_newspaper_comment"]=="先行粘る"
+    assert capture_history(newspaper(foreign=True),RID,{"2":"別馬"},DATE)=={}
+    wrong=deepcopy(hist);wrong["2"][0]["month_day"]="11/20"
+    assert attach(v,d,RID,DATE,newspaper_history=wrong)[0]["mixed_newspaper_display_runs"]["前走"]==r
+
+
+def test_past_race_id_calendar_depends_on_past_venue_not_current_mode():
+    data=capture(newspaper(),RID,DATE,"nar")
+    assert data["horses"]["2"]["runs"][0]["date"]=="2026-11-21"
+    assert not capture(newspaper().replace("京都","東京"),RID,DATE,"nar")["horses"]["2"]["runs"]
+
+
+def test_class_color_only_tier_not_group_and_no_cross_family_inference():
+    h=sample()[0][0]
+    for venue,clas,want in (("大井","B2三","higher"),("大井","B3五","same"),("大井","C1一","lower"),
+                           ("大井","B3四選抜特別","unknown"),("東京","G1","unknown"),("海外場","G1","unknown"),("名古屋","B3","unknown")):
+        run=dict(date="2026-11-01",venue=venue,class_raw=clas,race_name=clas)
+        assert recent_class_font(h,run)[0]==want
+    jra=dict(mode="jra",race_context=dict(date=DATE,venue="中山",race_name="G2"),explorer_facts=dict(current_condition=dict(venue="中山")))
+    assert recent_class_font(jra,dict(date="2026-11-01",venue="東京",race_name="G1"))[0]=="higher"
+    assert recent_class_font(jra,dict(date="2026-11-01",venue="京都",race_name="G3"))[0]=="lower"

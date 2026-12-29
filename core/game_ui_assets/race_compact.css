@@ -706,3 +706,9 @@
 /* One neutral factual label; never expand the existing summary column. */
 .race-explorer #compact-lineup .compact-summary-recent-material{display:block;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:700;line-height:1.25;color:#536477}
 @media(max-width:700px){.race-explorer #compact-lineup .compact-summary-recent-material{font-size:10px}}
+
+/* Historical class tier only: the index and distance colors are independent. */
+.race-explorer #compact-lineup .compact-mini-venue-class.class-font-lower{color:#b45309}
+.race-explorer #compact-lineup .compact-mini-venue-class.class-font-same{color:#111827}
+.race-explorer #compact-lineup .compact-mini-venue-class.class-font-higher{color:#1d4ed8}
+.race-explorer #compact-lineup .compact-mini-venue-class.class-font-unknown{color:#64748b}
