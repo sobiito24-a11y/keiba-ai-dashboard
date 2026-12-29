@@ -635,27 +635,32 @@ def recent_mini_gauge(index,scale):
 
 
 def recent_content_html(h, row, key, run, *, detailed=False):
-    """One compact row: historical evidence only. The new glyph is not a bet mark."""
-    from .past_run_content_reference import evaluation, comment
+    """Historical 3F, actual corner slots and a source-labelled short comment."""
+    from .past_run_content_reference import comment, generated_comment
+    from .past_clock_evidence import historical_jra
     if not any(r is run or r == run for r in _runs(h)):
         return ""
     f = row.get(key + "_finish")
-    grade, reason = evaluation(run, f, row.get(key + "_margin"),
-                               row.get(key + "_relation"),
-                               (h.get("explorer_facts") or {}).get("current_condition") or {})
     checked = _finish(f) is not None and _finish(f) == _finish(run.get("finish"))
     if not checked or row.get("withdrawn"):
         return ''
     note, source = comment(run,row.get(key + "_note"))
-    kind = {"○":"good","△":"mixed","×":"poor","－":"unknown"}.get(grade,"unknown")
-    mark_html = ('<span class="compact-run-content-grade content-'+kind+'" title="'+
-                 plain("過去走内容の参考評価："+reason)+'">'+plain(grade)+'</span>') if grade else ''
+    generated = False
+    if not note and h.get("mode") == "nar" and not historical_jra(run) and not run.get("past_newspaper_comment_conflict"):
+        note = generated_comment(run, f, row.get(key + "_margin"))
+        generated = bool(note)
+        source = "通過順位・着順・着差から自動生成した参考短評"
     c=clock(run)
+    late,rank,field=c["past_late3f_seconds"],c["past_late3f_rank"],c["past_late3f_field"]
+    late_text="上 "+(f"{late:.1f}" if late is not None else "－")
+    color={1:"first",2:"second",3:"third"}.get(rank,"")
+    rank_html=('<span class="compact-late-rank compact-late-'+color+'">'+plain(f"{rank}位")+'</span>') if rank is not None else ''
+    late_html=('<span class="compact-mini-late" title="'+plain("実測上がり3F（秒）"+(f"・当時の全{field}頭中{rank}位" if rank is not None else "・順位未確認"))+'">'+plain(late_text)+(' '+rank_html if rank_html else '')+'</span>') if not detailed else ''
     first,corner=c["past_initial_position"],c["past_corner4"]
     position = (str(first)+"-"+str(corner)) if first is not None and corner is not None else ''
     # A literal comment describes the source start. Do not infer an outside trip,
     # blockage, or other observation from positions alone.
-    note_html=('<span class="compact-past-comment" title="'+plain(source+'：'+note)+'">'+plain(note)+'</span>') if note else ''
+    note_html=('<span class="compact-past-comment'+(' generated-comment' if generated else '')+'" title="'+plain(source+'：'+note)+'">'+(('<small class="generated-comment-label">※</small>' if not detailed else '') if generated else '')+plain(note)+(' <small class="generated-comment-label">（自動短評）</small>' if generated and detailed else '')+'</span>') if note else ''
     from .past_corner_slots import observed as observed_slots
     slots = observed_slots(run)
     if slots is not None:
@@ -667,8 +672,8 @@ def recent_content_html(h, row, key, run, *, detailed=False):
     else:
         position_html=('<span class="compact-past-position" title="実測序盤-4角（全4角の内訳は未確認）">'+plain(position)+'</span>') if position else ''
     if detailed:
-        return '<div class="compact-run-content">'+mark_html+position_html+note_html+'</div>'
-    return '<small class="compact-run-content">'+mark_html+position_html+note_html+'</small>'
+        return '<div class="compact-run-content">'+late_html+position_html+note_html+'</div>'
+    return '<small class="compact-run-content">'+late_html+position_html+note_html+'</small>'
 
 
 def recent_finish_strip(h,row,*,index_scale=None):
@@ -739,8 +744,6 @@ def recent_box(h,row,key,label):
     if not r or not day(r.get('date')):return n(None)
     observed=clock(r)
     late=observed['past_late3f_seconds'];rank=observed['past_late3f_rank'];field=observed['past_late3f_field']
-    # A final recorded position is not necessarily an actual fourth corner.
-    initial=observed['past_initial_position'];corner=observed['past_corner4']
     # Use exactly the verified, signed margin and class comparison already
     # exposed by the detailed table; do not infer missing results or tiers.
     from .past_finish_margin import margin_html
@@ -761,7 +764,6 @@ def recent_box(h,row,key,label):
             +sub(str(r.get('date',''))[-5:]+' '+str(r.get('venue') or '—'))
             +sub(str(r.get('surface') or '')+str(r.get('distance') or '—')+' '+str(observed['finish_time'] or '—'))
             +late_line
-            +sub('序/4角 '+str(initial if initial is not None else '—')+'/'+str(corner if corner is not None else '—'))
             +recent_content_html(h,row,key,r,detailed=True)+'</div>')
 
 def history(h):
@@ -1496,7 +1498,7 @@ def tables(view,cells, table_only=False, *, marks=None):
                          entry('総合評価',None,lambda h,r:summary_evaluation_html(h,r,marks=marks),158)]
     notes={'basic':'指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。','recent':'★ 同会場・同距離　☆ 同回り・同距離（同じ芝ダート）。★最高指数は近3走の★のみ（☆は除外）。着差は秒差、クラス比較は今回との番組上の比較。着順と上がり順位の1〜3位は赤・橙・青。平均・最高ゲージは各指数の全頭順位（1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰）。序盤は最初に記録された通過順位。','fit':'通算実績：1着-2着-3着-着外。未取得と未経験は区別します。指数ゲージの色は各項目の既存順位。','class':'既存のクラス比較・近走の確認実績。','body':'青緑：確認済み連対範囲内。橙：前走比±10kg以上。赤：連対範囲から10kg超の逸脱（1走・件数不明の同一体重・未取得は赤警告なし）。近3走連対は連対数／着順確認数、体重範囲の件数とは別。','flow':'想定隊列、項目別上位3頭（既存集計）。','training':'新聞の明示評価のみ。調教ラップは詳細資料に保持。'}
     if marks is not None:
-        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。各走の○△×は確認済み過去走内容の参考評価で当日の印・AI順位とは別。短評は保存新聞・過去走資料の明示情報のみ。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        notes['basic']='指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。各走の上は実測上がり3F（秒）、順位は確認済みの場合のみ表示。短評は保存新聞の明示情報を優先。地方の※自動短評は通過順位・着順・秒差に基づく参考表示（映像や公式コメントではありません）。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
     parts=['<section id="compact-lineup" aria-label="項目別の全頭比較"><section id="compact-detail" hidden tabindex="-1" aria-label="馬別詳細"><div id="compact-detail-body"></div><nav class="compact-detail-nav"><button id="compact-prev" type="button">‹ 前の馬</button><span id="compact-detail-count"></span><button id="compact-next" type="button">次の馬 ›</button><button id="compact-close" type="button" aria-label="詳細を閉じる">× 閉じる</button></nav></section>']
     for key,label in TABS:
         if key=='matchup' or key=='training' and not jra:continue

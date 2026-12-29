@@ -2999,7 +2999,8 @@ def test_dated_recent_runs_have_independent_click_details_with_no_guessed_finish
     assert templates[0].select_one('.compact-number').text=='42'
     assert templates[1].select_one('.compact-number').text=='36'
     assert '4着' in templates[1].select_one('.compact-finish').text
-    assert '上り 38.8' in templates[1].get_text() and '(6/10)' in templates[1].get_text() and '1:36.6' in templates[1].get_text() and '序/4角 1/3' in templates[1].get_text()
+    assert '上り 38.8' in templates[1].get_text() and '(6/10)' in templates[1].get_text() and '1:36.6' in templates[1].get_text() and '序/4角' not in templates[1].get_text()
+    assert templates[1].select_one('.compact-past-position').text=='1-3'
     assert (h,row)==before
     row['run_latest_finish']='1着'
     changed=BeautifulSoup(recent_finish_strip(h,row),'html.parser')

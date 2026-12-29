@@ -51,7 +51,8 @@ def test_basic_clickable_three_run_presentation_escapes_exact_comment_and_preser
     html=recent_finish_strip(h,row);s=BeautifulSoup(html,'html.parser')
     b=s.select_one('button[data-compact-past-run]')
     assert b.select_one('.compact-past-comment').text=="大外伸も <表示>"
-    assert b.select_one('.compact-run-content-grade').text=="○"
+    assert not b.select_one('.compact-run-content-grade')
+    assert b.select_one('.compact-mini-late').get_text(' ',strip=True)=='上 34.5 3位'
     assert b.select_one('.compact-past-position').text=="1-1" and '<表示>' not in html
     assert s.select_one('template') and (h,row)==before
     h['explorer_facts']['runs'][0]['date']="2026-12-28"
@@ -104,3 +105,37 @@ def test_old_shadow_four_slots_join_only_same_horse_and_exact_run_identity():
     assert out[0]["explorer_facts"]["runs"][0]["past_corner_slots"]==[1,1,1,1] and (base,debug)==b
     raw["structured_recent_runs"][0]["values"]["race_id"]="202605040812"
     assert overlay_saved_shadow(base,debug,"2026-12-27")==base
+
+
+def test_nar_descriptive_comments_and_source_precedence():
+    from core.past_run_content_reference import generated_comment
+    r=facts(venue="高知",race_id="202654110101",surface="ダ",distance=1400,
+            past_newspaper_comment=None,past_initial_position=2,past_corner4=1,
+            past_corner_slots=[2,2,2,1],finish=4)
+    assert generated_comment(r,'4着',.5)=='先行粘る'
+    assert generated_comment(r,'4着',1.6)=='先行後退'
+    assert generated_comment(dict(r,finish=2),2,2.5)=='前目追走'
+    assert generated_comment(dict(r,finish=1,past_initial_position=1),1,-.2)=='逃げ切り'
+    assert generated_comment(dict(r,past_initial_position=10,past_corner4=9),4,1.2)=='後方伸びる'
+    assert generated_comment(dict(r,past_initial_position=10,past_corner4=9,past_late3f_rank=None),4,1.2)=='後方から浮上'
+    assert generated_comment(dict(r,past_corner4=None,past_corner_slots=None),4,.3) is None
+    assert generated_comment(dict(r,past_initial_position=None,past_corner4=None),4,.5)=='先行粘る'
+    assert generated_comment(dict(r,past_initial_position=None,past_corner4=None,past_corner_slots=[None,None,1,None]),4,.5) is None
+    assert generated_comment(dict(r,past_corner_slots_conflict=True),4,.3) is None
+    assert generated_comment(r,2,.3) is None
+    h=dict(name="確認馬",mode="nar",no=2,race_context=dict(date="2026-12-27"),
+           explorer_facts=dict(runs=[r]))
+    row=dict(run_latest=100,run_latest_finish="4着",run_latest_class="C3",run_latest_margin=.5)
+    soup=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
+    b=soup.select_one('button')
+    assert b.select_one('.compact-mini-late').get_text(' ',strip=True)=='上 34.5 3位'
+    assert b.select_one('.compact-past-comment').text=='※先行粘る'
+    detail=BeautifulSoup(soup.select_one('template').decode_contents(),'html.parser')
+    assert '序/4角' not in detail.get_text()
+    assert detail.select_one('.generated-comment-label').text=='（自動短評）'
+    assert len(detail.select('.compact-past-corner'))==4
+    r['past_newspaper_comment']='先行抜出'
+    assert BeautifulSoup(recent_finish_strip(h,row),'html.parser').select_one('button .compact-past-comment').text=='先行抜出'
+    r['past_newspaper_comment']=None
+    r['past_late3f_rank']=None
+    assert BeautifulSoup(recent_finish_strip(h,row),'html.parser').select_one('button .compact-mini-late').text=='上 34.5'
