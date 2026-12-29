@@ -3459,7 +3459,8 @@ def test_basic_reading_note_is_only_in_existing_collapsed_guide(mode,external_ba
                      axis_kind='new_reference',axis_layer=i+1)
             h[KEY]=[.31,.25,.19,.15,.10][i]
     before=deepcopy(view)
-    doc=BeautifulSoup(document(view,info['race_id'],compact=True,table_only=True,
+    from core.race_explorer_ui import document as comparison_document
+    doc=BeautifulSoup(comparison_document(view,info['race_id'],compact=True,table_only=True,
                               external_banner=external_banner),'html.parser')
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     assert basic and not basic.has_attr('hidden')
