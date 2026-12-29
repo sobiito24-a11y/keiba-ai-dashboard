@@ -3443,3 +3443,36 @@ def test_layer_agreement_reference_uses_existing_complete_orders_only():
             obstacle=[dict(x,race_context={'surface':'障'}) for x in v]
             _,rr=probability_projection(obstacle,[],c)
             assert all(x['compact_layer_reference'] is None for x in rr.values())
+
+
+@pytest.mark.parametrize('mode',['jra','nar'])
+@pytest.mark.parametrize('external_banner',[False,True])
+def test_basic_reading_note_is_only_in_existing_collapsed_guide(mode,external_banner):
+    from core.prestart_display import KEY
+    from core.race_compact_ui import basic_reading_note
+    _,_,info,view=field(mode,5)
+    if external_banner:
+        for i,h in enumerate(view):
+            h.update(dashboard_marks_ready=True,
+                     dashboard_marks_note='印判定済み（参考）',
+                     unified_ai_score_display=dict(status='ready',score=70-i),
+                     axis_kind='new_reference',axis_layer=i+1)
+            h[KEY]=[.31,.25,.19,.15,.10][i]
+    before=deepcopy(view)
+    doc=BeautifulSoup(document(view,info['race_id'],compact=True,table_only=True,
+                              external_banner=external_banner),'html.parser')
+    basic=doc.select_one('[data-compact-pane="compact-basic"]')
+    assert basic and not basic.has_attr('hidden')
+    assert not basic.select('.compact-note,.compact-basic-reading-note')
+    assert basic.select_one('.compact-swipe-cue').text=='← 横にスワイプ →'
+    assert [r['data-compact-no'] for r in basic.select('tbody tr')]==['1','2','3','4','5']
+    # Other tabs keep their compact explanatory text.
+    assert '着差は秒差' in doc.select_one('[data-compact-pane="compact-recent"] .compact-note').text
+    guides=doc.select('.lineup-reading-guide')
+    assert len(guides)==1 and not guides[0].has_attr('open')
+    assert guides[0].summary.text=='表示の見方・データの注意事項'
+    note=doc.select('.compact-basic-reading-note')
+    assert len(note)==1 and note[0].parent==guides[0]
+    assert note[0].text==basic_reading_note(mode=='jra',marked=external_banner)
+    assert '指数ゲージ色' not in basic.get_text()
+    assert view==before

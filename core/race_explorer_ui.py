@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.29-dashboard-ver17-38"
+COMPARISON_UI_RELEASE = "2026.12.29-dashboard-ver17-39"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))
@@ -578,7 +578,7 @@ def _four_trial_button(no, trial):
 
 def lineup_html(view, *, projection=None, race_key="", table_only=False, external_banner=False):
     from .axis_panel import panel_html
-    from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner, display_marks, mark_guide_html
+    from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner, display_marks, mark_guide_html, basic_reading_note
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     from .race_matchup_display import matrix_html
@@ -759,7 +759,8 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +('' if table_only else matrix_html(view, cells=cells, marks=marks))+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
-            '<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
+            '<p class="help compact-basic-reading-note">'+plain(basic_reading_note(bool(view and view[0].get('mode')=='jra'),marked=marks is not None))+'</p>'
+            +'<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +('' if score_mode else nar_help)+class_help+
             '<p class="help">初期表示は馬番の昇順・基本タブです。馬名から詳細を確認できます。並び順は購入順ではありません。独立AIの馬券内参考値は未校正で、実測確率ではありません。近走再確認は純能力6位以下・前走3着以内かつ別の好材料が確認された馬の参考表示です。既存評価・印への加点なし。末脚・先行粘りの並び替えは実績回数順、同回数なら確認走数の多い馬を先に表示します。未取得は常に末尾です。</p>'
             '<p class="help">脚質の4マスは保存済みの逃・先・差・追。下段の「序盤 / 4角」はそれぞれ発走前の想定位置で、脚質からの推測や実際の通過順位ではありません。単勝・複勝は同じ欄に上下表示します。同場同距離指数は一覧から外しましたが、詳細・研究タブには保持しています。</p>'
