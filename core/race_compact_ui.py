@@ -90,9 +90,12 @@ def probability_projection(view, schema, cells):
                and not any(r.get('withdrawn') for r in out.values()))
     nar_values={key:[v for r in out.values() if (v:=number(r.get(key))) is not None]
                 for key in ('distance','course','average')} if nar_field else {}
+    from .recent_material_display import raw_mean_ranks
+    recent_mean_ranks=raw_mean_ranks(view,out)
     for h in view:
         row=out[str(h['no'])]
         no=str(h['no'])
+        row['compact_recent_raw_mean_rank']=recent_mean_ranks.get(no)
         if central_field:
             row['compact_summary_aptitude']=[
                 (label,int(rank)) for key,label in (('distance','距離'),('course','コース'))
@@ -660,7 +663,7 @@ def recent_content_html(h, row, key, run, *, detailed=False):
     position = (str(first)+"-"+str(corner)) if first is not None and corner is not None else ''
     # A literal comment describes the source start. Do not infer an outside trip,
     # blockage, or other observation from positions alone.
-    note_html=('<span class="compact-past-comment'+(' generated-comment' if generated else '')+'" title="'+plain(source+'：'+note)+'">'+(('<small class="generated-comment-label">※</small>' if not detailed else '') if generated else '')+plain(note)+(' <small class="generated-comment-label">（自動短評）</small>' if generated and detailed else '')+'</span>') if note else ''
+    note_html=('<span class="compact-past-comment'+(' generated-comment' if generated else '')+'" title="'+plain(source+'：'+note)+'">'+plain(note)+(' <small class="generated-comment-label">（自動短評）</small>' if generated and detailed else '')+'</span>') if note else ''
     from .past_corner_slots import observed as observed_slots
     slots = observed_slots(run)
     if slots is not None:
@@ -1407,8 +1410,13 @@ def summary_evaluation_html(h,row, *, marks=None):
     market=market_summary_material(h,row)
     market_html=('<small class="compact-summary-market" title="'+plain(market[1])+'">'+plain(market[0])+'</small>'
                  if market else '')
+    from .recent_material_display import material as recent_material
+    recent=recent_material(h,row)
+    if recent:
+        reason+=' '+recent[1]
+    recent_html=('<small class="compact-summary-recent-material" title="'+plain(recent[1])+'">'+plain(recent[0])+'</small>' if recent else '')
     return ('<div class="compact-game-comment game-'+kind+'" title="'+plain(reason)+'"'
-            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+market_html+layer_html+'</span>'
+            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+market_html+layer_html+recent_html+'</span>'
             '<span class="compact-game-arrow" aria-hidden="true">'+arrow+'</span></div>')
 
 
@@ -1416,7 +1424,7 @@ def basic_reading_note(jra, *, marked=False):
     """Original Basic guidance, available on demand in the reading guide."""
     if not marked:
         return '指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。'
-    return ('指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。各走の上は実測上がり3F（秒）、順位は確認済みの場合のみ表示。短評は保存新聞の明示情報を優先。地方の※自動短評は通過順位・着順・秒差に基づく参考表示（映像や公式コメントではありません）。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+    return ('指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。各走の上は実測上がり3F（秒）、順位は確認済みの場合のみ表示。短評は保存新聞の明示情報を優先。地方の自動短評（各走クリックで出典を表示）は通過順位・着順・秒差に基づく参考表示（映像や公式コメントではありません）。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
         +(' 注目✓の意味は「注目✓の見方・使い方」へ。' if jra else ' 印の意味は「印の見方・使い方」へ。'))
 
 

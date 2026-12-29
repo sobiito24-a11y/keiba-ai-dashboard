@@ -3475,5 +3475,12 @@ def test_basic_reading_note_is_only_in_existing_collapsed_guide(mode,external_ba
     note=doc.select('.compact-basic-reading-note')
     assert len(note)==1 and note[0].parent==guides[0]
     assert note[0].text==basic_reading_note(mode=='jra',marked=external_banner)
+    research=doc.select('.compact-material-reading-note')
+    if external_banner:
+        assert len(research)==1 and research[0].parent==guides[0]
+        assert '地方53R・582頭' in research[0].text and '13/19頭' in research[0].text
+        assert all(len(row.select('.compact-summary-recent-material'))<=1 for row in basic.select('tbody tr'))
+    else:
+        assert not research
     assert '指数ゲージ色' not in basic.get_text()
     assert view==before
