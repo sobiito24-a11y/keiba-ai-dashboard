@@ -129,7 +129,9 @@ def test_nar_descriptive_comments_and_source_precedence():
     soup=BeautifulSoup(recent_finish_strip(h,row),'html.parser')
     b=soup.select_one('button')
     assert b.select_one('.compact-mini-late').get_text(' ',strip=True)=='上 34.5 3位'
-    assert b.select_one('.compact-past-comment').text=='※先行粘る'
+    assert b.select_one('.compact-past-comment').text=='先行粘る'
+    assert not b.select('.generated-comment-label')
+    assert '自動生成' in b.select_one('.compact-past-comment')['title']
     detail=BeautifulSoup(soup.select_one('template').decode_contents(),'html.parser')
     assert '序/4角' not in detail.get_text()
     assert detail.select_one('.generated-comment-label').text=='（自動短評）'
@@ -139,3 +141,96 @@ def test_nar_descriptive_comments_and_source_precedence():
     r['past_newspaper_comment']=None
     r['past_late3f_rank']=None
     assert BeautifulSoup(recent_finish_strip(h,row),'html.parser').select_one('button .compact-mini-late').text=='上 34.5'
+
+
+def _recent_material_fixture(mode='nar', no=1, *, first4=True):
+    records=[]
+    for i,(label,date,rid) in enumerate([
+        ("前走","2026-12-20","202654122001"),
+        ("2走前","2026-12-01","202654120101"),
+        ("3走前","2026-11-15","202654111501"),
+    ]):
+        records.append(facts(label=label,date=date,race_id=rid,
+                             finish=2,finish_margin="+0.3",time_index=100-no,
+                             past_initial_position=1 if first4 else 2,
+                             past_corner_slots=[1 if first4 else None,2,2,1],
+                             past_late3f_rank=3 if i<2 else 5))
+    h=dict(name="確認馬",mode=mode,no=no,race_context=dict(date="2026-12-30"),
+           explorer_facts=dict(runs=records))
+    row={}
+    for key,r in zip(("run_latest","run_middle","run_old"),records):
+        row.update({key:r["time_index"],key+"_finish":"2着",
+                    key+"_margin":"+0.3",key+"_date":r["date"]})
+    return h,row
+
+
+def test_recent_materials_are_distinct_same_race_facts_not_evaluation():
+    from core.recent_material_display import material, raw_mean_ranks
+    from core.race_compact_ui import summary_evaluation_html, summary_display_context, probability_projection
+    h,row=_recent_material_fixture(first4=False)
+    saved=deepcopy((h,row))
+    assert material(h,row)[0]=="4角前・末脚2走"
+    result=summary_display_context(h,row)
+    soup=BeautifulSoup(summary_evaluation_html(h,row),'html.parser')
+    badges=soup.select(".compact-summary-recent-material")
+    assert len(badges)==1 and badges[0].text=="4角前・末脚2走"
+    assert soup.select_one(".compact-game-copy>b").text==result[0]
+    assert soup.select_one(".compact-game-arrow").text=={'strong':'↑','normal':'↗','neutral':'→','caution':'↓'}[result[1]]
+    assert (h,row)==saved
+    # Missing exact 1角 does not silently stand for that corner.
+    h["explorer_facts"]["runs"][1]["past_late3f_rank"]=None
+    assert material(h,row)[0]=="4角前・末脚"
+    h["explorer_facts"]["runs"][0].update(past_corner_slots=[1,2,2,1],past_initial_position=1)
+    assert material(h,row)[0]=="1・4角前・末脚"
+    # Rear-half requires observed head count and actual 4角, not today's
+    # projected style or an anonymous last position.
+    r=h["explorer_facts"]["runs"][0]
+    r.update(past_corner_slots=[8,8,8,9],past_initial_position=8,past_corner4=9)
+    assert material(h,row)[0]=="後方僅差・末脚"
+    r.pop("past_head_count")
+    assert material(h,row)[0]=="勝・僅差3走"
+    # A complete raw 3-run mean can strengthen confirmed close-run evidence;
+    # this is not the displayed/adjusted average or a new score.
+    fixtures=[_recent_material_fixture(no=i) for i in range(1,6)]
+    view=[h for h,_ in fixtures]; cells={str(h["no"]):r for h,r in fixtures}
+    before=deepcopy((view,cells))
+    ranks=raw_mean_ranks(view,cells)
+    assert ranks=={str(i):i for i in range(1,6)}
+    _,out=probability_projection(view,[],cells)
+    assert out["1"]["compact_recent_raw_mean_rank"]==1
+    assert material(h,dict(row,compact_recent_raw_mean_rank=1))[0]=="僅差等3走・平均上位"
+    assert (view,cells)==before
+    cells["5"]["run_old"]=None
+    assert raw_mean_ranks(view,cells)=={}
+    assert raw_mean_ranks(view,cells={"1":row})=={}
+
+
+def test_recent_material_missing_conflict_mismatched_identity_are_not_positive():
+    from core.recent_material_display import material
+    h,row=_recent_material_fixture()
+    for r in h["explorer_facts"]["runs"]:
+        r.update(finish_margin=None,past_late3f_rank=None)
+    for key in ("run_latest","run_middle","run_old"):
+        row[key+"_margin"]=None
+    assert material(h,row) is None
+    h,row=_recent_material_fixture()
+    row.update(run_latest_date="2026-12-30",run_middle_finish="5着")
+    assert material(h,row) is None
+    h,row=_recent_material_fixture()
+    for r in h["explorer_facts"]["runs"]:
+        r.update(past_corner_slots_conflict=True,past_late3f_rank=3)
+    assert material(h,row)[0]=="勝・僅差3走"
+    h,row=_recent_material_fixture()
+    h["explorer_facts"]["runs"][1]["race_id"]=h["explorer_facts"]["runs"][0]["race_id"]
+    assert material(h,row) is None
+    h,row=_recent_material_fixture()
+    for r in h["explorer_facts"]["runs"]:
+        r.update(finish=1,finish_margin=None,past_late3f_rank=None)
+    for key in ("run_latest","run_middle","run_old"):
+        row.update({key+"_margin":None,key+"_finish":"1着"})
+    assert material(h,row)[0]=="勝・僅差3走"
+    assert material(h,dict(row,withdrawn=True)) is None
+    h,row=_recent_material_fixture(mode="jra")
+    assert material(h,row)[0]=="4角前・末脚2走" and "研究" not in material(h,row)[1]
+    h["race_context"]["surface"]="障害"
+    assert material(h,row) is None
