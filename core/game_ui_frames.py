@@ -85,6 +85,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
     seen, valid = set(), set()
     titles = {}
     past_fields = {}
+    literal_comments = {}
     for entry in soup.select("dl.HorseList"):
         number = entry.select_one("dt.Waku_Horse")
         name = entry.select_one("dt.HorseName a")
@@ -103,6 +104,12 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 if len(ids) == 1:
                     key = (no, next(iter(ids)))
                     fields = tuple(past.select_one(sel).get_text(" ", strip=True) if past.select_one(sel) else None for sel in (".Data23", ".Data24", ".Data12", ".Data21", ".Data11", ".Data13", ".Data19", ".Data20"))
+                    # Preserve the original Data24 separately from incident annotations.
+                    literal = fields[1]
+                    if key in literal_comments and literal_comments[key] != literal:
+                        literal_comments[key] = None
+                    else:
+                        literal_comments[key] = literal
                     # Capture explicit incident labels before stripping nested position notes.
                     from .newspaper_incidents import incident_labels
                     notes = incident_labels(past)
@@ -155,10 +162,13 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
             gap, note, published_time, late3f, going_raw, pace_raw, early_raw, passing_raw = past_fields.get((no,run["race_id"]), (None,) * 8)
             from .past_clock_evidence import clock, pace, going, corner4, early3f, initial_position, last_position
             from .youth_past_evidence import parse_late3f, parse_head_count
+            from .past_corner_slots import parse as corner_slots
+            slots = corner_slots(passing_raw, run.get("head_count"))
             by_date[when] = dict(date=when.isoformat(), race_id=run["race_id"],
                 finish_time=clock(published_time) or (clock(raw_time[0]) if raw_time else None),
                 past_pace=pace(pace_raw), past_going=going(going_raw),
                 past_corner4=corner4(passing_raw, run.get("head_count")),
+                **({"past_corner_slots": slots} if slots is not None else {}),
                 past_initial_position=initial_position(passing_raw,run.get("head_count")),
                 past_last_position=last_position(passing_raw,run.get("head_count")),
                 past_early3f_seconds=early3f(early_raw),
@@ -167,6 +177,7 @@ def newspaper_class_history(html, expected_race_id, expected_horses, target_date
                 past_head_count=parse_head_count(run.get("head_count"), finish),
                 past_late3f_seconds=parse_late3f(late3f),
                 past_short_note=short_note(note),
+                past_newspaper_comment=short_note(literal_comments.get((no,run["race_id"]))),
                 venue=run.get("venue"), surface=run.get("surface"), distance=run.get("distance"),
                 race_name=title, class_raw=run.get("race_data2"),
                 class_grade_raw=run.get("race_grade"), finish=finish,
@@ -275,6 +286,21 @@ def _fill_class_fields(saved, extra):
         out["past_early3f_field"]=extra_clock["past_early3f_field"]
     if not _known(out.get("past_turn")) and _known(extra.get("past_turn")):
         out["past_turn"] = extra["past_turn"]
+    from .past_corner_slots import observed as observed_slots
+    old_slots, new_slots = observed_slots(out), observed_slots(extra)
+    if out.get("past_corner_slots_conflict") or extra.get("past_corner_slots_conflict") or (old_slots and new_slots and old_slots != new_slots):
+        out.pop("past_corner_slots", None)
+        out["past_corner_slots_conflict"] = True
+    elif new_slots and not old_slots:
+        out["past_corner_slots"] = list(new_slots)
+    # Exact Data24 remains distinct from combined comments. Conflicts abstain.
+    literal_old = short_note(out.get("past_newspaper_comment"))
+    literal_new = short_note(extra.get("past_newspaper_comment"))
+    if out.get("past_newspaper_comment_conflict") or extra.get("past_newspaper_comment_conflict") or (literal_old and literal_new and literal_old != literal_new):
+        out.pop("past_newspaper_comment", None)
+        out["past_newspaper_comment_conflict"] = True
+    elif literal_new and not literal_old:
+        out["past_newspaper_comment"] = literal_new
     old_note, new_note = short_note(out.get("past_short_note")), short_note(extra.get("past_short_note"))
     if new_note:
         if not old_note:
@@ -342,6 +368,8 @@ def saved_class_evidence(source):
         run.update(race_id=raw.get("race_id"),
                    finish_margin=next((v for k in ("finish_margin","time_diff_seconds","Data23") if (v := finish_margin(raw.get(k),run.get("finish"))) is not None), None),
                    past_short_note=short_note(raw.get("Data24") or raw.get("past_short_note")),
+                   past_newspaper_comment=short_note(raw.get("past_newspaper_comment") or raw.get("Data24")) if not raw.get("past_newspaper_comment_conflict") else None,
+                   past_newspaper_comment_conflict=raw.get("past_newspaper_comment_conflict") is True,
                    finish_time=next((observed_time(raw.get(k)) for k in ("finish_time","race_time","time","走破タイム","タイム") if observed_time(raw.get(k))), None),
                    class_raw=raw.get("race_data2") or raw.get("class_raw_text") or raw.get("class_raw") or raw.get("class_text"),
                    class_grade_raw=raw.get("race_grade") or raw.get("class_badge_raw"),
@@ -372,6 +400,12 @@ def saved_class_evidence(source):
         if saved.get("past_early3f_seconds") is None:
             saved["past_early3f_seconds"]=early3f(observed_field("Data19"))
         run.update({k:v for k,v in clock_facts(saved).items() if v is not None})
+        from .past_corner_slots import parse as corner_slots
+        slots = corner_slots(raw.get("past_corner_slots") or observed_field("Data20") or raw.get("passing_order"),saved["past_head_count"])
+        if raw.get("past_corner_slots_conflict"):
+            run["past_corner_slots_conflict"] = True
+        elif slots is not None:
+            run["past_corner_slots"] = slots
         if saved["past_head_count"]:run["past_head_count"]=saved["past_head_count"]
         if raw.get("past_turn") or run.get("turn"):run["past_turn"]=raw.get("past_turn") or run.get("turn")
         result.append(run)

@@ -231,7 +231,10 @@ def restore_observations(view, archive, race_id, target_date):
                     venue=raw.get("venue"),surface=raw.get("surface"),distance=raw.get("distance"),
                     finish=raw.get("finish"),past_head_count=raw.get("past_head_count"),
                     past_turn=raw.get("past_turn"),past_short_note=raw.get("past_short_note"),
+                    **({"past_newspaper_comment_conflict": True} if raw.get("past_newspaper_comment_conflict") else
+                       {"past_newspaper_comment": raw["past_newspaper_comment"]} if raw.get("past_newspaper_comment") else {}),
                     finish_margin=raw.get("finish_margin"),
+                    **({"past_corner_slots_conflict": True} if raw.get("past_corner_slots_conflict") else {"past_corner_slots": raw["past_corner_slots"]} if raw.get("past_corner_slots") else {}),
                     race_name=raw.get("race_name"),class_raw=raw.get("class_raw"),
                     class_grade_raw=raw.get("class_grade_raw"),
                     display_class_label=raw.get("display_class_label"),display_class_source=raw.get("display_class_source"),

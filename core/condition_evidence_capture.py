@@ -85,6 +85,9 @@ def past_rows(h, target):
             past_head_count=parse_head_count(r.get("past_head_count"),r.get("finish")),
             finish_margin=finish_margin(r.get("finish_margin"),r.get("finish")),
             past_short_note=short_note(r.get("past_short_note")),
+            **({"past_newspaper_comment_conflict": True} if r.get("past_newspaper_comment_conflict") else
+               {"past_newspaper_comment": short_note(r.get("past_newspaper_comment"))} if short_note(r.get("past_newspaper_comment")) else {}),
+            **({"past_corner_slots_conflict": True} if r.get("past_corner_slots_conflict") else {"past_corner_slots": r["past_corner_slots"]} if r.get("past_corner_slots") else {}),
             **clock_facts(r), past_turn=_text(r.get("past_turn")),
             class_source=_text(r.get("official_class_source") or r.get("display_class_source") or r.get("source")),
             source=_text(r.get("source")),source_url=_text(r.get("source_url"))))

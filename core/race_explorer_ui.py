@@ -112,7 +112,7 @@ def _cell(horse, cells, key):
                 '<small>'+detail+'</small></span>')
     if key in ('run_old','run_middle','run_latest'):
         star = ' <span class="maximum-match" title="保存された最高指数と一致">★</span>' if cells.get(key+'_is_maximum') else ''
-        note = cells.get(key+'_note')
+        note = cells.get(key+'_newspaper_comment') or cells.get(key+'_note')
         finish = cells.get(key+'_finish')
         past_class = cells.get(key+'_class')
         source = cells.get(key+'_class_source')
@@ -280,7 +280,7 @@ def comparison_widths():
 
 # Keep identity, price, weight, pure ability and optional AI fields available
 # in every view. Switching tabs changes only presentation, not records.
-COMPARISON_UI_RELEASE = "2026.12.28-dashboard-ver17-36"
+COMPARISON_UI_RELEASE = "2026.12.29-dashboard-ver17-37"
 _VIEW_COMMON = frozenset(("evidence_base_mix", "evidence_ai_points", "evidence_formal_rank", "user", "frame", "no", "name", "odds", "popularity",
                           "jra_body_weight", "nar_body_weight", "ability", "condition_attention", "exact_condition_status",
                           "research_sabcd", "independent_ai_points", "unified_trial_points"))

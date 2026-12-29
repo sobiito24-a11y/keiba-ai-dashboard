@@ -675,3 +675,29 @@
 .race-explorer #compact-lineup .compact-summary-layer{display:block;font-size:11px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;color:#536477}
 @media(max-width:700px){.race-explorer #compact-lineup .compact-summary-market,
 .race-explorer #compact-lineup .compact-summary-layer{font-size:10px}}
+
+/* Each past start has its own factual content line: no extra table column. */
+.race-explorer #compact-lineup .compact-run-content{
+ display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:wrap;min-width:0;max-width:100%;line-height:1.2;margin-top:2px;color:#50627a
+}
+.race-explorer #compact-lineup .compact-run-content-grade{
+ display:inline-flex;align-items:center;justify-content:center;min-width:14px;padding:0 2px;font-weight:850;font-size:11px;border-radius:3px;line-height:1.3
+}
+.race-explorer #compact-lineup .content-good{color:#087d72;background:#e2f4ed}
+.race-explorer #compact-lineup .content-mixed{color:#905914;background:#fff1d6}
+.race-explorer #compact-lineup .content-poor{color:#a73832;background:#fbe9e8}
+.race-explorer #compact-lineup .content-unknown{color:#718096;background:#f0f2f5}
+.race-explorer #compact-lineup .compact-past-position{font-size:10px;font-weight:650;white-space:nowrap}
+.race-explorer #compact-lineup .compact-past-comment{display:block;flex-basis:100%;font-size:10px;font-weight:650;color:#2b586a;max-width:100%;overflow-wrap:anywhere}
+@media(min-width:1000px){.race-explorer #compact-lineup .compact-past-comment{font-size:11px}}
+.race-explorer #compact-lineup .compact-mini-trigger .compact-past-comment{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.race-explorer #compact-lineup .compact-recent-box .compact-past-comment{white-space:normal;overflow-wrap:anywhere}
+.race-explorer #compact-lineup .compact-past-corners{
+ display:inline-flex;align-items:center;justify-content:center;gap:1px;max-width:100%;min-width:0;font-variant-numeric:tabular-nums
+}
+.race-explorer #compact-lineup .compact-past-corner{
+ display:inline-flex;justify-content:center;align-items:center;box-sizing:border-box;min-width:14px;min-height:15px;
+ padding:0 1px;border:1px solid #bdcadd;border-radius:2px;background:#f7f9fc;color:#344966;font-size:9px;font-weight:650;line-height:1.1
+}
+.race-explorer #compact-lineup .compact-past-corner.front-corner{background:#e2f4ef;border-color:#98c9bc;color:#086e61}
+@media(min-width:1000px){.race-explorer #compact-lineup .compact-past-corner{min-width:16px;min-height:16px;font-size:10px}}

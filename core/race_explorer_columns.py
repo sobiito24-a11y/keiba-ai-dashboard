@@ -659,6 +659,9 @@ def records(view, *, detail=False, career=False):
             # When evidence is absent, keep the index/finish/class independent.
             from .past_finish_margin import finish_margin, short_note
             item[key + "_note"] = short_note(run.get("past_short_note")) or _text(notes.get(label))
+            item[key + "_newspaper_comment"] = (short_note(run.get("past_newspaper_comment"))
+                if cutoff and _day(run.get("date")) and _day(run.get("date")) < cutoff
+                and not run.get("past_newspaper_comment_conflict") else None)
             item[key + "_margin"] = finish_margin(run.get("finish_margin"), run.get("finish"))
             from .past_clock_evidence import facts as clock_facts, historical_jra
             item[key+"_historical_jra"]=historical_jra(run)
