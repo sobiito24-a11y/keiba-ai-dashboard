@@ -265,9 +265,10 @@ def display_marks(view, cells):
     return result
 
 
-def auto_mark_html(no, marks, *, check=False):
+def auto_mark_html(no, marks, *, check=False, nar_check=False):
     mark,reason,star=marks.get(str(no), ('','評価未確認',False))
     kind={'◎':'axis','○':'second','▲':'third','△':'partner','☆':'star'}.get(mark,'none')
+    original=mark
     if check:
         # Presentation only; preserve all existing qualified candidates,
         # static references, dynamic pickup flags and the full-refresh gate.
@@ -280,13 +281,19 @@ def auto_mark_html(no, marks, *, check=False):
             mark,kind='✓','check'
         elif star:
             reason='既存の注目馬のみ✓表示'
+    elif nar_check and mark in ('◎','○','▲','△'):
+        # NAR only: collapse the formal display symbols without changing the
+        # source tuple, the reference-star flags, or the browser pickup glyph.
+        reason='AI注目馬（✓に序列なし） ／ 従来の自動印：'+mark+' ／ '+reason
+        mark,kind='✓','check'
     return ('<span class="compact-auto-mark mark-'+kind+'" data-auto-mark-no="'+plain(no)+'"'
             +' data-auto-star="'+('true' if star else 'false')+'"'
-            +' data-auto-mark-glyph="'+('✓' if check else '☆')+'" title="'+plain(reason)+'"'
+            +' data-auto-mark-glyph="'+('✓' if check else '☆')+'"'
+            +(' data-auto-mark-original="'+plain(original)+'"' if nar_check else '')+' title="'+plain(reason)+'"'
             +' aria-label="'+plain(mark+' '+reason if mark else reason)+'">'+plain(mark or '—')+'</span>')
 
 
-def mark_guide_html(*, check=False):
+def mark_guide_html(*, check=False, nar_check=False):
     """Read-only legend for the current automatic display marks."""
     if check:
         return ('<details class="lineup-explanation mark-reading-guide" id="mark-reading-guide">'
@@ -301,6 +308,21 @@ def mark_guide_html(*, check=False):
                 '純能力、近走、総合評価の根拠を比較してください。180日以上の休養は注意材料。</p>'
                 '<p class="mark-guide-caution">推定勝率・3着内率は未校正の参考値（馬別詳細）。'
                 '購入指示・的中や利益の保証ではありません。</p></div></details>')
+    if nar_check:
+        return ('<details class="lineup-explanation mark-reading-guide" id="mark-reading-guide">'
+                '<summary>注目✓・☆の見方・使い方</summary><div class="mark-guide-content"><dl class="mark-guide-list">'
+                '<div class="mark-guide-entry"><dt><span class="mark-guide-symbol mark-guide-check">✓</span> AI注目馬</dt>'
+                '<dd>従来の自動印（◎・○・▲・△、現行AI上位5頭）を同じ✓で表示。'
+                '✓に序列はなく、自分で付けるチェックとは別です。元の印は馬別詳細で確認できます。</dd></div>'
+                '<div class="mark-guide-entry"><dt><span class="mark-guide-symbol mark-guide-star">☆</span> 参考・再確認</dt>'
+                '<dd>現行AI上位5頭外の既存の参考注目馬。地方は純能力5位以内で上がり3位以内2走以上、旧正式Top5、'
+                'または純能力8位以内で確認済み乗替・今回騎手の同条件複勝率35%以上（20走以上）も対象（加点なし）。'
+                '</dd></div><div class="mark-guide-entry"><dt>— 非選定・未確認</dt>'
+                '<dd>一括更新前、照合不能、取消・除外も含みます。未取得を凡走と扱いません。</dd></div></dl>'
+                '<p class="mark-guide-rule">内部の印条件（長期休養180日以上では最高○、条件未達時は◎なし）・AI評価順は従来通り。'
+                '注目を序列化する場合は、既存のAI評価順で並び替え、総合評価の確認済み材料を比較してください。</p>'
+                '<p class="mark-guide-caution">✓・☆は購入指示でも未校正の推定勝率・3着内率の代替でもありません。'
+                '的中や利益を保証しません。</p></div></details>')
     items = (
         ('◎', '本命・軸', 'AI1位かつ推定勝率1位、純能力または3層AIが3位以内。', 'axis'),
         ('○', '対抗・軸候補', '有力馬。◎なしの場合はAI1位が○。', 'second'),
@@ -933,13 +955,15 @@ def race_banner(view,race_key=''):
             +chip('発走',post)+chip(going_label,track)+chip('想定ペース',pace_text)+'</div></header>')
 
 
-def detail(h,row,legacy='', *, streamlined=False):
+def detail(h,row,legacy='', *, streamlined=False, original_mark=None):
     from .race_explorer_ui import _earlier_condition_html,_lineup_cell
     paired='jra_body_weight' if h.get('mode')=='jra' else 'nar_body_weight'
+    previous=('<p class="compact-original-mark" title="'+plain(original_mark[1])+'">従来の自動印：'+plain(original_mark[0])+'（表示のみ✓）</p>'
+              if streamlined and h.get('mode')=='nar' and original_mark and original_mark[0] in ('◎','○','▲','△') else '')
     return ('<div class="compact-detail-content"><div class="compact-detail-heading">'+number_badge(h)+'<strong>'+text(h.get('name'))+'</strong> '+text(row.get('age'))+'</div>'
             +'<p class="compact-detail-meta">'+text(row.get('jockey'))+'　斤量 '+text(row.get('weight'))+'kg　'+odds(row)+'</p>'
             +'<p><b>推定勝率 '+(f'{row["compact_win"]:.1f}%' if row.get('compact_win') is not None else '—')+'</b>　推定3着内率 '+(f'{row["compact_top3"]:.1f}%' if row.get('compact_top3') is not None else '—')+'</p>'
-            +('<h3>総合評価・確認根拠</h3>'+summary_evaluation_html(h,row)
+            +previous+('<h3>総合評価・確認根拠</h3>'+summary_evaluation_html(h,row)
               +'<p>'+plain(summary_evaluation(h,row)[2])+'</p>'
               +short_comment(h,row) if streamlined else '')
             +'<h3>基本情報</h3><dl class="compact-dl">'+''.join('<dt>'+plain(k)+'</dt><dd>'+text(v)+'</dd>' for k,v in (
@@ -1425,13 +1449,14 @@ def basic_reading_note(jra, *, marked=False):
     if not marked:
         return '指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。'
     return ('指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。各走の上は実測上がり3F（秒）、順位は確認済みの場合のみ表示。短評は保存新聞の明示情報を優先。地方の自動短評（各走クリックで出典を表示）は通過順位・着順・秒差に基づく参考表示（映像や公式コメントではありません）。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
-        +(' 注目✓の意味は「注目✓の見方・使い方」へ。' if jra else ' 印の意味は「印の見方・使い方」へ。'))
+        +(' 注目✓の意味は「注目✓の見方・使い方」へ。' if jra else ' 地方の✓は従来の◎・○・▲・△の表示統一（序列なし）、☆は参考注目馬。詳細は「注目✓・☆の見方・使い方」へ。'))
 
 
 def tables(view,cells, table_only=False, *, marks=None):
     from .race_explorer_ui import _lineup_cell, running_style_squares
     from .race_explorer_cards import _condition_review
     jra=bool(view and view[0].get('mode')=='jra'); bodykey='jra_body_weight' if jra else 'nar_body_weight'
+    nar_check=bool(view and all(h.get('mode')=='nar' for h in view))
     def metric(r,key):
         v=number(r.get(key))
         if v is None or r.get('withdrawn'):return n(None)
@@ -1518,7 +1543,7 @@ def tables(view,cells, table_only=False, *, marks=None):
         if key=='matchup' or key=='training' and not jra:continue
         cols=[entry('枠','frame',frame_badge,43),entry('馬番','no',lambda h,r:n(r.get('no')),49),
               entry('馬名','name',lambda h,r,basic=key=='basic':identity(h,r,basic=basic),195)]
-        if marks is not None:cols.insert(2,entry('注目' if jra else '印',None,lambda h,r:auto_mark_html(h['no'],marks,check=jra),43))
+        if marks is not None:cols.insert(2,entry('注目' if jra or nar_check else '印',None,lambda h,r:auto_mark_html(h['no'],marks,check=jra,nar_check=nar_check),43))
         if key=='basic':
             cols.append(entry('馬体重',bodykey,lambda h,r:basic_weight(r,bodykey),122))
         cols.extend([entry('騎手','jockey',lambda h,r,basic=key=='basic':jockey_identity(h,r,show_change=basic),112),entry('単複オッズ','odds',lambda h,r:odds(r),100),*groups[key]])
