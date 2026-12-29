@@ -42,3 +42,55 @@ def comment(run, cell_note=None):
         return literal, "競馬新聞の過去走短評（原文）"
     old = short_note(run.get("past_short_note")) or short_note(cell_note)
     return (old,"保存過去走短評（明示付記を含む場合あり）") if old else (None,None)
+
+
+def generated_comment(run, finish, margin):
+    """Descriptive NAR reference from verified facts, never a trip observation.
+
+    No claims about running wide, traffic, start trouble or jockey decisions.
+    Only emit when the relevant position/finish facts are available.
+    """
+    from .running_evidence import _finish
+    from .youth_past_evidence import parse_head_count
+    if run.get("past_corner_slots_conflict"):
+        return None
+    pos = _finish(finish)
+    if pos is None or pos != _finish(run.get("finish")):
+        return None
+    c = facts(run)
+    first, four = c["past_initial_position"], c["past_corner4"]
+    heads = parse_head_count(run.get("past_head_count"), run.get("finish"))
+    if first is None or four is None or (heads is not None and pos > heads):
+        return None
+    m = finish_margin(margin, pos)
+    gap = float(m) if m is not None else None
+    close = gap is not None and gap <= .5
+    late = c["past_late3f_rank"]
+    if first == four == pos == 1:
+        return "逃げ切り"
+    if first <= 3 and four <= 3:
+        if pos == 1:
+            return "先行押切"
+        if (pos <= 3 and gap is not None and gap <= 1) or (close and pos <= four + 3):
+            return "先行粘る"
+        if pos >= four + 3 and gap is not None and gap >= 1:
+            return "先行後退"
+        return "前目追走"
+    if first - four >= 3 and four <= 3:
+        return "早め進出" if pos <= four + 2 else "進出後退"
+    if four - pos >= 3:
+        back = heads is not None and four > heads / 2
+        if late is not None and late <= 3:
+            return "後方伸びる" if back else "中位伸びる"
+        return "後方から浮上" if back else "直線順位上昇"
+    if four <= 3 and pos <= 3:
+        return "前目好走"
+    if pos >= four + 3:
+        return "直線順位後退"
+    if pos == 1:
+        return "直線先着"
+    if close:
+        return "僅差"
+    if heads is not None:
+        return "後方追走" if four > heads / 2 else "中位追走"
+    return None
