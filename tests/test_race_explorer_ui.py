@@ -2553,9 +2553,11 @@ def test_streamlined_long_layoff_cap_is_shared_across_rendered_tabs(mode):
     doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
     for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
         marks=pane.select('.compact-auto-mark')
-        assert [m.text for m in marks]==(['✓']*5+['—','—'] if mode=='jra' else ['○','▲','△','△','△','—','—'])
+        assert [m.text for m in marks]==['✓']*5+['—','—']
+        if mode=='nar':
+            assert [m['data-auto-mark-original'] for m in marks]==['○','▲','△','△','△','','']
         assert '245日' in marks[0]['title']
-    assert ('180日以上の休養は注意材料' if mode=='jra' else '長期休養（180日以上）は最高○') in doc.text
+    assert ('180日以上の休養は注意材料' if mode=='jra' else '長期休養180日以上では最高○') in doc.text
     assert view==before
 
 
@@ -2615,11 +2617,11 @@ def test_streamlined_mark_guide_is_collapsed_and_preserves_mark_cells(mode):
             assert text in guide.get_text()
         assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['✓']*5+['—','—']
     else:
-        assert guide.summary.text=='印の見方・使い方'
-        assert [x.text for x in guide.select('.mark-guide-symbol')]==['◎','○','▲','△','☆','—']
-        for text in ('長期休養（180日以上）は最高○','AI1位が○','上位5頭外','印は購入指示ではありません','高オッズだけで拾わず','未校正'):
+        assert guide.summary.text=='注目✓・☆の見方・使い方'
+        assert [x.text for x in guide.select('.mark-guide-symbol')]==['✓','☆']
+        for text in ('長期休養180日以上では最高○','条件未達時は◎なし','上位5頭外','✓・☆は購入指示','既存のAI評価順','未校正'):
             assert text in guide.get_text()
-        assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['◎','○','▲','△','△','—','—']
+        assert [x.text for x in doc.select('[data-compact-pane="compact-basic"] .compact-auto-mark')]==['✓']*5+['—','—']
     assert not guide.select('.compact-auto-mark')
     assert not BeautifulSoup(document(view,info['race_id'],compact=True),'html.parser').select('#mark-reading-guide')
     assert view==before
@@ -2677,7 +2679,9 @@ def test_nar_reference_star_rendered_in_all_tabs_after_confirmed_late_overlay():
     doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
     for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
         marks=pane.select('.compact-auto-mark')
-        assert [m.text for m in marks]==['◎','○','▲','△','△','☆','—']
+        assert [m.text for m in marks]==['✓']*5+['☆','—']
+        assert [m['data-auto-mark-original'] for m in marks]==['◎','○','▲','△','△','☆','']
+        assert [m['data-auto-mark-glyph'] for m in marks]==['☆']*7
         assert marks[5]['data-auto-star']=='false' and '末脚 2/2' in marks[5]['title']
     assert '地方は純能力5位以内' in doc.select_one('#mark-reading-guide').get_text()
     assert view==before
@@ -2718,7 +2722,9 @@ def test_dashboard_marks_wait_for_full_refresh_receipt_on_every_tab(mode):
         for pane in [*doc.select('[data-compact-pane]'),doc.select_one('#matchup-panel')]:
             marks=pane.select(".compact-auto-mark")
             if ready:
-                assert [m.text for m in marks[:5]] == (["✓"]*5 if mode=="jra" else ["◎","○","▲","△","△"])
+                assert [m.text for m in marks[:5]] == ["✓"]*5
+                if mode=='nar':
+                    assert [m['data-auto-mark-original'] for m in marks[:5]]==['◎','○','▲','△','△']
             else:
                 assert all(m.text=="—" and m["data-auto-star"]=="false" for m in marks)
         assert ("印判定済み" if ready else "印判定前") in doc.select_one(".dashboard-marks-status").text
@@ -2805,7 +2811,7 @@ def test_dashboard_basic_summary_layout_and_detail_probabilities_are_unchanged(m
     doc=BeautifulSoup(document(view,info['race_id'],compact=True,external_banner=True),'html.parser')
     basic=doc.select_one('[data-compact-pane="compact-basic"]')
     assert [t.get_text(strip=True) for t in basic.select('thead th')]==[
-        '枠','馬番','注目' if mode=='jra' else '印','馬名','馬体重','騎手','単複オッズ',
+        '枠','馬番','注目','馬名','馬体重','騎手','単複オッズ',
         '脚質','適性・能力指数','近3走 指数／着順・着差','総合評価']
     assert not basic.select('.compact-short-comments,.compact-prob-pair')
     if mode=='jra':assert '中央E方式の評価順は従来通り。注目✓は序列を示しません。' in doc.text
@@ -3484,3 +3490,51 @@ def test_basic_reading_note_is_only_in_existing_collapsed_guide(mode,external_ba
         assert not research
     assert '指数ゲージ色' not in basic.get_text()
     assert view==before
+
+
+def test_nar_checks_are_presentation_only_with_original_symbols_in_details():
+    from core.race_compact_ui import auto_mark_html, display_marks, probability_projection
+    from core.prestart_display import KEY
+    from core.race_explorer_columns import columns,records
+    from core.race_explorer_ui import document as comparison_document
+    _,_,info,view=field('nar',7)
+    for i,h in enumerate(view):
+        h.update(dashboard_marks_ready=True,unified_ai_score_display=dict(status='ready',score=70-i),
+                 axis_kind='new_reference',axis_layer=i+1)
+        h[KEY]=[.31,.25,.15,.12,.09,.05,.03][i]
+    before=deepcopy(view)
+    _,cells=probability_projection(view,*live_projection(view,columns(view),records(view,career=True)))
+    original=display_marks(view,cells)
+    assert [original[str(i)][0] for i in range(1,8)]==['◎','○','▲','△','△','','']
+    for table_only in (False,True):
+        doc=BeautifulSoup(comparison_document(view,info['race_id'],compact=True,table_only=table_only,external_banner=True),'html.parser')
+        panes=doc.select('[data-compact-pane]')
+        if not table_only:panes.append(doc.select_one('#matchup-panel'))
+        for pane in panes:
+            assert [th.text for th in pane.select('thead th')[:4]]==['枠','馬番','注目','馬名']
+            rendered=pane.select('.compact-auto-mark')
+            assert [x.text for x in rendered]==['✓']*5+['—','—']
+            assert [x['data-auto-mark-original'] for x in rendered]==['◎','○','▲','△','△','','']
+            assert [x['data-auto-star'] for x in rendered]==['false']*5+['true','true']
+            assert all(x['data-auto-mark-glyph']=='☆' for x in rendered)
+        payload=json.loads(doc.select_one('#race-data').string)
+        for i,card in enumerate(payload['compact_cards']):
+            old=BeautifulSoup(card,'html.parser').select('.compact-original-mark')
+            if i<5:
+                assert len(old)==1 and original[str(i+1)][0] in old[0].text
+                assert '表示のみ✓' in old[0].text
+            else:assert not old
+        # The original ranking and probability fields in the detail payload
+        # are still numeric/unmodified; this is not a stored score.
+        assert [h['values']['unified_ai_display_rank'] for h in payload['horses']]==list(range(1,8))
+        assert [h['values']['compact_win'] for h in payload['horses']]==pytest.approx([31,25,15,12,9,5,3])
+    assert display_marks(view,cells)==original and view==before
+    # The central check presentation (including its dynamic star glyph) is
+    # unchanged; a NAR static ☆ is never converted to a check.
+    marks={'1':('◎','元印の根拠',False),'2':('☆','確認済み末脚',False),'3':('','既存注目馬のみ',True)}
+    nar=BeautifulSoup(''.join(auto_mark_html(n,marks,nar_check=True) for n in marks),'html.parser')
+    jra=BeautifulSoup(''.join(auto_mark_html(n,marks,check=True) for n in marks),'html.parser')
+    assert [x.text for x in nar.select('.compact-auto-mark')]==['✓','☆','—']
+    assert [x.text for x in jra.select('.compact-auto-mark')]==['✓','✓','—']
+    assert nar.select('.compact-auto-mark')[2]['data-auto-mark-glyph']=='☆'
+    assert jra.select('.compact-auto-mark')[2]['data-auto-mark-glyph']=='✓'
