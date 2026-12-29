@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.30-dashboard-ver17-41"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.30-dashboard-ver17-42"
 
 
 def _render_race_update_actions(rid):
@@ -1804,7 +1804,7 @@ def render_game_prediction(result, *, show_header=False):
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
                      "decision_evidence", "race_display_highlights", "runner_strengths", "race_explorer_columns", "race_explorer_cards", "course_evidence_comparison",
-                     "class_margin_comparison", "class_margin_newspaper", "lineup_four_axes", "position_lanes", "axis_panel", "race_compact_ui", "dashboard_mark_refresh", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_auto_refresh", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_alternates", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
+                     "class_margin_comparison", "class_margin_newspaper", "mixed_newspaper_display", "lineup_four_axes", "position_lanes", "axis_panel", "race_compact_ui", "dashboard_mark_refresh", "race_explorer_ui", "postrace_review_ui", "game_race_ui", "race_auto_refresh", "race_odds_ui_live", "jra_body_weight", "jra_body_weight_alternates", "jra_body_weight_sports_history", "jra_body_weight_history", "jra_body_weight_ui", "nar_body_weight_ui", "race_class_history_ui"):
             importlib.reload(importlib.import_module("core." + name))
         comparison_ui._dashboard_release_refreshed = release
     from core.game_race_ui import build_view, render_component, frame_number
@@ -2072,6 +2072,27 @@ def render_game_prediction(result, *, show_header=False):
     final_banner = race_banner(comparison_view,rid)
     if final_banner != initial_banner:
         banner_slot.markdown('<div class="dashboard-native-race-banner">'+final_banner+'</div>',unsafe_allow_html=True)
+    # Display-only supplemental newspaper observations. Keep the original
+    # mark/score projection and all captured research/prestart data untouched.
+    if result_race_mode(result)=="nar":
+        try:
+            from core.game_ui_frames import normalize_name
+            from core.mixed_newspaper_display import attach as attach_mixed_newspaper, capture_history,combine_histories
+            from core.candidate_profile import day
+            mixed_history={}
+            packet=(result.debug_info or {}).get("mixed_newspaper_display_history") or {}
+            if (isinstance(packet,Mapping) and packet.get("race_id")==str(rid)
+                    and day(mark_date) and day(packet.get("date"))==day(mark_date)
+                    and isinstance(packet.get("horses"),Mapping) and isinstance(packet.get("names"),Mapping)):
+                mixed_history={no:runs for no,runs in packet["horses"].items() if no in names and normalize_name(names[no])==normalize_name(packet["names"].get(no))}
+            if newspaper_data:
+                uploaded=capture_history(newspaper_data,rid,names,mark_date)
+                for no,runs in uploaded.items():
+                    mixed_history[no]=combine_histories(mixed_history.get(no,[]),runs,mark_date)
+            comparison_view=attach_mixed_newspaper(comparison_view,result.debug_info or {},rid,mark_date,newspaper_history=mixed_history)
+        except (ValueError,TypeError,KeyError,AttributeError):
+            # A missing/conflicting optional paper cannot obscure the lineup.
+            pass
     with comparison_area:
         result._practice_submission = render_component(comparison_view, rid, None,
             # Quick refresh changes data, not the iframe identity. Full update

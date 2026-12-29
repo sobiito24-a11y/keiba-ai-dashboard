@@ -7,6 +7,8 @@ import re
 from bs4 import BeautifulSoup
 from .class_margin_comparison import signed_margin, text, late_rank
 from .course_evidence_comparison import day, integer, seconds, current_condition, condition
+from .past_race_date import VENUES
+from .newspaper_v2_past_headers import NAR_ID_VENUES
 
 VERSION = "class-margin-newspaper-v1"
 
@@ -53,7 +55,14 @@ def capture(html, race_id, race_date, mode):
                 when = date(int(pid[:4]),int(mm[1]),int(mm[2]))
             except ValueError:
                 continue
-            if (mm[4] and int(mm[4])!=int(pid[-2:])) or when>=cutoff or (mode=="nar" and pid[6:10]!=when.strftime("%m%d")) :
+            if (mm[4] and int(mm[4])!=int(pid[-2:])) or when>=cutoff:
+                continue
+            # The past race itself determines ID semantics, not the current field.
+            code = pid[4:6]
+            if mode=="nar" and code in VENUES and VENUES[code] != mm[3].strip():
+                continue
+            if mode=="nar" and code not in VENUES and (pid[6:10]!=when.strftime("%m%d") or
+                    (code in NAR_ID_VENUES and NAR_ID_VENUES[code] != mm[3].strip())):
                 continue
             if when in seen:
                 ambiguous.add(when.isoformat())

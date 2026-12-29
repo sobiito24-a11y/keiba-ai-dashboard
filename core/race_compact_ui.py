@@ -671,7 +671,7 @@ def recent_content_html(h, row, key, run, *, detailed=False):
         return ''
     note, source = comment(run,row.get(key + "_note"))
     generated = False
-    if not note and h.get("mode") == "nar" and not historical_jra(run) and not run.get("past_newspaper_comment_conflict"):
+    if not note and h.get("mode") == "nar" and not historical_jra(run) and not run.get("mixed_newspaper_overseas") and not run.get("past_newspaper_comment_conflict"):
         note = generated_comment(run, f, row.get(key + "_margin"))
         generated = bool(note)
         source = "通過順位・着順・着差から自動生成した参考短評"
@@ -701,8 +701,33 @@ def recent_content_html(h, row, key, run, *, detailed=False):
     return '<small class="compact-run-content">'+late_html+position_html+note_html+'</small>'
 
 
+def recent_class_font(h, run):
+    """Current vs historical tier color only; don't rank different groups."""
+    from .class_index_context import display_past_class, display_current_class, display_relation
+    cutoff=day((h.get("race_context") or {}).get("race_date") or (h.get("race_context") or {}).get("date"))
+    when=day(run.get("date"))
+    if not cutoff or not when or when>=cutoff:
+        return "unknown","クラス比較不能"
+    past,current=display_past_class(run),display_current_class(h)
+    if not past or not current or past.get("flags") or current.get("flags"):
+        return "unknown","クラス比較不能"
+    # B3三/四/五 are the same B3 tier; do not paint group changes as
+    # promotion/demotion. Restrict equality to same track and same age scope.
+    if (past["kind"]==current["kind"]=="nar_general"
+            and past["venue"]==current["venue"] and past["age"]==current["age"]
+            and len(past["classes"])==len(current["classes"])==1
+            and past["classes"]==current["classes"]):
+        relation="同級"
+    else:
+        relation=display_relation(past,current,past_date=when,current_date=cutoff)
+    return {"上位":("higher","今回より上位クラス"),"同級":("same","今回と同級クラス"),
+            "下位":("lower","今回より下位クラス")}.get(relation,("unknown","クラス比較不能"))
+
+
 def recent_finish_strip(h,row,*,index_scale=None):
     """Display the three dated source slots (oldest -> latest), no guesses."""
+    from .mixed_newspaper_display import presentation
+    h,row=presentation(h,row)
     runs={r['label']:r for r in _runs(h)}
     current=(h.get('explorer_facts') or {}).get('current_condition') or {}
     target_distance=number(str(current.get('distance') or '').removesuffix('m'))
@@ -735,6 +760,7 @@ def recent_finish_strip(h,row,*,index_scale=None):
             finish_label=f'{f}着' if isinstance(f,int) else f
             margin=(margin_html(row.get(key+'_margin'),finish_label) or '<span class="run-finish-margin" title="着差未取得">(—)</span>') if isinstance(f,int) else ''
             venue_class=(str(r.get('venue') or '—')+' '+cls)
+            tier,tier_title=recent_class_font(h,r)
             tip=f"{label} {r.get('date')} {venue_class} {finish_label} {recent_distance_label(r)}"
             # A valid dated slot opens the exact same detail card as the
             # near-three tab, with no new lookup or inferred statistics.
@@ -747,7 +773,7 @@ def recent_finish_strip(h,row,*,index_scale=None):
                          ' data-compact-past-run="'+plain(key)+'" data-compact-past-title="'+plain(title)+'"'
                          ' aria-haspopup="dialog" aria-label="'+plain(tip+' 詳細を開く')+'" title="'+plain(tip+' 詳細を開く')+'">'
                          +index_html+recent_mini_gauge(index,index_scale)+'<span class="compact-mini-result"><b>'+finish_rank_html(finish_label)+'</b>'+margin+'</span>'
-                         +'<small class="compact-sub compact-mini-venue-class">'+plain(venue_class)+'</small>'+distance_html+recent_content_html(h,detail_row,key,r)+'</button><template class="compact-past-template">'
+                         +'<small class="compact-sub compact-mini-venue-class class-font-'+tier+'" title="'+plain(tier_title)+'">'+plain(venue_class)+'</small>'+distance_html+recent_content_html(h,detail_row,key,r)+'</button><template class="compact-past-template">'
                          +recent_box(h,detail_row,key,label)+'</template></div>')
         else:
             parts.append('<div class="compact-mini-run" title="'+plain(label+' 未取得')+'"><span class="compact-mini-index"><b>—</b></span>'
@@ -765,6 +791,8 @@ def finish_rank_html(value_):
 
 
 def recent_box(h,row,key,label):
+    from .mixed_newspaper_display import presentation
+    h,row=presentation(h,row)
     r=_recent(h).get(label,{})
     if not r or not day(r.get('date')):return n(None)
     observed=clock(r)
@@ -792,6 +820,8 @@ def recent_box(h,row,key,label):
             +recent_content_html(h,row,key,r,detailed=True)+'</div>')
 
 def history(h):
+    from .mixed_newspaper_display import presentation
+    h,_=presentation(h,{})
     f=h.get('explorer_facts') or {}; ctx=h.get('race_context') or {}
     target=day(ctx.get('race_date') or ctx.get('date')); runs={}
     for r in list(f.get('saved_class_history') or [])+list(f.get('runs') or []):
@@ -1447,8 +1477,8 @@ def summary_evaluation_html(h,row, *, marks=None):
 def basic_reading_note(jra, *, marked=False):
     """Original Basic guidance, available on demand in the reading guide."""
     if not marked:
-        return '指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。'
-    return ('指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。各走の上は実測上がり3F（秒）、順位は確認済みの場合のみ表示。短評は保存新聞の明示情報を優先。地方の自動短評（各走クリックで出典を表示）は通過順位・着順・秒差に基づく参考表示（映像や公式コメントではありません）。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
+        return '近3走の会場・クラス文字色：今回より下位 橙／同級 黒／上位 青／比較不能 灰（同じ級の組違いは同級）。指数ゲージ色：項目別順位1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。推定勝率・3着内率は現行の未校正参考値。短評は確認済み注目材料（最大2件）で、純能力への加点・順位変更なし。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明けは間隔、斤量増は斤量、連対範囲外は馬体重を赤字表示。'
+    return ('指数ゲージ色：1〜3位 赤、4〜6位 橙、7〜9位 青、その他 灰。適性・能力指数は既存の距離・コース・近3走平均（距離／コースの上位3位を表示）。平均の「2走」は確認済み2走の参考平均（灰色・通常平均の順位対象外）。馬名下の同条件3着内率は確認済み通算出走数、昇降級相当は前走との番組上の級比較（組変更のみ・未確認は非表示）。同場同距離指数・純能力は詳細に保持。近3走は左が3走前、右が前走（指数、着順・秒差、会場＋クラス、芝ダート距離）。会場・クラス文字色は今回より下位 橙／同級 黒／上位 青／比較不能 灰（同じ級の組違いは同級）。ミニゲージは全頭近3走の共通尺度（0基準、青は正・橙は負）。最高指数は太字、★は今回と同会場・同距離・同じ芝ダート、青緑は距離一致。未取得は—、各走クリックで詳細。地方の中央・海外過去走は保存新聞で照合できた事実のみ補完（指数・上がり・原文が元資料にない場合は未取得）。各走の上は実測上がり3F（秒）、順位は確認済みの場合のみ表示。短評は保存新聞の明示情報を優先。地方の自動短評（各走クリックで出典を表示）は通過順位・着順・秒差に基づく参考表示（映像や公式コメントではありません）。4枠は1〜4角の明示記録、未記録は－。4角全体が不明なら確認済み序盤／4角のみ。総合評価 ↑ 強い根拠・AIと地力上位の一致 ／ ↗ 注目材料・AI上位 ／ → 参考事実・材料不足 ／ ↓ 注意。AI上位でも近走不振は下段に併記。'+('中央平地では好材料と長期休養・調教D等の注意を別段に併記。' if jra else '地方の長期休養は注意優先。印別の補足は確認済み事実（過去3,087Rの事後研究）、会場差あり。印・順位・矢印は変更しません。')+' AI・人気一致は全頭の単勝オッズが揃い単独最小のときだけ、AI1位に表示。地方は適性・通常平均上位、中央は地力・近走堅実も確認時に併記。時刻不明は明示し、印・順位・矢印に影響しません。3層AIとの比較は両方の全頭順位が確認できたAI1位の参考のみ（再計算は明記）。一致・不一致で加点しません。騎手強化は同条件複勝率差15pt以上・両20走以上確認時のみ。調子の変動や着順予測ではありません。根拠・推定勝率・3着内率は馬別詳細（未校正参考値）。騎手欄の替は前走騎手、複勝は今回騎手の確認済み条件別複勝率。中央の調教はDのみ赤字。休み明け・斤量増・連対範囲外の警告は従来通り。'
         +(' 注目✓の意味は「注目✓の見方・使い方」へ。' if jra else ' 地方の✓は従来の◎・○・▲・△の表示統一（序列なし）、☆は参考注目馬。詳細は「注目✓・☆の見方・使い方」へ。'))
 
 
