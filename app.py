@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.28-dashboard-ver17-36"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.29-dashboard-ver17-37"
 
 
 def _render_race_update_actions(rid):
@@ -1785,7 +1785,8 @@ def prepare_batch_history_view(result, archive):
     if result_race_mode(result) == "jra":
         from core.jra_newspaper_horse_history import with_jra_history_context
         view = with_jra_history_context(view, sources, info)
-    return view
+    from core.past_corner_slots import overlay_saved_shadow
+    return overlay_saved_shadow(view, result.debug_info or {}, date)
 
 
 def render_game_prediction(result, *, show_header=False):
@@ -1841,6 +1842,8 @@ def render_game_prediction(result, *, show_header=False):
     if result_race_mode(result) == "jra":
         from core.jra_newspaper_horse_history import with_jra_history_context
         view = with_jra_history_context(view, sources, result.race_info)
+    from core.past_corner_slots import overlay_saved_shadow
+    view = overlay_saved_shadow(view, result.debug_info or {}, (result.race_info or {}).get("race_date") or (result.race_info or {}).get("date"))
     by = {horse_key(h): h for h in sources}
     display_by = {horse_key(h): h for h in rows}
     for horse in view:
