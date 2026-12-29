@@ -118,7 +118,9 @@ def test_nar_descriptive_comments_and_source_precedence():
     assert generated_comment(dict(r,finish=1,past_initial_position=1),1,-.2)=='逃げ切り'
     assert generated_comment(dict(r,past_initial_position=10,past_corner4=9),4,1.2)=='後方伸びる'
     assert generated_comment(dict(r,past_initial_position=10,past_corner4=9,past_late3f_rank=None),4,1.2)=='後方から浮上'
-    assert generated_comment(dict(r,past_corner4=None),4,.3) is None
+    assert generated_comment(dict(r,past_corner4=None,past_corner_slots=None),4,.3) is None
+    assert generated_comment(dict(r,past_initial_position=None,past_corner4=None),4,.5)=='先行粘る'
+    assert generated_comment(dict(r,past_initial_position=None,past_corner4=None,past_corner_slots=[None,None,1,None]),4,.5) is None
     assert generated_comment(dict(r,past_corner_slots_conflict=True),4,.3) is None
     assert generated_comment(r,2,.3) is None
     h=dict(name="確認馬",mode="nar",no=2,race_context=dict(date="2026-12-27"),

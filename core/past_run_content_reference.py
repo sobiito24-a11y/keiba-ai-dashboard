@@ -60,6 +60,13 @@ def generated_comment(run, finish, margin):
     c = facts(run)
     first, four = c["past_initial_position"], c["past_corner4"]
     heads = parse_head_count(run.get("past_head_count"), run.get("finish"))
+    # Older archives recover exact four-slot newspaper observations in a
+    # display-only copy; endpoints need not have been separately stored.
+    from .past_corner_slots import observed
+    slots = observed(run)
+    if slots is not None and sum(n is not None for n in slots) >= 2:
+        if first is None: first = next(n for n in slots if n is not None)
+        if four is None: four = slots[-1]
     if first is None or four is None or (heads is not None and pos > heads):
         return None
     m = finish_margin(margin, pos)
@@ -93,4 +100,4 @@ def generated_comment(run, finish, margin):
         return "僅差"
     if heads is not None:
         return "後方追走" if four > heads / 2 else "中位追走"
-    return None
+    return "順位ほぼ維持" if abs(pos-four) <= 1 else None
