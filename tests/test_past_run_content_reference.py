@@ -355,3 +355,61 @@ def test_class_color_only_tier_not_group_and_no_cross_family_inference():
     jra=dict(mode="jra",race_context=dict(date=DATE,venue="中山",race_name="G2"),explorer_facts=dict(current_condition=dict(venue="中山")))
     assert recent_class_font(jra,dict(date="2026-11-01",venue="東京",race_name="G1"))[0]=="higher"
     assert recent_class_font(jra,dict(date="2026-11-01",venue="京都",race_name="G3"))[0]=="lower"
+
+
+def test_kasamatsu_same_tier_group_colors_use_explicit_numbers_and_no_branch_order():
+    from core.class_font_reference import attach, KEY
+    from core.class_index_context import display_current_class, display_relation, display_past_class
+    from core.race_compact_ui import recent_class_font
+    from datetime import date
+    rid="202647123010"
+    info=dict(race_date="2026-12-30",racecourse="笠松",race_name="大掃除特別(C)")
+    h=dict(no="2",name="確認馬",mode="nar",race_context=info,
+           explorer_facts=dict(current_condition=dict(venue="笠松"),runs=[]))
+    record=dict(race_id=rid,venue="笠松",date="2026-12-30",race_no=10,label="C1-1",
+                source="https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/DebaTable?k_babaCode=23&k_raceDate=2026%2F12%2F30&k_raceNo=10")
+    shown=attach([h],rid,info,card={KEY:record})[0]
+    assert display_current_class(shown)==display_current_class(h)  # separate display-only context
+    for cls,want in (("C6組","lower"),("C11","lower"),("C1-1","same"),("C1-2","unknown"),("C1特別","unknown"),("C","unknown"),("C1選抜特別","unknown"),("3歳2","unknown"),("32","unknown")):
+        r=dict(date="2026-11-19",venue="笠松",class_raw=cls)
+        assert recent_class_font(shown,r)[0]==want
+    assert recent_class_font(h,dict(date="2026-11-19",venue="笠松",class_raw="C6組"))[0]=="unknown"
+    for cls,venue in [("C4","名古屋"),("1勝クラス","新潟")]:
+        assert recent_class_font(shown,dict(date="2026-11-19",venue=venue,class_raw=cls))[0]=="unknown"
+    current6=dict(record,label="C6")
+    current=attach([h],rid,info,card={KEY:current6})[0]
+    assert recent_class_font(current,dict(date="2026-11-19",venue="笠松",class_raw="C1-2"))[0]=="higher"
+    assert recent_class_font(current,dict(date="2026-11-19",venue="笠松",class_raw="C8"))[0]=="lower"
+
+
+def test_class_color_current_source_restores_only_exact_race_and_horse_observation():
+    from core.class_font_reference import attach, KEY
+    rid="202647123010";info=dict(race_date="2026-12-30",racecourse="笠松",race_name="大掃除特別(C)")
+    h=dict(no="2",name="確認馬",mode="nar",race_context=info,explorer_facts=dict(current_condition=dict(venue="笠松")))
+    record=dict(race_id=rid,venue="笠松",date="2026-12-30",race_no=10,label="C1-1",
+                source="https://www.keiba.go.jp/KeibaWeb/TodayRaceInfo/RaceList?k_babaCode=23&k_raceDate=2026/12/30&k_raceNo=10")
+    ob=dict(race_id=rid,race_date="2026-12-30",mode="nar",horse_no="2",horse_name="確認馬",**{KEY:record})
+    archive=dict(race_id=rid,display_evidence_v1=dict(race_id=rid,observations=[ob]))
+    assert attach([h],rid,info,archive)[0][KEY]==record
+    assert attach([h],rid,info,dict(archive,race_id="202647123011"))==[h]
+    ob["horse_name"]="違う馬"
+    assert attach([h],rid,info,archive)==[h]
+    ob["horse_name"]="確認馬";ob["race_date"]="2026-12-29"
+    assert attach([h],rid,info,archive)==[h]
+    ob["race_date"]="2026-12-30";record["source"]=record["source"].replace("k_raceNo=10","k_raceNo=11")
+    assert attach([h],rid,info,archive)==[h]
+
+
+def test_class_color_uses_verified_card_race_title_only():
+    from core.nar_official_card_reference import parse
+    from core.class_font_reference import KEY
+    from bs4 import BeautifulSoup
+    rid="202647123010"
+    identity=dict(mode="nar",race_id=rid,horses=[dict(horse_no=2,name="確認馬")])
+    info=dict(race_date="2026-12-30",racecourse="笠松")
+    html='''<h4>2026年12月30日 笠 松 第10競走</h4>
+    <section class="raceTitle"><h3>大掃除特別Ｃ１－１</h3></section>
+    <table><tr><td>2</td><td><a href="/KeibaWeb/DataRoom/HorseMarkInfo?k_lineageLoginCode=30036405317">確認馬</a></td></tr></table>'''
+    out=parse(html,identity,info)
+    assert out[KEY]["label"]=="C1-1" and out[KEY]["race_no"]==10
+    assert KEY not in parse(html.replace("大掃除特別Ｃ１－１","大掃除特別"),identity,info)
