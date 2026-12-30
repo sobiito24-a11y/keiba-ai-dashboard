@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.30-dashboard-ver17-42"
+DASHBOARD_DISPLAY_RELEASE = "2026.12.30-dashboard-ver17-43"
 
 
 def _render_race_update_actions(rid):
@@ -1799,7 +1799,7 @@ def render_game_prediction(result, *, show_header=False):
     release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("prestart_display", "pedigree_fit", "nar_blood", "pedigree_reference", "past_clock_evidence", "nar_past_class_display", "game_ui_frames", "game_ui_uploads", "race_explorer_facts",
-                     "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official",
+                     "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official", "class_font_reference",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
@@ -2040,6 +2040,13 @@ def render_game_prediction(result, *, show_header=False):
     marks_ready, marks_note = mark_status(view, rid, mark_date, mark_archive, refreshed=detail_update)
     if detail_update and marks_ready:
         result._dashboard_mark_refresh = mark_receipt(view, rid, mark_date)
+    # Preserve only the current-class observation needed by class text color.
+    # The underlying view / AI / marks and comparison evidence stay unchanged.
+    from core.class_font_reference import attach as attach_class_font, KEY as class_font_key
+    if result_race_mode(result)=="nar":
+        comparison_view=attach_class_font(
+            comparison_view,rid,result.race_info or {},mark_archive,
+            getattr(result,"_nar_card_reference",None))
     # Archive observed reference evidence separately from the frozen prediction.
     # A post-start refresh must never become a pre-start feature.
     # Merely visiting a race must not create a new observation or trigger export.
@@ -2049,6 +2056,10 @@ def render_game_prediction(result, *, show_header=False):
             observations = observe(
                 view, rid, result.race_info.get("race_date") or result.race_info.get("date"),
                 (result.debug_info or {}).get("independent_ai_v3"))
+            color_refs={str(h["no"]):h[class_font_key] for h in comparison_view if h.get(class_font_key)}
+            for ob in observations:
+                if ref:=color_refs.get(str(ob.get("horse_no"))):
+                    ob[class_font_key]=ref
             result._display_evidence_observations = new_observations(observations, same_race[0] if len(same_race)==1 else {})
             if update_all or newspaper_import:
                 measured=sum(sum(run.get("finish_time") is not None for run in row.get("past_runs",[])) for row in observations)

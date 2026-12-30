@@ -149,7 +149,12 @@ def parse(html,identity,info):
         if len(totals)==1:profiles[no]=(g["hid"],next(iter(totals)))
         histories[no]=_runs(g,cutoff)
     url=BASE+"?"+urlencode(dict(k_babaCode=baba,k_raceDate=cutoff.strftime("%Y/%m/%d"),k_raceNo=rr))
-    return dict(weights=weights,histories=histories,profiles=profiles,url=url)
+    result=dict(weights=weights,histories=histories,profiles=profiles,url=url)
+    # Same verified official response; independent color-only evidence.
+    from .class_font_reference import from_card_title, KEY
+    if current:=from_card_title(soup,identity["race_id"],info,url):
+        result[KEY]=current
+    return result
 
 def fetch(result,*,get=None,timeout=8):
     import requests
