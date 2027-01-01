@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2026.12.30-dashboard-ver17-43"
+DASHBOARD_DISPLAY_RELEASE = "2027.01.01-dashboard-ver17-44"
 
 
 def _render_race_update_actions(rid):
@@ -1798,7 +1798,7 @@ def render_game_prediction(result, *, show_header=False):
     from core import race_explorer_ui as comparison_ui
     release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
-        for name in ("prestart_display", "pedigree_fit", "nar_blood", "pedigree_reference", "past_clock_evidence", "nar_past_class_display", "game_ui_frames", "game_ui_uploads", "race_explorer_facts",
+        for name in ("prestart_display", "pedigree_fit", "nar_blood", "pedigree_reference", "past_clock_evidence", "past_corner_slots", "past_run_content_reference", "recent_material_display", "nar_past_class_display", "game_ui_frames", "game_ui_uploads", "race_explorer_facts",
                      "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official", "nar_official_card_reference", "class_font_reference",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
