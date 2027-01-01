@@ -38,8 +38,13 @@ def observed(run):
         return None
     first=positive_integer(run.get("past_initial_position"))
     four=positive_integer(run.get("past_corner4"))
-    known=[v for v in values if v is not None]
-    if (first is not None and first!=known[0]) or (four is not None and four!=values[-1]):
+    # An initial position is the first recorded point, not necessarily
+    # the first *corner*. In particular, Kawasaki 900m's official result
+    # records 向正面, 3角, 4角, while the saved newspaper records - - 3角 4角.
+    # Do not compare 向正面 with the first populated corner (or fill a
+    # missing 1/2角 slot with it). If 1角 is explicitly present, retain the
+    # existing consistency check; an explicit conflicting 4角 still abstains.
+    if (first is not None and values[0] is not None and first!=values[0]) or (four is not None and four!=values[-1]):
         return None
     return values
 

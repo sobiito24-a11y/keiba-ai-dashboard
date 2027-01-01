@@ -413,3 +413,43 @@ def test_class_color_uses_verified_card_race_title_only():
     out=parse(html,identity,info)
     assert out[KEY]["label"]=="C1-1" and out[KEY]["race_no"]==10
     assert KEY not in parse(html.replace("大掃除特別Ｃ１－１","大掃除特別"),identity,info)
+
+
+def test_kawasaki_900_saved_corners_survive_official_backstretch_update():
+    """Two exact past-race observations can have different starting points.
+
+    2026-12-16 Kawasaki 5R: 3-2-2 official (向正面/3角/4角),
+    - - 2 2 newspaper. Do not equate 向正面 with 3角.
+    """
+    from core.past_corner_slots import observed
+    from core.game_ui_frames import supplement_class_facts
+    from core.past_clock_evidence import facts as clock
+    from core.race_compact_ui import recent_finish_strip
+
+    run=facts(date="2026-12-16",venue="川崎",race_id="202645121605",
+              surface="ダ",distance=900,finish=2,past_corner_slots=[None,None,2,2],
+              past_initial_position=None,past_corner4=None,past_newspaper_comment=None,
+              past_late3f_seconds=38.4,past_late3f_rank=5,past_late3f_field=12)
+    h=dict(name="ラベンダーマカロン",mode="nar",no=1,race_context=dict(date="2027-01-01"),
+           explorer_facts=dict(current_condition=dict(surface="ダ",distance=900),
+                               runs=[run],saved_class_history=[deepcopy(run)]))
+    row=dict(run_latest=18,run_latest_finish="2着",run_latest_class="C2",run_latest_margin=.1)
+    source={k:run[k] for k in ("date","venue","race_id","surface","distance","finish","past_head_count")}
+    source.update(past_initial_position=3,past_last_position=2,source="nar_official_card")
+    orig=deepcopy(h)
+    supplement_class_facts(h["explorer_facts"],[source],"2027-01-01")
+    merged=h["explorer_facts"]["runs"][0]
+    assert clock(merged)["past_initial_position"]==3
+    assert observed(merged)==[None,None,2,2]
+    soup=BeautifulSoup(recent_finish_strip(h,row),"html.parser")
+    assert [x.text for x in soup.select("button .compact-past-corner")]==["－","－","2","2"]
+    detail=BeautifulSoup(soup.select_one("template").decode_contents(),"html.parser")
+    assert [x.text for x in detail.select(".compact-past-corner")]==["－","－","2","2"]
+    assert soup.select_one("button .compact-past-comment")
+    assert orig["explorer_facts"]["runs"][0]["past_initial_position"] is None
+    assert observed(dict(merged,past_corner4=3)) is None
+    assert observed(dict(merged,past_corner_slots_conflict=True)) is None
+    # Genuine first/4th corner conflicts and invalid data still abstain.
+    assert observed(dict(merged,past_corner_slots=[1,2,2,2])) is None
+    assert observed(dict(merged,past_corner_slots=[None,None,13,2])) is None
+    assert observed(dict(merged,past_corner_slots=[2,2])) is None
