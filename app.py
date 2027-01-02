@@ -1753,7 +1753,7 @@ def render_nar_star_result_trace(result: PredictionResult) -> None:
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
 
-DASHBOARD_DISPLAY_RELEASE = "2027.01.01-dashboard-ver17-44"
+DASHBOARD_DISPLAY_RELEASE = "2027.01.03-dashboard-ver17-45"
 
 
 def _render_race_update_actions(rid):
@@ -1799,7 +1799,7 @@ def render_game_prediction(result, *, show_header=False):
     release = DASHBOARD_DISPLAY_RELEASE
     if getattr(comparison_ui, "_dashboard_release_refreshed", None) != release:
         for name in ("prestart_display", "pedigree_fit", "nar_blood", "pedigree_reference", "past_clock_evidence", "past_corner_slots", "past_run_content_reference", "recent_material_display", "nar_past_class_display", "game_ui_frames", "game_ui_uploads", "race_explorer_facts",
-                     "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official", "nar_official_card_reference", "class_font_reference",
+                     "race_matchup_display", "historical_result_alternates", "race_matchup_time_refresh", "nar_verified_class_history", "nar_class_history_official", "nar_official_card_reference", "class_font_reference", "nar_material_display",
                      "annual_class_rules", "nar_current_class_official", "class_index_context", "sabcd_fixed_candidate", "independent_ai_sabcd",
                      "career_condition_records", "condition_evidence", "condition_evidence_capture",
                      "running_evidence", "current_form_display", "display_evidence_snapshot", "jra_past_history_refresh", "newspaper_incidents", "jra_newspaper_horse_history",
@@ -2104,6 +2104,9 @@ def render_game_prediction(result, *, show_header=False):
         except (ValueError,TypeError,KeyError,AttributeError):
             # A missing/conflicting optional paper cannot obscure the lineup.
             pass
+    if result_race_mode(result)=="nar":
+        from core.nar_material_display import attach as attach_point_free_materials
+        comparison_view=attach_point_free_materials(comparison_view,result.debug_info or {},sources,rid,result.race_info or {})
     with comparison_area:
         result._practice_submission = render_component(comparison_view, rid, None,
             # Quick refresh changes data, not the iframe identity. Full update

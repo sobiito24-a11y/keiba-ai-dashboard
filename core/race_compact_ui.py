@@ -1011,6 +1011,7 @@ def race_banner(view,race_key=''):
 
 def detail(h,row,legacy='', *, streamlined=False, original_mark=None):
     from .race_explorer_ui import _earlier_condition_html,_lineup_cell
+    from .nar_material_display import detail as qualitative_detail
     paired='jra_body_weight' if h.get('mode')=='jra' else 'nar_body_weight'
     previous=('<p class="compact-original-mark" title="'+plain(original_mark[1])+'">従来の自動印：'+plain(original_mark[0])+'（表示のみ✓）</p>'
               if streamlined and h.get('mode')=='nar' and original_mark and original_mark[0] in ('◎','○','▲','△') else '')
@@ -1019,7 +1020,7 @@ def detail(h,row,legacy='', *, streamlined=False, original_mark=None):
             +'<p><b>推定勝率 '+(f'{row["compact_win"]:.1f}%' if row.get('compact_win') is not None else '—')+'</b>　推定3着内率 '+(f'{row["compact_top3"]:.1f}%' if row.get('compact_top3') is not None else '—')+'</p>'
             +previous+('<h3>総合評価・確認根拠</h3>'+summary_evaluation_html(h,row)
               +'<p>'+plain(summary_evaluation(h,row)[2])+'</p>'
-              +short_comment(h,row) if streamlined else '')
+              +short_comment(h,row)+qualitative_detail(h,row) if streamlined else '')
             +'<h3>基本情報</h3><dl class="compact-dl">'+''.join('<dt>'+plain(k)+'</dt><dd>'+text(v)+'</dd>' for k,v in (
                 ('性齢',row.get('age')),('今回クラス',row.get('current_class_label')),('前走',row.get('run_latest_finish')),('間隔',row.get('rest_label')),('斤量',row.get('weight_label')),('騎手変更',row.get('jockey_change')),('純能力',row.get('ability')),('想定4角',row.get('corner')),('脚質',row.get('style'))))+'</dl>'
             +body_info(row,paired)+''.join('<small class="compact-warning">'+plain(x)+'</small>' for x in comparison_warnings(row) if x!=body_range_warning(row,paired) and x!='調教D')
@@ -1493,8 +1494,9 @@ def summary_evaluation_html(h,row, *, marks=None):
     if recent:
         reason+=' '+recent[1]
     recent_html=('<small class="compact-summary-recent-material" title="'+plain(recent[1])+'">'+plain(recent[0])+'</small>' if recent else '')
+    from .nar_material_display import badge as qualitative_badge
     return ('<div class="compact-game-comment game-'+kind+'" title="'+plain(reason)+'"'
-            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+market_html+layer_html+recent_html+'</span>'
+            ' aria-label="'+plain(label+'。'+reason)+'"><span class="compact-game-copy"><b>'+plain(label)+'</b>'+context+badge+_nar_material_html(h,row,marks)+market_html+layer_html+recent_html+qualitative_badge(h,row)+'</span>'
             '<span class="compact-game-arrow" aria-hidden="true">'+arrow+'</span></div>')
 
 
