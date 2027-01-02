@@ -580,7 +580,7 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
     from .axis_panel import panel_html
     from .race_compact_ui import probability_projection, tabs as compact_tabs, tables as compact_tables, race_banner, display_marks, mark_guide_html, basic_reading_note
     from .recent_material_display import guide as recent_material_guide
-    from .nar_material_display import guide as qualitative_guide
+    from .nar_material_display import KEY as qualitative_key, guide as qualitative_guide
     # Final presentation boundary: preserve the last full-field overlay.
     from .race_condition_index_display import restore_display_indices
     from .race_matchup_display import matrix_html
@@ -761,7 +761,8 @@ def lineup_html(view, *, projection=None, race_key="", table_only=False, externa
             '<div class="table-scroll explorer-table-scroll" tabindex="0" aria-label="全頭比較・縦横スクロール"><table class="explorer-table" style="--comparison-width:'+str(table_width)+'px;--comparison-mobile-width:'+str(mobile_width)+'px;--evaluation-width:'+str(evaluation_width)+'px;--evaluation-mobile-width:'+str(evaluation_mobile_width)+'px'+group_widths+';--basic-width:'+str(basic_width)+'px;--basic-mobile-width:'+str(basic_mobile_width)+'px"><thead><tr>'+''.join(headers)+'</tr></thead><tbody>'+''.join(rows)+'</tbody></table></div>'
             +('' if table_only else matrix_html(view, cells=cells, marks=marks))+
             '<details class="lineup-reading-guide"><summary>表示の見方・データの注意事項</summary>'
-            '<p class="help compact-basic-reading-note">'+plain(basic_reading_note(bool(view and view[0].get('mode')=='jra'),marked=marks is not None)+(' '+qualitative_guide() if view and all(h.get('mode')=='nar' for h in view) else ''))+'</p>'
+            '<p class="help compact-basic-reading-note">'+plain(basic_reading_note(bool(view and view[0].get('mode')=='jra'),marked=marks is not None))+'</p>'
+            +('<p class="help compact-qual-reading-note">'+plain(qualitative_guide())+'</p>' if view and all(h.get('mode')=='nar' for h in view) and any(qualitative_key in h for h in view) else '')
             +('<p class="help compact-material-reading-note">'+plain(recent_material_guide())+'</p>' if marks is not None else '')
             +'<p class="help">自分の✓は何頭でも選べます。予測・保存・買い目には反映しません。列見出しで並び替え、馬名から詳細を開けます。</p>'
             +('' if score_mode else nar_help)+class_help+
