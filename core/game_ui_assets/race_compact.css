@@ -712,3 +712,11 @@
 .race-explorer #compact-lineup .compact-mini-venue-class.class-font-same{color:#111827}
 .race-explorer #compact-lineup .compact-mini-venue-class.class-font-higher{color:#1d4ed8}
 .race-explorer #compact-lineup .compact-mini-venue-class.class-font-unknown{color:#64748b}
+
+/* Separate point-free NAR material badge: no change to the existing card arrow. */
+.race-explorer #compact-lineup .compact-qual-material{display:block;width:max-content;max-width:100%;font-size:11px;font-weight:700;white-space:nowrap;line-height:1.25;padding:1px 4px;border-radius:3px;color:#475569;background:#e9edf1}
+.race-explorer #compact-lineup .compact-qual-material.qual-strong{color:#08664d;background:#d5f3e7}
+.race-explorer #compact-lineup .compact-qual-material.qual-partner{color:#805811;background:#fff0c5}
+.race-explorer #compact-lineup .compact-qual-detail{margin:6px 0;border:1px solid #ccd7e4;border-radius:6px;padding:8px}
+.race-explorer #compact-lineup .compact-qual-detail ul{margin:3px 0 8px;padding-left:1.5em}
+@media(max-width:700px){.race-explorer #compact-lineup .compact-qual-material{font-size:10px}}

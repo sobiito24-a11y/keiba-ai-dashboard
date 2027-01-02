@@ -3538,3 +3538,25 @@ def test_nar_checks_are_presentation_only_with_original_symbols_in_details():
     assert [x.text for x in jra.select('.compact-auto-mark')]==['✓','✓','—']
     assert nar.select('.compact-auto-mark')[2]['data-auto-mark-glyph']=='☆'
     assert jra.select('.compact-auto-mark')[2]['data-auto-mark-glyph']=='✓'
+
+def test_point_free_nar_material_guide_stays_collapsed_and_mark_order_unchanged():
+    from core.nar_material_display import KEY
+    from core.race_explorer_ui import document
+    from core.race_compact_ui import display_marks
+    from core.race_explorer_ui import records
+    _,_,info,view=field('nar',5)
+    for i,h in enumerate(view):
+        h.update(dashboard_marks_ready=True,dashboard_marks_note='印判定済み（参考）',
+                 unified_ai_score_display=dict(status='ready',score=70-i))
+    before=deepcopy(view)
+    augmented=[dict(h,**{KEY:{'label':'有力','good':['勝・僅差2走'],'caution':[],'unknown':['上がり順位未確認']}}) for h in view]
+    assert display_marks(augmented,records(augmented))==display_marks(view,records(view))
+    doc=BeautifulSoup(document(augmented,info['race_id'],compact=True,table_only=True,external_banner=True),'html.parser')
+    pane=doc.select_one('[data-compact-pane="compact-basic"]')
+    assert len(pane.select('.compact-qual-material'))==5
+    assert all(x.text=='確認分：有力' for x in pane.select('.compact-qual-material'))
+    assert not pane.select('.compact-qual-reading-note')
+    note=doc.select_one('.compact-qual-reading-note')
+    assert note.parent.name=='details' and not note.parent.has_attr('open')
+    assert '馬の能力不足ではありません' in note.text
+    assert view==before
